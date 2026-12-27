@@ -1,0 +1,32 @@
+name: Publish signed Aurel 1.0
+on:
+  push:
+    branches: [release/signed-1.0.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify signed APK and publish the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target=862015957573c07dfeea1e3a13100d51ba36a070
+          tag=v1.0.0
+          file=aurel-1.0.0-arm64-v8a.apk
+          echo "adbccb4852333945d1bf212a3cd5f36a154a1afc31c8813b4438382135b33037  $file" > "$file.sha256"
+          sha256sum -c "$file.sha256"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "$file" | grep -F 7c1ab7dfc0b3d4477328c66d545da98a4e50d24b40764f9f4c75bc30b3361d8e
+          test "$(gh release view "$tag" --json isDraft,targetCommitish -q 'select(.isDraft).targetCommitish')" = "$target"
+          gh release upload "$tag" "$file" "$file.sha256" --clobber
+          if gh release view "$tag" --json assets -q '.assets[].name' | grep -Fx candidate.unsigned; then
+            gh release delete-asset "$tag" candidate.unsigned -y
+          fi
+          test "$(gh release view "$tag" --json assets -q '.assets|length')" = 2
+          gh release edit "$tag" --draft=false --prerelease=false --latest --target "$target"
