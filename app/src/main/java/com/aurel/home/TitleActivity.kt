@@ -302,6 +302,13 @@ class TitleActivity : MobileActivity() {
                 for (i in 0 until streams.length()) {
                     val st = streams.getJSONObject(i)
                     val ok = st.optBoolean("downloadable")
+                    val link = st.optString("url")
+                    if (!pack && link.startsWith("http")) {
+                        group.item(design.listRow(Icon.Video, "▶ $name  " + st.optString("quality"), st.optString("addon") + " · " + st.optString("release"), Trailing.None) {
+                            s.close()
+                            CinemaActivity.play(this, link, name, id, season ?: 0, episode ?: 0)
+                        }.view)
+                    }
                     val size = st.optLong("size", 0).takeIf { it > 0 }?.let(::sizeText)
                     val seeds = if (st.isNull("seeders")) null else "↑${st.optInt("seeders")}"
                     val title = st.optString("quality").ifEmpty { st.optString("name").lineSequence().first() }

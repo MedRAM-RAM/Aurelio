@@ -83,6 +83,14 @@ class LibraryActivity : MobileActivity() {
     }
 
     private fun open(i: LibraryIndex.Item) {
+        val files = i.videos.entries.sortedWith(compareBy({ it.key.substringBefore(":").toIntOrNull() ?: 0 }, { it.key.substringAfter(":").toIntOrNull() ?: 0 }))
+        val choices = files.map { "▶ " + it.value.name to it.key } + if (i.imdb != null) listOf(getString(R.string.title_choose_stream) to "") else emptyList()
+        design.choose(i.name, choices, -1) { index ->
+            if (index == files.size) details(i) else CinemaActivity.local(this, files.map { it.value }, index)
+        }
+    }
+
+    private fun details(i: LibraryIndex.Item) {
         if (i.imdb == null) return design.snackbar(getString(R.string.lib_no_details))
         startActivity(Intent(this, TitleActivity::class.java).putExtra("type", i.type).putExtra("id", i.imdb)
             .putExtra("name", i.name).putExtra("year", i.year ?: 0).putExtra("poster", LibraryIndex.poster(i).orEmpty()))

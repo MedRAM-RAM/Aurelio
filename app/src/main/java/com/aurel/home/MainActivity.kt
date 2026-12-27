@@ -62,12 +62,77 @@ class MainActivity : MobileActivity() {
         }
     }
 
+    private lateinit var recent: LinearLayout
+
+    private fun cinemaHome(page: LinearLayout) {
+        val ar = resources.configuration.locales[0].language == "ar"
+        page.addView(design.button(if (ar) "تشغيل ملف" else "Play a file", icon = Icon.Video) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), 701)
+        })
+        recent = design.column()
+        page.addView(recent)
+        val shelves = design.column()
+        page.addView(shelves)
+        mediaCall("GET","discover/catalogs") { response ->
+            val catalogs = response.getOrNull()?.optJSONArray("catalogs") ?: return@mediaCall
+            for (type in listOf("movie","series")) {
+                val c = (0 until catalogs.length()).map { catalogs.getJSONObject(it) }.firstOrNull { it.optString("type")==type } ?: continue
+                val shelf = design.column()
+                shelves.addView(shelf)
+                mediaCall("GET","discover/browse",mapOf("type" to type,"url" to c.optString("url"),"id" to c.optString("id"),"skip" to "0")) load@{ r ->
+                    val items = StremioCore.parseMetas(org.json.JSONObject().put("metas", r.getOrNull()?.optJSONArray("results") ?: org.json.JSONArray()))
+                    if (items.isEmpty()) return@load
+                    shelf.addView(design.header(getString(if (type=="movie") R.string.discover_movies else R.string.discover_shows)))
+                    val strip = design.row()
+                    shelf.addView(android.widget.HorizontalScrollView(this).apply { addView(strip) })
+                    for (m in items.take(12)) {
+                        val cell = design.column()
+                        cell.addView(design.poster(m.poster,110,165))
+                        cell.addView(design.text(m.name).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt })
+                        cell.isFocusable=true
+                        cell.setOnClickListener {
+                            startActivity(Intent(this,TitleActivity::class.java).putExtra("type",type).putExtra("id",m.id)
+                                .putExtra("name",m.name).putExtra("year",m.year ?: 0).putExtra("poster",m.poster.orEmpty()))
+                        }
+                        strip.addView(cell,design.lp(w=design.dp(110),end=12))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun resumeRows() {
+        recent.removeAllViews()
+        val prefs = getSharedPreferences("watch",MODE_PRIVATE)
+        val rows = prefs.all.mapNotNull { (key,value) -> runCatching { key to org.json.JSONObject(value.toString()) }.getOrNull() }
+            .sortedByDescending { it.second.optLong("time") }
+        if (rows.isEmpty()) return
+        recent.addView(design.header(if (resources.configuration.locales[0].language=="ar") "متابعة المشاهدة" else "Continue watching"))
+        for ((key,d) in rows.take(4)) {
+            val suffix = if (d.optInt("ep")>0) " S"+d.optInt("season")+" E"+d.optInt("ep") else ""
+            val seconds = d.optLong("position")/1000
+            val row = design.listRow(Icon.Video,d.optString("name")+suffix,"%d:%02d".format(seconds/60,seconds%60)) {
+                CinemaActivity.open(this,d)
+            }.view
+            row.setOnLongClickListener { prefs.edit().remove(key).apply(); resumeRows(); true }
+            recent.addView(row)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, result: Intent?) {
+        super.onActivityResult(requestCode,resultCode,result)
+        if (requestCode != 701 || resultCode != RESULT_OK) return
+        val uri = result?.data ?: return
+        runCatching { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        CinemaActivity.play(this,uri.toString(),uri.lastPathSegment?.substringAfterLast('/') ?: "Video")
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         Paths(this).ensure()
         runCatching { UpdateJobService.schedule(this) }
         val page = design.page(MainActivity::class.java, getString(R.string.nav_overview), maxWidth = 1040)
+        cinemaHome(page)
         page.addView(buildHero())
 
         heat = design.banner(Tone.Warning, Icon.Thermometer, getString(R.string.home_warm_title),
@@ -210,6 +275,7 @@ class MainActivity : MobileActivity() {
     }
 
     override fun onResumeUnlocked() {
+        resumeRows()
         ui.removeCallbacks(tick); ui.post(tick)
     }
 
