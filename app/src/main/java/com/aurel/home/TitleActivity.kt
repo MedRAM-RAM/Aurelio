@@ -48,16 +48,15 @@ class TitleActivity : MobileActivity() {
 
     private fun draw(meta: JSONObject) {
         val series = type == "series"
-        meta.optString("background").takeIf { it.startsWith("http") }?.let { bg ->
-            content.addView(design.poster(bg, 1, 1).apply { layoutParams = LinearLayout.LayoutParams(-1, design.dp(180)) }, design.lp(h = design.dp(180), bottom = Space.MD))
-        }
-        val head = design.row().apply { gravity = android.view.Gravity.TOP }
-        head.addView(design.poster(meta.optString("poster").ifEmpty { poster }.ifEmpty { null }, 110, 165), design.lp(design.dp(110), design.dp(165), end = Space.LG))
+        val art = meta.optString("background").takeIf { it.startsWith("http") } ?: meta.optString("poster").ifEmpty { poster }
+        content.addView(design.spotlight(listOf(StremioCore.MetaPreview(id,type,meta.optString("name",name),
+            meta.optInt("year",year).takeIf { it>0 },art,null))))
+        val head = design.row()
         val words = design.column()
         val genres = meta.optJSONArray("genres")?.let { g -> (0 until minOf(g.length(), 3)).map { g.getString(it) } }.orEmpty()
         val line = listOfNotNull(getString(if (series) R.string.discover_show else R.string.discover_movie),
             meta.optInt("year", 0).takeIf { it > 0 }?.toString(), meta.optString("runtime").takeIf { it.isNotEmpty() && it != "null" }) + genres
-        words.addView(design.text(meta.optString("name", name), TypeStyle.TitleLarge))
+
         words.addView(design.text(line.joinToString(" · "), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.XS))
         meta.optString("rating").takeIf { it.isNotEmpty() && it != "null" }?.let {
             words.addView(design.text("★ $it", TypeStyle.TitleSmall, p.primary), design.lp(top = Space.XS))
@@ -69,6 +68,9 @@ class TitleActivity : MobileActivity() {
         if (lib?.optBoolean("present") == true) words.addView(design.pill(getString(R.string.title_in_library), Tone.Success).view, design.lp(-2, -2, top = Space.SM))
         head.addView(words, design.lp(0, -2, 1f))
         content.addView(head)
+        if (!series) content.addView(design.button(getString(R.string.title_choose_stream), ButtonKind.Filled, Icon.Play, large=true) {
+            pick(null,null,false)
+        }, design.lp(top=Space.MD))
         meta.optString("description").takeIf { it.isNotEmpty() && it != "null" }?.let {
             content.addView(design.text(it, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.LG))
         }
@@ -94,8 +96,7 @@ class TitleActivity : MobileActivity() {
         }, design.lp(0, -2, 1f))
         content.addView(actions, design.lp(top = Space.LG))
         if (!series) {
-            content.addView(design.button(getString(R.string.title_download_best), ButtonKind.Filled, Icon.Plus, large = true) { best(null, null, false) }, design.lp(top = Space.LG))
-            content.addView(design.button(getString(R.string.title_choose_stream), ButtonKind.Tonal, Icon.Tune) { pick(null, null, false) }, design.lp(top = Space.SM))
+            content.addView(design.button(getString(R.string.title_download_best), ButtonKind.Tonal, Icon.Download, large = true) { best(null, null, false) }, design.lp(top = Space.LG))
             return
         }
         this.meta = meta

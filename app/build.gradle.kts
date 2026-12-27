@@ -41,12 +41,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.medram.ytstor.beta"
+        applicationId = "com.medram.ytstor"
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 111
-        versionName = "1.0.0-beta.1"
+        versionCode = 112
+        versionName = "1.0.0"
     }
 
     signingConfigs {
@@ -71,7 +71,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

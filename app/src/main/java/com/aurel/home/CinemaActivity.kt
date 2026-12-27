@@ -204,7 +204,7 @@ class CinemaActivity : Activity() {
     private fun save() {
         val p = player ?: return
         if (p.currentPosition < 1000 || p.playbackState == Player.STATE_ENDED) return
-        val copy = JSONObject(data.toString()).put("time",System.currentTimeMillis()).put("position",p.currentPosition)
+        val copy = JSONObject(data.toString()).put("time",System.currentTimeMillis()).put("position",p.currentPosition).put("duration",p.duration)
         history.edit().putString(key(),copy.toString()).apply()
     }
     override fun onStop() {
