@@ -25,7 +25,7 @@ the unit tests only and are not part of the app.
 These are not part of Aurel. They are downloaded from their official sources when you install
 the corresponding module, and stay under their own licenses:
 
-- Alpine Linux and its packages (Jellyfin, qBittorrent, aria2): https://alpinelinux.org
+- Alpine Linux and its packages (qBittorrent, aria2): https://alpinelinux.org
 - Stremio addons you add in Discover (Cinemeta and OpenSubtitles v3 are added by default) are
   third-party web services; Aurel only calls their public addon protocol.
 AndroidX Media3 (ExoPlayer, UI, DASH, HLS) — Apache 2.0 — https://github.com/androidx/media
