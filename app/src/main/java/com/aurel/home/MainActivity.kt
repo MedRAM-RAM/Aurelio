@@ -88,7 +88,7 @@ class MainActivity : MobileActivity() {
                     for (m in items.take(12)) {
                         val cell = design.column()
                         cell.addView(design.poster(m.poster,110,165))
-                        cell.addView(design.text(m.name).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt })
+                        cell.addView(design.text(m.name).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END })
                         cell.isFocusable=true
                         cell.setOnClickListener {
                             startActivity(Intent(this,TitleActivity::class.java).putExtra("type",type).putExtra("id",m.id)

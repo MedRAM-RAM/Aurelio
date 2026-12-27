@@ -45,11 +45,63 @@ class CinemaActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var ahead: JSONObject? = null
     private var requested = false
+    private fun offerSave(uri: Uri, source: CacheDataSource.Factory) {
+        val ext = PlaybackCore.direct(uri.path) ?: return
+        if (uri.scheme !in listOf("https","http")) return
+        val ar = resources.configuration.locales[0].language == "ar"
+        val button = android.widget.Button(this)
+        button.text = if (ar) "حفظ في المكتبة" else "Save to library"
+        view.overlayFrameLayout?.addView(button,android.widget.FrameLayout.LayoutParams(-2,-2,android.view.Gravity.TOP or android.view.Gravity.END))
+        view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { button.visibility = it })
+        button.setOnClickListener {
+            button.isEnabled = false
+            button.text = if (ar) "جارٍ الحفظ" else "Saving…"
+            val ctx = applicationContext
+            val entry = JSONObject(data.toString())
+            Thread {
+                val result = runCatching {
+                    val dirs = MediaHost.dirs(ctx)
+                    val ep = entry.optInt("ep")
+                    val season = entry.optInt("season")
+                    val base = (if (ep>0) dirs.shows else dirs.movies).canonicalFile
+                    val id = entry.optString("id").takeIf { it.matches(Regex("tt[0-9]+")) }
+                    val title = OrganizerCore.safe(entry.optString("name")).take(65).trim('.',' ').ifBlank { "Video" }
+                    val folder = File(base,title + (id?.let { " [imdbid-$it]" } ?: "")).canonicalFile
+                    require(folder.parentFile == base)
+                    folder.mkdirs()
+                    val suffix = if (ep>0) " S%02dE%02d".format(java.util.Locale.ROOT,season,ep) else ""
+                    val dest = File(folder,"$title$suffix.$ext")
+                    check(!dest.exists())
+                    val tmp = File.createTempFile(".saving-", ".part", folder)
+                    try {
+                        val input = source.createDataSource()
+                        try {
+                            val size = input.open(DataSpec(uri))
+                            check(size>0 && folder.usableSpace > size)
+                            val buf = ByteArray(128*1024)
+                            tmp.outputStream().use { out ->
+                                while (true) {
+                                    val count = input.read(buf,0,buf.size)
+                                    if (count<0) break
+                                    out.write(buf,0,count)
+                                }
+                            }
+                            check(tmp.length()==size)
+                        } finally { input.close() }
+                        java.nio.file.Files.move(tmp.toPath(),dest.toPath())
+                    } finally { tmp.delete() }
+                }
+                runOnUiThread {
+                    button.isEnabled = result.isFailure
+                    button.text = if (result.isSuccess) (if (ar) "تم الحفظ" else "Saved") else (if (ar) "تعذر الحفظ" else "Save failed")
+                    Toast.makeText(ctx,button.text,Toast.LENGTH_LONG).show()
+                }
+            }.start()
+        }
+    }
     private var writer: CacheWriter? = null
     private val history by lazy { getSharedPreferences("watch",MODE_PRIVATE) }
-    private fun key() = data.optString("id").takeIf { it.isNotBlank() }?.let {
-        "$it:${data.optInt("season")}:${data.optInt("ep")}"
-    } ?: data.getString("url")
+    private fun key() = PlaybackCore.key(data.optString("id"),data.optInt("season"),data.optInt("ep"),data.getString("url"))
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -68,6 +120,8 @@ class CinemaActivity : Activity() {
         val engine = ExoPlayer.Builder(this).setMediaSourceFactory(
             DefaultMediaSourceFactory(DefaultDataSource.Factory(this,source))).build()
         player = engine
+        view.overlayFrameLayout?.removeAllViews()
+        offerSave(uri,source)
         view.player = engine
         val item = MediaItem.Builder().setUri(uri)
         if (uri.scheme == "file") {
@@ -109,7 +163,7 @@ class CinemaActivity : Activity() {
             override fun run() {
                 if (engine !== player) return
                 save()
-                if (!requested && engine.duration > 0 && engine.currentPosition >= engine.duration * 0.75) {
+                if (!requested && PlaybackCore.ready(engine.currentPosition,engine.duration)) {
                     requested = true
                     prepareNext(source)
                 }
@@ -138,7 +192,7 @@ class CinemaActivity : Activity() {
                 handler.post {
                     if (player != null) {
                         ahead = entry
-                        if (Uri.parse(url).path?.lowercase()?.let { it.endsWith(".mp4") || it.endsWith(".mkv") } == true) {
+                        if (PlaybackCore.direct(Uri.parse(url).path) != null) {
                             writer = task
                             io.execute { runCatching { task.cache() } }
                         }
