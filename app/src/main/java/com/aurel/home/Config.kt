@@ -7,6 +7,9 @@ class Config(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("config", Context.MODE_PRIVATE)
     /** Tokens and passwords, encrypted with a keystore key (older plaintext values move over on read). */
     private val secrets = SecretStore(prefs)
+    var autoplayNext: Boolean
+        get() = prefs.getBoolean("autoplay_next", true)
+        set(value) = prefs.edit().putBoolean("autoplay_next", value).apply()
 
     /**
      * App language: [LocaleCore.SYSTEM] follows the phone, [LocaleCore.ENGLISH] and

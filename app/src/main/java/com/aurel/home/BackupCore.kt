@@ -12,6 +12,7 @@ object BackupCore {
 
     /** Setting name to its type: b boolean, i number, s text. */
     val KEYS: Map<String, Char> = mapOf(
+        "autoplay_next" to 'b',
         "autostart" to 'b', "dynamic_color" to 'b', "library_addon" to 'b', "organize_auto" to 'b', "organize_lookup" to 'b',
         "remove_finished" to 'b', "trakt_auto" to 'b', "trakt_scrobble" to 'b', "trakt_shelves" to 'b',
         "stream_max_gb" to 'i', "stream_max_res" to 'i', "auto_update" to 's',

@@ -5,6 +5,8 @@ import org.junit.Test
 
 class PlaybackCoreTest {
     @Test fun prefetchThreshold() {
+        assertFalse(PlaybackCore.ready(99,100,enabled=false))
+        assertFalse(PlaybackCore.ready(0,0))
         assertFalse(PlaybackCore.ready(74,100))
         assertFalse(PlaybackCore.ready(100,-1))
         assertTrue(PlaybackCore.ready(75,100))

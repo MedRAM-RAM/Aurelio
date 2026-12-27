@@ -768,4 +768,6 @@
     <string name="backup_bad_file">تعذّرت قراءة النسخة الاحتياطية. الحد الأقصى ١ ميغابايت.</string>
     <string name="dl_confirm_file">هل تريد إضافة الملف المرسل من تطبيق آخر إلى قائمة التنزيلات؟</string>
     <string name="lib_state_partial">أُضيف جزئيًا</string>
+    <string name="autoplay_next">تشغيل الحلقة التالية</string>
+    <string name="autoplay_next_body">تجهيز الحلقة التالية عند بلوغ ٧٥٪ وتشغيلها تلقائيًا عند توفرها.</string>
 </resources>

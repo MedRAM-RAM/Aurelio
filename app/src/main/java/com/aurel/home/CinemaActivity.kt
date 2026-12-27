@@ -106,13 +106,16 @@ class CinemaActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         data = JSONObject(intent.getStringExtra("entry")!!)
-        view = PlayerView(this)
+        view = PlayerView(this).apply { setShowSubtitleButton(true) }
         setContentView(view)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onStart() {
         super.onStart()
+        requested = false
+        ahead = null
+        val autoplay = Config(this).autoplayNext
         val uri = Uri.parse(data.getString("url"))
         val source = CacheDataSource.Factory().setCache(disk(applicationContext))
             .setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory())
@@ -163,19 +166,19 @@ class CinemaActivity : Activity() {
             override fun run() {
                 if (engine !== player) return
                 save()
-                if (!requested && PlaybackCore.ready(engine.currentPosition,engine.duration)) {
+                if (!requested && PlaybackCore.ready(engine.currentPosition,engine.duration,autoplay)) {
                     requested = true
-                    prepareNext(source)
+                    prepareNext(source,engine)
                 }
                 handler.postDelayed(this,3000)
             }
         })
     }
 
-    private fun prepareNext(source: CacheDataSource.Factory) {
+    private fun prepareNext(source: CacheDataSource.Factory, owner: ExoPlayer) {
         val q = JSONObject(data.toString()).optJSONArray("queue")
         if (q != null && q.length()>0) {
-            val file = File(q.remove(0).toString())
+            val file = generateSequence { if (q.length() == 0) null else File(q.remove(0).toString()) }.firstOrNull { it.isFile } ?: return
             ahead = JSONObject().put("url",Uri.fromFile(file)).put("name",file.nameWithoutExtension).put("queue",q)
             return
         }
@@ -190,7 +193,7 @@ class CinemaActivity : Activity() {
                 val entry = JSONObject(data.toString()).put("url",url).put("ep",next)
                 val task = CacheWriter(source.createDataSource(), DataSpec.Builder().setUri(url).setLength(4194304L).build(),null,null)
                 handler.post {
-                    if (player != null) {
+                    if (player === owner) {
                         ahead = entry
                         if (PlaybackCore.direct(Uri.parse(url).path) != null) {
                             writer = task
@@ -211,6 +214,7 @@ class CinemaActivity : Activity() {
         save()
         handler.removeCallbacksAndMessages(null)
         writer?.cancel()
+        writer = null
         player?.release()
         player = null
         view.player = null

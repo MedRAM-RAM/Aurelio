@@ -747,4 +747,6 @@
     <string name="backup_bad_file">Could not read the backup. The maximum size is 1 MB.</string>
     <string name="dl_confirm_file">Add the file opened from another app to your downloads?</string>
     <string name="lib_state_partial">Partly filed</string>
+    <string name="autoplay_next">Play next episode</string>
+    <string name="autoplay_next_body">Prepare the next episode at 75% and play it automatically when available.</string>
 </resources>
