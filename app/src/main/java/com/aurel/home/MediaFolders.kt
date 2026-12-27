@@ -26,7 +26,7 @@ class MediaFolders(private val ctx: Context, private val cfg: Config, private va
     @Suppress("DEPRECATION")
     fun aurelMedia(): File {
         val parent = if (Storage.hasAccess(ctx)) Environment.getExternalStorageDirectory() else (ctx.getExternalFilesDir(null) ?: ctx.filesDir)
-        return File(parent, "AurelBetaMedia")
+        return File(parent, "AurelStableMedia")
     }
 
     fun base(): File = legacy() ?: aurelMedia().also(::migrateOldLibrary)

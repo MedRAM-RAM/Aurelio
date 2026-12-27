@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aurel Beta</string>
+    <string name="app_name">Aurel</string>
     <string name="notification_running">Aurel server running</string>
     <!-- Kept for older layouts; the live screens use the keys below. -->
     <string name="logs">Logs</string>
@@ -31,7 +31,7 @@
     <!-- Activity labels in the launcher, recents and the share sheet. -->
     <string name="label_apps">Apps</string>
     <string name="label_settings">Settings</string>
-    <string name="label_lock">Aurel Beta</string>
+    <string name="label_lock">Aurel</string>
 
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">Your phone is warm</string>

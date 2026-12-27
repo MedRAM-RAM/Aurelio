@@ -88,30 +88,30 @@ data class Palette(
 
         private fun curatedDark() = Palette(
             dark = true,
-            background = c("#0E1415"), surfaceLowest = c("#090F10"), surfaceLow = c("#161D1E"),
-            surfaceContainer = c("#1A2122"), surfaceHigh = c("#242B2C"), surfaceHighest = c("#2F3637"),
-            onSurface = c("#DEE4E3"), onSurfaceVariant = c("#BEC9C6"), outline = c("#889390"), outlineVariant = c("#3F4947"),
-            primary = c("#7DD8C0"), onPrimary = c("#00382D"), primaryContainer = c("#005142"), onPrimaryContainer = c("#99F5DB"),
-            secondary = c("#B1CCC3"), secondaryContainer = c("#334B44"), onSecondaryContainer = c("#CDE8DF"),
+            background = c("#09090B"), surfaceLowest = c("#000000"), surfaceLow = c("#0C0C0F"),
+            surfaceContainer = c("#141417"), surfaceHigh = c("#1C1C20"), surfaceHighest = c("#232328"),
+            onSurface = c("#FFFFFF"), onSurfaceVariant = c("#A1A1AA"), outline = c("#71717A"), outlineVariant = c("#303036"),
+            primary = c("#FFFFFF"), onPrimary = c("#09090B"), primaryContainer = c("#282332"), onPrimaryContainer = c("#EEEAFE"),
+            secondary = c("#9D88FF"), secondaryContainer = c("#282334"), onSecondaryContainer = c("#DACFFF"),
             tertiary = c("#A9CBE5"), tertiaryContainer = c("#284B61"), onTertiaryContainer = c("#C8E6FF"),
-            error = c("#FFB4AB"), onError = c("#690005"), errorContainer = c("#93000A"), onErrorContainer = c("#FFDAD6"),
-            success = c("#86D993"), successContainer = c("#0F5223"), onSuccessContainer = c("#A2F5AD"),
+            error = c("#F87171"), onError = c("#690005"), errorContainer = c("#93000A"), onErrorContainer = c("#FFDAD6"),
+            success = c("#34D399"), successContainer = c("#0F5223"), onSuccessContainer = c("#A2F5AD"),
             warning = c("#F5BF6B"), warningContainer = c("#5C4300"), onWarningContainer = c("#FFDEA8"),
-            inverseSurface = c("#DEE4E3"), inverseOnSurface = c("#2B3231"), inversePrimary = c("#006B58"),
+            inverseSurface = c("#FFFFFF"), inverseOnSurface = c("#2B3231"), inversePrimary = c("#5B47C9"),
         )
 
         private fun curatedLight() = Palette(
             dark = false,
             background = c("#F5FAF8"), surfaceLowest = c("#FFFFFF"), surfaceLow = c("#EFF5F2"),
             surfaceContainer = c("#E9EFEC"), surfaceHigh = c("#E3EAE7"), surfaceHighest = c("#DEE4E1"),
-            onSurface = c("#171D1C"), onSurfaceVariant = c("#3F4947"), outline = c("#6F7977"), outlineVariant = c("#BEC9C6"),
-            primary = c("#006B58"), onPrimary = c("#FFFFFF"), primaryContainer = c("#9EF2DA"), onPrimaryContainer = c("#002019"),
-            secondary = c("#4A635C"), secondaryContainer = c("#CDE8DF"), onSecondaryContainer = c("#06201A"),
+            onSurface = c("#171D1C"), onSurfaceVariant = c("#303036"), outline = c("#6F7977"), outlineVariant = c("#A1A1AA"),
+            primary = c("#5B47C9"), onPrimary = c("#FFFFFF"), primaryContainer = c("#9EF2DA"), onPrimaryContainer = c("#002019"),
+            secondary = c("#4A635C"), secondaryContainer = c("#DACFFF"), onSecondaryContainer = c("#06201A"),
             tertiary = c("#42637A"), tertiaryContainer = c("#C8E6FF"), onTertiaryContainer = c("#001E2F"),
             error = c("#BA1A1A"), onError = c("#FFFFFF"), errorContainer = c("#FFDAD6"), onErrorContainer = c("#410002"),
             success = c("#1B6D2F"), successContainer = c("#A4F4AE"), onSuccessContainer = c("#002109"),
             warning = c("#7C5800"), warningContainer = c("#FFDEA8"), onWarningContainer = c("#271900"),
-            inverseSurface = c("#2B3231"), inverseOnSurface = c("#ECF2EF"), inversePrimary = c("#7DD8C0"),
+            inverseSurface = c("#2B3231"), inverseOnSurface = c("#ECF2EF"), inversePrimary = c("#FFFFFF"),
         )
 
         /**
@@ -184,10 +184,10 @@ data class Palette(
 /** Material 3 type scale: size (sp), weight, line height (sp) and tracking. */
 enum class TypeStyle(val size: Float, val weight: Int, val line: Float, val tracking: Float = 0f) {
     DisplaySmall(36f, 400, 44f),
-    HeadlineMedium(28f, 400, 36f),
+    HeadlineMedium(28f, 700, 36f),
     HeadlineSmall(24f, 400, 32f),
-    TitleLarge(22f, 400, 28f),
-    TitleMedium(16f, 500, 24f, 0.009f),
+    TitleLarge(22f, 700, 28f),
+    TitleMedium(16f, 700, 24f, 0.009f),
     TitleSmall(14f, 500, 20f, 0.007f),
     BodyLarge(16f, 400, 24f, 0.03f),
     BodyMedium(14f, 400, 20f, 0.018f),
@@ -204,9 +204,9 @@ enum class TypeStyle(val size: Float, val weight: Int, val line: Float, val trac
 object Shape {
     const val XS = 4
     const val SM = 8
-    const val MD = 12
+    const val MD = 10
     const val LG = 16
-    const val XL = 28
+    const val XL = 20
     const val FULL = 999
 }
 
@@ -215,7 +215,7 @@ object Space {
     const val XXS = 2
     const val XS = 4
     const val SM = 8
-    const val MD = 12
+    const val MD = 10
     const val LG = 16
     const val XL = 20
     const val XXL = 24

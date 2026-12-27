@@ -18,12 +18,12 @@ class Config(ctx: Context) {
 
     /** Native phone interface only: system, light, dark or oled (true black for OLED screens). */
     var appearance: String
-        get() = prefs.getString("appearance", "system")!!
+        get() = prefs.getString("appearance", "dark")!!
         set(v) = prefs.edit().putString("appearance", v).apply()
 
     /** Native phone interface only: colours from the wallpaper on Android 12+. */
     var dynamicColor: Boolean
-        get() = prefs.getBoolean("dynamic_color", true)
+        get() = prefs.getBoolean("dynamic_color", false)
         set(v) = prefs.edit().putBoolean("dynamic_color", v).apply()
 
     /** The Stremio addon that serves the library to Stremio on the home network (see [LibraryAddon]). */

@@ -66,9 +66,16 @@ class MainActivity : MobileActivity() {
 
     private fun cinemaHome(page: LinearLayout) {
         val ar = resources.configuration.locales[0].language == "ar"
-        page.addView(design.button(if (ar) "تشغيل ملف" else "Play a file", icon = Icon.Video) {
+        val feature = design.column()
+        page.addView(feature)
+        val controls = design.row()
+        page.addView(controls,design.lp(top=12))
+        controls.addView(design.button(getString(R.string.nav_discover),icon=Icon.Search) {
+            startActivity(Intent(this,DiscoverActivity::class.java))
+        },design.lp(0,-2,1f,end=8))
+        controls.addView(design.button(if (ar) "تشغيل ملف" else "Play a file", ButtonKind.Tonal, Icon.Play) {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), 701)
-        })
+        },design.lp(0,-2,1f))
         recent = design.column()
         page.addView(recent)
         val shelves = design.column()
@@ -82,6 +89,10 @@ class MainActivity : MobileActivity() {
                 mediaCall("GET","discover/browse",mapOf("type" to type,"url" to c.optString("url"),"id" to c.optString("id"),"skip" to "0")) load@{ r ->
                     val items = StremioCore.parseMetas(org.json.JSONObject().put("metas", r.getOrNull()?.optJSONArray("results") ?: org.json.JSONArray()))
                     if (items.isEmpty()) return@load
+                    if (type == "movie") feature.addView(design.spotlight(items) { m ->
+                        startActivity(Intent(this,TitleActivity::class.java).putExtra("type",type).putExtra("id",m.id)
+                            .putExtra("name",m.name).putExtra("year",m.year ?: 0).putExtra("poster",m.poster.orEmpty()))
+                    })
                     shelf.addView(design.header(getString(if (type=="movie") R.string.discover_movies else R.string.discover_shows)))
                     val strip = design.row()
                     shelf.addView(android.widget.HorizontalScrollView(this).apply { addView(strip) })
@@ -108,14 +119,33 @@ class MainActivity : MobileActivity() {
             .sortedByDescending { it.second.optLong("time") }
         if (rows.isEmpty()) return
         recent.addView(design.header(if (resources.configuration.locales[0].language=="ar") "متابعة المشاهدة" else "Continue watching"))
-        for ((key,d) in rows.take(4)) {
+        val strip = design.row()
+        recent.addView(android.widget.HorizontalScrollView(this).apply { addView(strip) })
+        for ((key,d) in rows.take(12)) {
             val suffix = if (d.optInt("ep")>0) " S"+d.optInt("season")+" E"+d.optInt("ep") else ""
             val seconds = d.optLong("position")/1000
-            val row = design.listRow(Icon.Video,d.optString("name")+suffix,"%d:%02d".format(seconds/60,seconds%60)) {
-                CinemaActivity.open(this,d)
-            }.view
-            row.setOnLongClickListener { prefs.edit().remove(key).apply(); resumeRows(); true }
-            recent.addView(row)
+            val card = design.column()
+            val art = android.widget.FrameLayout(this)
+            val imdb = d.optString("id").takeIf { it.matches(Regex("tt[0-9]+")) }
+            art.addView(design.poster(imdb?.let { "https://images.metahub.space/background/medium/$it/img" },208,117),android.widget.FrameLayout.LayoutParams(-1,-1))
+            art.addView(design.text("▶  %d:%02d".format(seconds/60,seconds%60),TypeStyle.LabelMedium,Color.WHITE).apply {
+                setPadding(16,8,16,8)
+                background=design.shape(0xCC09090B.toInt(),Shape.SM)
+            },android.widget.FrameLayout.LayoutParams(-2,-2,android.view.Gravity.BOTTOM or android.view.Gravity.START))
+            card.addView(art,design.lp(-1,design.dp(117)))
+            val duration=d.optLong("duration")
+            if(duration>0) card.addView(android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+                progress=(100.0*d.optLong("position")/duration).toInt()
+                progressTintList=android.content.res.ColorStateList.valueOf(p.secondary)
+            },design.lp(-1,design.dp(5)))
+            card.addView(design.text(d.optString("name")+suffix,TypeStyle.LabelLarge).apply {
+                maxLines=1
+                ellipsize=android.text.TextUtils.TruncateAt.END
+            },design.lp(top=6))
+            card.isFocusable=true
+            card.setOnClickListener { CinemaActivity.open(this,d) }
+            card.setOnLongClickListener { prefs.edit().remove(key).apply(); resumeRows(); true }
+            strip.addView(card,design.lp(design.dp(208),-2,end=12))
         }
     }
 
@@ -131,36 +161,42 @@ class MainActivity : MobileActivity() {
         cfg = Config(this)
         Paths(this).ensure()
         runCatching { UpdateJobService.schedule(this) }
-        val page = design.page(MainActivity::class.java, getString(R.string.nav_overview), maxWidth = 1040)
+        val page = design.page(MainActivity::class.java, "Aurel", maxWidth = 1040)
         cinemaHome(page)
-        page.addView(buildHero())
+        val dashboard = design.column().apply { visibility = View.GONE }
+        design.topAction(Icon.Server,getString(R.string.home_services)) {
+            dashboard.visibility = if (dashboard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            page.parent?.let { (it.parent as? android.widget.ScrollView)?.smoothScrollTo(0,0) }
+        }
+        page.addView(dashboard,0)
+        dashboard.addView(buildHero())
 
         heat = design.banner(Tone.Warning, Icon.Thermometer, getString(R.string.home_warm_title),
             getString(R.string.home_warm_body))
         heat.view.visibility = View.GONE
-        page.addView(heat.view)
+        dashboard.addView(heat.view)
 
         downloadsBanner = design.banner(Tone.Primary, Icon.Download, getString(R.string.dl_title), null, getString(R.string.lib_show)) {
             startActivity(Intent(this, DownloadsActivity::class.java))
         }
         downloadsBanner.view.visibility = View.GONE
-        page.addView(downloadsBanner.view, design.lp(top = Space.SM))
+        dashboard.addView(downloadsBanner.view, design.lp(top = Space.SM))
 
-        page.addView(design.header(getString(R.string.home_vitals)))
+        dashboard.addView(design.header(getString(R.string.home_vitals)))
         battery = design.gaugeTile(Icon.Battery, getString(R.string.home_battery))
         temperature = design.gaugeTile(Icon.Thermometer, getString(R.string.home_temperature))
         cpu = design.gaugeTile(Icon.Cpu, getString(R.string.home_cpu))
         memory = design.gaugeTile(Icon.Memory, getString(R.string.home_memory))
         storage = design.gaugeTile(Icon.Storage, getString(R.string.home_storage))
         network = design.gaugeTile(Icon.Network, getString(R.string.home_network), ring = false)
-        design.grid(page, listOf(battery, temperature, cpu, memory, storage, network).map { it.view })
+        design.grid(dashboard, listOf(battery, temperature, cpu, memory, storage, network).map { it.view })
 
-        services = design.group(page, getString(R.string.home_services))
+        services = design.group(dashboard, getString(R.string.home_services))
         servicesEmpty = design.state(Icon.Server, getString(R.string.home_no_services),
             getString(R.string.home_no_services_body))
         servicesEmpty.layoutParams = design.lp()
-        page.addView(servicesEmpty)
-        val logs = design.group(page)
+        dashboard.addView(servicesEmpty)
+        val logs = design.group(dashboard)
         logs.item(design.listRow(Icon.Logs, getString(R.string.home_service_logs), getString(R.string.home_service_logs_body)) { showLogs() }.view)
         (logs.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
 

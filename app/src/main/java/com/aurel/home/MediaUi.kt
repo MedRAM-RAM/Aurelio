@@ -77,7 +77,7 @@ class GridItem(val title: String, val sub: String?, val poster: String?, val onC
 /** Adds [items] to [parent] as rows of [columns] posters, each with its title under it. */
 fun MobileUi.posterGrid(parent: LinearLayout, items: List<GridItem>, columns: Int = 3) {
     val total = minOf(activity.resources.displayMetrics.widthPixels, dp(720)) - dp(Space.GUTTER) * 2
-    val gap = dp(Space.SM)
+    val gap = dp(12)
     val cell = (total - gap * (columns - 1)) / columns
     items.chunked(columns).forEach { chunk ->
         val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
@@ -93,11 +93,11 @@ fun MobileUi.posterGrid(parent: LinearLayout, items: List<GridItem>, columns: In
             }
             val art = poster(it.poster, 1, 1).apply { layoutParams = LinearLayout.LayoutParams(cell, cell * 3 / 2) }
             box.addView(art)
-            box.addView(text(it.title, TypeStyle.BodySmall).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, lp(top = Space.XS))
+            box.addView(text(it.title, TypeStyle.LabelMedium).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, lp(top = Space.XS))
             it.sub?.let { sub -> box.addView(text(sub, TypeStyle.BodySmall, p.onSurfaceVariant).apply { maxLines = 1; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }) }
             row.addView(box, lpCell)
         }
-        parent.addView(row, lp(top = Space.MD))
+        parent.addView(row, lp(top = 16))
     }
 }
 

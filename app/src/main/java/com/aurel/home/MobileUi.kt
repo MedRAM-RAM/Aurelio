@@ -153,7 +153,7 @@ class MobileUi(val activity: Activity) {
     fun row() = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
 
     fun TextView.style(s: TypeStyle) {
-        textSize = s.size; typeface = s.typeface; letterSpacing = s.tracking
+        textSize = s.size; typeface = android.graphics.Typeface.create(resources.getFont(if (!rtl) R.font.inter else when { s.weight >= 700 -> R.font.plex_arabic_bold; s.weight >= 500 -> R.font.plex_arabic_medium; else -> R.font.plex_arabic_regular }), s.weight, false); letterSpacing = s.tracking
         lineHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, s.line, resources.displayMetrics).toInt()
     }
 
@@ -336,15 +336,15 @@ class MobileUi(val activity: Activity) {
             val tabs = listOf(Triple(activity.getString(R.string.nav_overview), Icon.Home, MainActivity::class.java), Triple(activity.getString(R.string.nav_discover), Icon.Search, DiscoverActivity::class.java), Triple(activity.getString(R.string.nav_library), Icon.Video, LibraryActivity::class.java),
                 Triple(activity.getString(R.string.nav_downloads), Icon.Download, DownloadsActivity::class.java),
                 Triple(activity.getString(R.string.nav_settings), Icon.Settings, SettingsActivity::class.java))
-            val bar = row().apply { setBackgroundColor(p.surfaceContainer); setPadding(dp(8), dp(4), dp(8), dp(4)) }
+            val bar = row().apply { setBackgroundColor(p.surfaceLow); setPadding(dp(8), dp(4), dp(8), dp(4)) }
             for ((name, icon, target) in tabs) {
                 val on = target == selected
                 val item = column().apply {
                     gravity = Gravity.CENTER_HORIZONTAL; minimumHeight = dp(56)
                     val pill = FrameLayout(activity).apply {
-                        background = ripple(shape(if (on) p.secondaryContainer else Color.TRANSPARENT, Shape.FULL), shape(Color.WHITE, Shape.FULL))
+                        background = ripple(shape(Color.TRANSPARENT, Shape.FULL), shape(Color.WHITE, Shape.FULL))
                         isDuplicateParentStateEnabled = true
-                        addView(IconView(activity, icon, if (on) p.onSecondaryContainer else p.onSurfaceVariant), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                        addView(IconView(activity, icon, if (on) p.secondary else p.onSurfaceVariant), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
                     }
                     addView(pill, LinearLayout.LayoutParams(dp(64), dp(32)))
                     if (on && Motion.enabled()) {
@@ -397,8 +397,8 @@ class MobileUi(val activity: Activity) {
 
     /** A list section title, aligned with the rows' content. */
     fun header(title: String, supporting: String? = null): LinearLayout = column().apply {
-        setPadding(dp(Space.MD), dp(Space.MD), dp(Space.MD), dp(Space.XS))
-        addView(text(title, TypeStyle.TitleSmall, p.primary).apply { isAccessibilityHeading = true })
+        setPadding(0, dp(22), 0, dp(10))
+        addView(text(title, TypeStyle.TitleMedium, p.onSurface).apply { isAccessibilityHeading = true })
         if (supporting != null) addView(text(supporting, TypeStyle.BodySmall, p.onSurfaceVariant), lp(top = 2))
     }
 
@@ -1049,11 +1049,11 @@ class MobileUi(val activity: Activity) {
             val on = i == selected
             val r = row().apply {
                 minimumHeight = dp(56); setPadding(dp(Space.LG), dp(Space.SM), dp(Space.LG), dp(Space.SM))
-                val bg = shape(if (on) p.secondaryContainer else Color.TRANSPARENT, Shape.LG)
+                val bg = shape(Color.TRANSPARENT, Shape.LG)
                 background = ripple(bg, shape(Color.WHITE, Shape.LG))
                 val words = column()
                 words.addView(text(label, TypeStyle.BodyLarge, if (on) p.onSecondaryContainer else p.onSurface))
-                if (detail != null) words.addView(text(detail, TypeStyle.BodyMedium, if (on) p.onSecondaryContainer else p.onSurfaceVariant))
+                if (detail != null) words.addView(text(detail, TypeStyle.BodyMedium, if (on) p.secondary else p.onSurfaceVariant))
                 addView(words, lp(0, -2, 1f))
                 if (on) addView(icon(Icon.Check, p.onSecondaryContainer, 20).apply { layoutParams = lp(dp(20), dp(20), start = Space.MD) })
                 isClickable = true; isFocusable = true

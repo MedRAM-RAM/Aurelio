@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aurel Beta</string>
+    <string name="app_name">Aurel</string>
     <string name="notification_running">خادم Aurel يعمل</string>
     <!-- Arabic. Kept for older layouts; the live screens use the keys below. -->
     <string name="logs">السجلات</string>
@@ -31,7 +31,7 @@
     <!-- Activity labels in the launcher, recents and the share sheet. -->
     <string name="label_apps">التطبيقات</string>
     <string name="label_settings">الإعدادات</string>
-    <string name="label_lock">Aurel Beta</string>
+    <string name="label_lock">Aurel</string>
 
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">هاتفك دافئ</string>
