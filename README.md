@@ -1,23 +1,71 @@
-# YTSTOR — Android media-first app
+# Aurel: a home media server on an Android phone
 
-تطبيق Android أصلي بواجهة Jetpack Compose عربية داكنة، تبدأ بواجهة الأفلام/المسلسلات والبحث، وتضع إدارة الإضافات وإعدادات الترجمة والتشغيل والمظهر داخل «الإعدادات». يعتمد التشغيل المدمج على AndroidX Media3.
+[![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
+![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
+![ARM64](https://img.shields.io/badge/ABI-arm64--v8a-00e5ff)
 
-## حالة المشروع الحالية — اقرأ قبل البناء
+Aurel runs Jellyfin and a torrent client on an Android phone, without root, and adds what an
+*arr stack used to do with less: find a movie or show through your Stremio addons, download it, and
+file it in the library under the right name. Everything is controlled from the app itself: no web dashboard, no open control port.
 
-هذه ملفات مصدر أولية، وليست APK جاهزاً. شاشة المكتبة حالياً واجهة وتجربة استخدام أولية؛ لم يُنفّذ بعد جلب كتالوجات Stremio أو بيانات الإضافات أو تدفق اختيار المصدر/حفظ الإعدادات. حقول الإعدادات تجريبية ولا تُحفظ بعد. كذلك Rust crate (`rust-core`) مكتوب كمصدر أولي للتحقق من URL، لكنه **غير مربوط حالياً ببناء Android**؛ واجهة JNI الحالية stub بلغة C++، لذلك لا يصح وصف APK الناتج بأنه يشغّل Rust.
+**[Download](https://github.com/MedRAM-RAM/Aurel2/releases)** · App id `com.aurel.home` · ARM64 phones
 
-## البناء محلياً
+## What it does
 
-تحتاج Android Studio أو JDK 17 وAndroid SDK/NDK وGradle 8.9. افتح المستودع كمشروع Gradle ثم نفّذ `assembleDebug`. الناتج المتوقع بعد نجاح البناء: `app/build/outputs/apk/debug/app-debug.apk`. يوفّر GitHub Actions ملف workflow تجريبياً لبناء APK debug ورفعه كـ artifact عند push إلى main/master أو تشغيله يدوياً. لم يتم تنفيذ البناء في هذه البيئة، لذلك لم يتم التحقق من نجاحه.
+The bar at the bottom has Overview, Discover, Library, Downloads and Settings. Settings holds the
+organizer, the Stremio/Nuvio addons, the apps (modules) and the language (English or Arabic).
 
-## ربط Rust لإصدار حقيقي
+- **Discover**: search saved titles in Watch later locally by name or year. Search movies and shows through the Stremio addons you add (Cinemeta and
+  OpenSubtitles v3 come pre-installed). Streams from every addon are ranked by resolution, size
+  limit and seeders; download the best one with one tap or choose. Shows: one episode or a season pack.
+- **Downloads**: one download manager for torrents and ordinary files. Share or paste links (http, https, ftp,
+  sftp, magnet, .torrent, .metalink) or open a magnet or .torrent from the browser; aria2 (several
+  connections per file, resumes) and qBittorrent do the work. Live progress, queue, speed limits, per-file
+  choice in a torrent, retry, remove with or without files.
+- **Organizer**: finished downloads land in `Movies/Title (Year) [imdbid-tt…]/` and
+  `Shows/Title (Year) [imdbid-tt…]/Season 01/` as Jellyfin expects. Hard link (keeps seeding) or move,
+  quality upgrades (the replaced file is kept for 7 days), samples skipped, extras and subtitles kept
+  with their video, discs "CD1/CD2" joined as "- part1/- part2", a preview of every run and undo. Release names
+  are read like Sonarr and GuessIt do (anime, daily shows, multi-episode files, languages, editions). Files it cannot name wait for you.
+- **Library**: your movies and shows as posters; tap one for its page. The **Monitored** tab is the Sonarr part: tap Monitor on a
+  show and Aurel reads its episode list every 30 minutes, searches wanted episodes every 15 until a release fits your settings,
+  downloads and files them, upgrades below a cutoff, blocklists releases that stall, and keeps a calendar, a wanted list, a
+  history and import lists.
+- **Subtitles**: fetched in your languages from your subtitle addons after each import.
+- **Stremio library addon**: `http://<phone>:7070/<key>/manifest.json` puts the library in Stremio on
+  any device at home, with seeking and its subtitles. Off by default.
 
-ثبّت Rust وAndroid targets المناسبة و`cargo-ndk` على بيئة البناء، وابنِ مكتبة `cdylib` لكل ABI، ثم اربط ملفات `.so` عبر Android Gradle Plugin/NDK، واستبدل C++ JNI stub بجسر يستدعي Rust فعلياً. راجع `rust-core/README.md`. يلزم أيضاً تطبيق عميل Stremio add-on كامل مع اختبارات الشبكة/JSON والتخزين قبل اعتبار التطبيق جاهزاً للإنتاج.
+## Updates
 
-## الملفات
+Open Settings → App updates to check for a stable release, see the changes and install it.
+Automatic downloads can be disabled or restricted to unmetered Wi-Fi. Installation requires
+confirmation. If downloading manually, use the [latest release](https://github.com/MedRAM-RAM/Aurel2/releases/latest)
+and check the APK against the published SHA-256. The public debug key alone does not prove origin.
 
-- `app/src/main/java/com/ytstor/app/MainActivity.kt`: الشاشات الأصلية وواجهة الإعدادات التجريبية.
-- `app/src/main/cpp`: جسر JNI مؤقت غير مربوط بـ Rust.
-- `rust-core`: مصدر Rust تجريبي غير مدمج في APK.
-- `app/build.gradle.kts`: إعداد Android Compose وMedia3.
-- `.github/workflows/android.yml`: محاولة بناء APK debug عبر CI.
+## Modules and what they cost
+
+| Module | Memory | CPU |
+|--------|--------|-----|
+| Jellyfin | 200–450 MB | high when converting video |
+| qBittorrent | 40–150 MB | medium |
+| aria2 | 10–30 MB | low |
+| Stremio library addon | 5–20 MB | low |
+
+Services run as Alpine Linux processes under PRoot, downloaded from Alpine when you install them.
+
+## Building
+
+```sh
+native/build-all.sh arm64-v8a      # proot and ffmpeg, needs the Android NDK
+./gradlew testDebugUnitTest assembleRelease
+```
+
+Release signing: `keystore.properties` locally (see `keystore.properties.example`) or the
+`AUREL_KEYSTORE_BASE64`, `AUREL_KEYSTORE_PASSWORD`, `AUREL_KEY_ALIAS` and `AUREL_KEY_PASSWORD`
+repository secrets in CI. Without them builds are signed with `app/debug.keystore`, a public key.
+
+## Credits and license
+
+Aurel is based on [Homedroid](https://github.com/sudiptacmd/homedroid) by **Sudipta Goswami**, and
+like it is licensed under the [GNU GPL v3](LICENSE). Bundled and downloaded components:
+[THIRD_PARTY.md](THIRD_PARTY.md).

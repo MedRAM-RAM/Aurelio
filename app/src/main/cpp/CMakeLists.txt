@@ -1,5 +1,0 @@
-cmake_minimum_required(VERSION 3.22.1)
-project(ytstor_jni LANGUAGES CXX)
-add_library(ytstor_jni SHARED native_bridge.cpp)
-find_library(log-lib log)
-target_link_libraries(ytstor_jni ${log-lib})

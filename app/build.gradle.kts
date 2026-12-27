@@ -1,44 +1,101 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
-
-android {
-    namespace = "com.ytstor.app"
-    compileSdk = 35
-
-    defaultConfig {
-        applicationId = "com.ytstor.app"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
-        externalNativeBuild { cmake { cppFlags += "-std=c++17" } }
-    }
-    buildTypes {
-        release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
-        debug { applicationIdSuffix = ".debug" }
-    }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
-    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
-    packaging { jniLibs { useLegacyPackaging = false } }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation(platform("androidx.compose:compose-bom:2025.01.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.media3:media3-exoplayer:1.5.1")
-    implementation("androidx.media3:media3-ui:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
+    implementation("androidx.media3:media3-exoplayer-dash:1.6.1")
+    implementation("androidx.media3:media3-ui:1.6.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}
+
+/**
+ * Release signing key: from keystore.properties (see keystore.properties.example; never
+ * committed) or, in CI, from AUREL_KEYSTORE* environment variables. Without either,
+ * release builds use app/debug.keystore. That key is public (it is in the repository), so it
+ * only keeps builds updatable over each other until the real key is set up.
+ */
+val releaseKey: Map<String, String>? = run {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) {
+        val p = Properties().apply { file.inputStream().use(::load) }
+        p.stringPropertyNames().associateWith { p.getProperty(it) }
+    } else {
+        System.getenv("AUREL_KEYSTORE")?.let { path ->
+            mapOf(
+                "storeFile" to path,
+                "storePassword" to System.getenv("AUREL_KEYSTORE_PASSWORD").orEmpty(),
+                "keyAlias" to System.getenv("AUREL_KEY_ALIAS").orEmpty(),
+                "keyPassword" to System.getenv("AUREL_KEY_PASSWORD").orEmpty(),
+            )
+        }
+    }
+}
+
+android {
+    namespace = "com.aurel.home"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.medram.ytstor.beta"
+        minSdk = 28
+        targetSdk = 36
+        // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
+        versionCode = 111
+        versionName = "1.0.0-beta.1"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        releaseKey?.let { key ->
+            create("release") {
+                storeFile = file(key.getValue("storeFile"))
+                storePassword = key.getValue("storePassword")
+                keyAlias = key.getValue("keyAlias")
+                keyPassword = key.getValue("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    // ARM64 phones only: one APK, and only arm64 binaries are built (native/build-all.sh arm64-v8a).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // The daemons are executables disguised as lib*.so. They must be extracted to
+            // nativeLibraryDir (the only exec-allowed location for targetSdk >= 29) and left unstripped.
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/*.so"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
 }
