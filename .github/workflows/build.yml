@@ -75,7 +75,8 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "AUREL_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::AUREL_KEYSTORE_BASE64 is not set: signing with the public debug key."
+            keytool -genkeypair -keystore "$RUNNER_TEMP/beta.jks" -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Aurel Beta"
+            cp "$RUNNER_TEMP/beta.jks" app/debug.keystore
           fi
 
       - uses: gradle/actions/setup-gradle@v4
@@ -106,8 +107,7 @@ jobs:
         run: |
           kind="--prerelease"; flag="--prerelease"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" out/* --clobber
-            gh release edit "$TAG" --notes-file RELEASE_NOTES.md "$flag"
+            echo "Tag already published"; exit 1
           else
             gh release create "$TAG" out/* $kind --target "$GITHUB_SHA" \
               --title "Aurel ${{ steps.apk.outputs.version }}" --notes-file RELEASE_NOTES.md
