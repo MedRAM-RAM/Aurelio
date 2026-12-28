@@ -39,6 +39,7 @@ class DownloadsActivity : MobileActivity() {
     private var sort = DownloadsCore.Sort.QUEUE
     private var query = ""
     private var down = 0L
+    private lateinit var trace: TransferTrace
     private var up = 0L
 
     private class Row(val id: String, val view: LinearLayout, val icon: IconView, val name: TextView, val meter: LinearMeter, val line: TextView,
@@ -63,6 +64,8 @@ class DownloadsActivity : MobileActivity() {
         top.addView(col, design.lp(0, -2, 1f))
         top.addView(design.iconBadge(Icon.Download, p.alpha(p.secondary,.15f), p.secondary, 48))
         card.addView(top)
+        trace=TransferTrace(this,p).apply { visibility=View.GONE }
+        card.addView(trace,design.lp(h=design.dp(42),top=10))
         page.addView(card, design.lp(top = Space.XS))
 
         notes = design.column(); page.addView(notes, design.lp(top = Space.SM))
@@ -112,7 +115,7 @@ class DownloadsActivity : MobileActivity() {
         busy = true
         background({ hub.snapshot() }) { r ->
             busy = false
-            r.onSuccess { s -> all = s.items; clients = s.clients; down = s.down; up = s.up; loaded = true; render() }
+            r.onSuccess { s -> all = s.items; clients = s.clients; down = s.down; up = s.up; trace.push(down,up); loaded = true; render() }
             r.onFailure { loaded = true; render() }
             if (running) handler.postDelayed({ poll() }, if (all.any { it.running }) 1500 else 3500)
         }
@@ -122,7 +125,11 @@ class DownloadsActivity : MobileActivity() {
 
     private fun render() {
         val t = DownloadsCore.totals(all)
-        speeds.setTextIfChanged("↓ ${DownloadsCore.speedText(down)}   ↑ ${DownloadsCore.speedText(up)}")
+        val downText="↓ ${DownloadsCore.speedText(down)}"
+        val speedLine=android.text.SpannableString("$downText   ↑ ${DownloadsCore.speedText(up)}")
+        speedLine.setSpan(android.text.style.ForegroundColorSpan(p.secondary),0,downText.length,0)
+        speedLine.setSpan(android.text.style.ForegroundColorSpan(p.success),downText.length,speedLine.length,0)
+        speeds.setTextIfChanged(speedLine)
         summary.setTextIfChanged(getString(R.string.dl_summary, t.active, t.waiting, t.stopped))
         drawNotes()
         val shown = DownloadsCore.sort(DownloadsCore.filter(all, filter, query), sort)
