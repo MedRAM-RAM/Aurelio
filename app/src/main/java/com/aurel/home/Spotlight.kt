@@ -94,7 +94,7 @@ fun MobileUi.spotlight(items: List<StremioCore.MetaPreview>, open: ((StremioCore
         card.addView(Horizon(activity))
         val art=ImageView(activity).apply { scaleType=ImageView.ScaleType.CENTER_CROP }
         card.addView(art,FrameLayout.LayoutParams(-1,-1))
-        Posters.load(m.background ?: m.poster,art)
+        Posters.load(m.background ?: m.poster,art,wide=true)
         card.addView(fade(0x40000000,0x03000000,0x11000000,0x55060811,0xbb080812.toInt(),0xfa090910.toInt()))
         val info=column().apply {
             gravity=Gravity.CENTER_HORIZONTAL
@@ -110,7 +110,7 @@ fun MobileUi.spotlight(items: List<StremioCore.MetaPreview>, open: ((StremioCore
                 visibility=View.GONE; contentDescription=m.name; scaleType=ImageView.ScaleType.FIT_CENTER
             }
             info.addView(image,lp(dp(minOf(270,(activity.resources.configuration.screenWidthDp*.68f).toInt())),dp(70)))
-            Posters.load(logo,image) { label.visibility=View.GONE; image.visibility=View.VISIBLE }
+            Posters.load(logo,image,wide=true) { label.visibility=View.GONE; image.visibility=View.VISIBLE }
         }
         val kind=activity.getString(if(m.type=="series") R.string.discover_show else R.string.discover_movie)
         val facts=listOfNotNull(kind,m.year?.toString(),m.genres.firstOrNull(),m.rating?.let { "★ $it" })

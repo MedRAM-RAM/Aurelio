@@ -5,6 +5,11 @@ import android.content.*
 import android.net.Uri
 import android.os.*
 import android.view.WindowManager
+import android.graphics.Color
+import android.widget.FrameLayout
+import android.view.View
+import android.view.Gravity
+import androidx.media3.ui.AspectRatioFrameLayout
 import android.widget.Toast
 import androidx.media3.common.*
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -45,17 +50,113 @@ class CinemaActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var ahead: JSONObject? = null
     private var requested = false
-    private fun offerSave(uri: Uri, source: CacheDataSource.Factory) {
+    private lateinit var controls: android.widget.LinearLayout
+    private lateinit var nextPanel: android.widget.LinearLayout
+    private lateinit var nextLabel: UiButton
+    private var skipAuto=false
+    private var switching=false
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocale.wrap(base,Config(base).language))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun immersive() {
+        if (Build.VERSION.SDK_INT>=30) {
+            window.insetsController?.apply {
+                systemBarsBehavior=android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(android.view.WindowInsets.Type.systemBars())
+            }
+        } else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if(hasFocus) immersive()
+    }
+
+    private fun buildControls() {
+        val ui=MobileUi(this)
+        val root=FrameLayout(this)
+        root.setBackgroundColor(Color.BLACK)
+        root.addView(view)
+        controls=ui.row().apply {
+            background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xcc000000.toInt(),0))
+            setPadding(ui.dp(6),ui.dp(8),ui.dp(8),ui.dp(14))
+        }
+        controls.addView(ui.iconButton(Icon.ChevronRight,getString(R.string.media_back),color=Color.WHITE) {
+            finish()
+        }.apply { rotation=ui.backRotation })
+        val caption=ui.column()
+        caption.addView(ui.text(data.optString("name"),TypeStyle.TitleMedium,Color.WHITE).apply {
+            maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
+        })
+        if (data.optInt("ep")>0) caption.addView(ui.text(
+            getString(R.string.title_episode_for,data.optInt("season"),data.optInt("ep")),TypeStyle.BodySmall,0xffdad7e5.toInt()))
+        controls.addView(caption,ui.lp(0,-2,1f))
+        val crop=ui.iconButton(Icon.Screenshot,getString(R.string.player_crop),color=Color.WHITE) {}
+        crop.setOnClickListener {
+            val fill=view.resizeMode==AspectRatioFrameLayout.RESIZE_MODE_FIT
+            view.resizeMode=if(fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            crop.contentDescription=getString(if(fill) R.string.player_fit else R.string.player_crop)
+            crop.tooltipText=crop.contentDescription
+            Toast.makeText(this,getString(if(fill) R.string.player_crop else R.string.player_fit),Toast.LENGTH_SHORT).show()
+        }
+        controls.addView(crop)
+        offerSave(Uri.parse(data.getString("url")),ui)
+        root.addView(controls,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+        nextPanel=ui.row().apply {
+            visibility=View.GONE
+            background=ui.shape(0xe6101018.toInt(),18)
+            setPadding(ui.dp(8),ui.dp(2),ui.dp(4),ui.dp(2))
+        }
+        nextLabel=ui.button(getString(R.string.player_next),icon=Icon.Next,compact=true) { advance() }
+        nextLabel.paint(Color.WHITE,Color.BLACK)
+        nextPanel.addView(nextLabel)
+        nextPanel.addView(ui.iconButton(Icon.Close,getString(R.string.player_keep),color=Color.WHITE) {
+            skipAuto=true
+            nextPanel.visibility=View.GONE
+        })
+        root.addView(nextPanel,FrameLayout.LayoutParams(-2,-2,Gravity.END or Gravity.BOTTOM).apply {
+            marginEnd=ui.dp(14); bottomMargin=ui.dp(100)
+        })
+        view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { controls.visibility=it })
+        root.setOnApplyWindowInsetsListener { _,insets ->
+            val cut=insets.displayCutout
+            controls.setPadding((cut?.safeInsetLeft ?: 0)+ui.dp(6),(cut?.safeInsetTop ?: 0)+ui.dp(8),
+                (cut?.safeInsetRight ?: 0)+ui.dp(8),ui.dp(14))
+            insets
+        }
+        setContentView(root)
+    }
+
+    private fun advance() {
+        if(switching) return
+        switching=true
+        history.edit().remove(key()).apply()
+        if(!skipAuto) ahead?.let { open(this,it) }
+        finish()
+    }
+
+    private fun showNext(engine: ExoPlayer) {
+        val remaining=PlaybackCore.nextCountdown(engine.currentPosition,engine.duration)
+        val show=remaining!=null && ahead!=null && !skipAuto
+        nextPanel.setVisibleIfChanged(show)
+        if(show) nextLabel.text=getString(R.string.player_next)+"  ·  "+remaining
+    }
+
+    private fun offerSave(uri: Uri, ui: MobileUi) {
         val ext = PlaybackCore.direct(uri.path) ?: return
         if (uri.scheme !in listOf("https","http")) return
-        val ar = resources.configuration.locales[0].language == "ar"
-        val button = android.widget.Button(this)
-        button.text = if (ar) "حفظ في المكتبة" else "Save to library"
-        view.overlayFrameLayout?.addView(button,android.widget.FrameLayout.LayoutParams(-2,-2,android.view.Gravity.TOP or android.view.Gravity.END))
-        view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { button.visibility = it })
+        val button=ui.iconButton(Icon.Download,getString(R.string.player_save),color=Color.WHITE) {}
+        controls.addView(button)
         button.setOnClickListener {
             button.isEnabled = false
-            button.text = if (ar) "جارٍ الحفظ" else "Saving…"
+            (button.getChildAt(0) as IconView).setIcon(Icon.Clock)
+            Toast.makeText(this,R.string.player_saving,Toast.LENGTH_SHORT).show()
+            val source=streamCache()
             val ctx = applicationContext
             val entry = JSONObject(data.toString())
             Thread {
@@ -93,8 +194,8 @@ class CinemaActivity : Activity() {
                 }
                 runOnUiThread {
                     button.isEnabled = result.isFailure
-                    button.text = if (result.isSuccess) (if (ar) "تم الحفظ" else "Saved") else (if (ar) "تعذر الحفظ" else "Save failed")
-                    Toast.makeText(ctx,button.text,Toast.LENGTH_LONG).show()
+                    (button.getChildAt(0) as IconView).setIcon(if(result.isSuccess) Icon.Check else Icon.Download)
+                    Toast.makeText(ctx,if(result.isSuccess) R.string.player_saved else R.string.player_save_failed,Toast.LENGTH_LONG).show()
                 }
             }.start()
         }
@@ -107,9 +208,13 @@ class CinemaActivity : Activity() {
         super.onCreate(state)
         data = JSONObject(intent.getStringExtra("entry")!!)
         view = PlayerView(this).apply { setShowSubtitleButton(true) }
-        setContentView(view)
+        buildControls()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+
+    private fun streamCache()=CacheDataSource.Factory().setCache(disk(applicationContext))
+        .setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory())
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
     override fun onStart() {
         super.onStart()
@@ -117,14 +222,10 @@ class CinemaActivity : Activity() {
         ahead = null
         val autoplay = Config(this).autoplayNext
         val uri = Uri.parse(data.getString("url"))
-        val source = CacheDataSource.Factory().setCache(disk(applicationContext))
-            .setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory())
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val source=streamCache()
         val engine = ExoPlayer.Builder(this).setMediaSourceFactory(
             DefaultMediaSourceFactory(DefaultDataSource.Factory(this,source))).build()
         player = engine
-        view.overlayFrameLayout?.removeAllViews()
-        offerSave(uri,source)
         view.player = engine
         val item = MediaItem.Builder().setUri(uri)
         if (uri.scheme == "file") {
@@ -152,9 +253,7 @@ class CinemaActivity : Activity() {
                     }
                 }
                 if (playbackState == Player.STATE_ENDED) {
-                    history.edit().remove(key()).apply()
-                    ahead?.let { open(this@CinemaActivity,it) }
-                    finish()
+                    advance()
                 }
             }
         })
@@ -162,15 +261,17 @@ class CinemaActivity : Activity() {
         engine.setMediaItem(item.build(),resume)
         engine.prepare()
         engine.play()
+        var ticks=0
         handler.post(object: Runnable {
             override fun run() {
                 if (engine !== player) return
-                save()
+                if(ticks++ % 3==0) save()
+                showNext(engine)
                 if (!requested && PlaybackCore.ready(engine.currentPosition,engine.duration,autoplay)) {
                     requested = true
                     prepareNext(source,engine)
                 }
-                handler.postDelayed(this,3000)
+                handler.postDelayed(this,1000)
             }
         })
     }
@@ -206,7 +307,7 @@ class CinemaActivity : Activity() {
     }
     private fun save() {
         val p = player ?: return
-        if (p.currentPosition < 1000 || p.playbackState == Player.STATE_ENDED) return
+        if (switching || p.currentPosition < 1000 || p.playbackState == Player.STATE_ENDED) return
         val copy = JSONObject(data.toString()).put("time",System.currentTimeMillis()).put("position",p.currentPosition).put("duration",p.duration)
         history.edit().putString(key(),copy.toString()).apply()
     }

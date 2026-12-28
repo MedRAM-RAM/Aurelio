@@ -5,6 +5,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StremioCoreTest {
+    @Test fun catalogKeepsHeroArtworkAndRejectsInvalidFields() {
+        val input=JSONObject("""{"metas":[
+            {"id":"a","name":"Horizon","background":"https://example.org/land","logo":"https://example.org/logo","imdbRating":"8.1","genres":["Drama","Adventure"]},
+            {"id":"b","name":"Other","logo":"file:///logo","background":"content://test","imdbRating":"33"}
+        ]}""")
+        val entries=StremioCore.parseMetas(input)
+        assertEquals("https://example.org/logo",entries[0].logo)
+        assertEquals("https://example.org/land",entries[0].background)
+        assertEquals("8.1",entries[0].rating)
+        assertEquals(listOf("Drama","Adventure"),entries[0].genres)
+        assertNull(entries[1].logo)
+        assertNull(entries[1].background)
+        assertNull(entries[1].rating)
+        val json=JSONObject().put("metas",org.json.JSONArray(entries.map { it.json() }))
+        assertEquals(entries,StremioCore.parseMetas(json))
+    }
     @Test fun normalizesAddonUrls() {
         assertEquals("https://v3-cinemeta.strem.io", StremioCore.normalizeUrl(" https://v3-cinemeta.strem.io/manifest.json "))
         assertEquals("https://example.com/conf=abc", StremioCore.normalizeUrl("stremio://example.com/conf=abc/manifest.json"))
