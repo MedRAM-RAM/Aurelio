@@ -106,7 +106,7 @@
     <string name="lock_use_pin">Use PIN</string>
 
     <string name="settings_language">Language</string>
-    <string name="settings_language_body">Language for the app. English is selected by default; العربية is available.</string>
+    <string name="settings_language_body">English, العربية or device language</string>
     <string name="settings_language_follows">System default follows the phone (%1$s).</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_english">English</string>
@@ -146,7 +146,7 @@
     <string name="settings_phone">Phone &amp; permissions</string>
     <string name="settings_background">Background running</string>
     <string name="settings_permissions">App permissions</string>
-    <string name="settings_permissions_body">Camera, microphone and notifications</string>
+    <string name="settings_permissions_body">Notifications and app permissions</string>
     <string name="settings_storage">Shared storage access</string>
     <string name="settings_storage_body">Phone storage, SD cards and USB drives</string>
     <string name="settings_phantom">Keep services reliable</string>
@@ -235,7 +235,7 @@
     <string name="title_best">Best match</string>
     <string name="title_not_downloadable">can\'t download</string>
     <string name="title_not_downloadable_body">This stream isn\'t a torrent your client can take. Install aria2 or pick a torrent.</string>
-    <string name="title_no_addons">No stream addon is installed. Add one under Addons in Discover.</string>
+    <string name="title_no_addons">Add a streaming source to see available options.</string>
     <string name="title_no_streams">No streams found for this title.</string>
     <string name="lib_log">Organizer log</string>
     <string name="lib_preview">Preview</string>

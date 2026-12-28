@@ -64,9 +64,29 @@ class LibraryActivity : MobileActivity() {
             return
         }
         if (items.isEmpty()) {
-            content.addView(design.state(Icon.Video, getString(R.string.lib_empty), getString(R.string.lib_empty_body), getString(R.string.lib_go_discover)) {
+            val panel=android.widget.FrameLayout(this)
+            panel.background=design.shape(design.p.surfaceContainer,Shape.XL)
+            panel.clipToOutline=true
+            panel.addView(Horizon(this))
+            panel.addView(design.fade(0x11000000,0x00000000,0x66000000,0xf2090912.toInt()))
+            val words=design.column().apply {
+                gravity=android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(design.dp(16),design.dp(110),design.dp(16),design.dp(18))
+            }
+            words.addView(design.text(getString(R.string.lib_empty),TypeStyle.TitleLarge,android.graphics.Color.WHITE).apply {
+                gravity=android.view.Gravity.CENTER
+            })
+            words.addView(design.text(getString(R.string.lib_empty_body),TypeStyle.BodyMedium,android.graphics.Color.WHITE).apply {
+                gravity=android.view.Gravity.CENTER
+            },design.lp(top=4))
+            words.addView(design.button(getString(R.string.lib_go_discover),icon=Icon.Search) {
                 startActivity(Intent(this, DiscoverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            }, design.lp(top = Space.LG))
+            }.apply { paint(android.graphics.Color.WHITE,android.graphics.Color.BLACK) },design.lp(-2,-2,top=14))
+            panel.addView(words,android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM))
+            content.addView(panel,design.lp(top=12))
+            content.addView(design.listRow(Icon.Folder,getString(R.string.org_title),getString(R.string.org_body)) {
+                startActivity(Intent(this, OrganizerActivity::class.java))
+            }.view,design.lp(top=12))
             return
         }
         design.posterGrid(content, items.map { i ->

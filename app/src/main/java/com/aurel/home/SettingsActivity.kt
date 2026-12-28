@@ -34,6 +34,16 @@ class SettingsActivity : MobileActivity() {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
+        design.topAction(Icon.Tune,getString(R.string.nav_settings)) {
+            val headings=(0 until page.childCount).map { page.getChildAt(it) }.mapNotNull { row ->
+                val heading=(row as? android.widget.LinearLayout)?.getChildAt(0) as? android.widget.TextView
+                if(heading?.isAccessibilityHeading==true) heading.text.toString() to row else null
+            }
+            design.choose(getString(R.string.nav_settings),headings.map { it.first to null },-1) { index ->
+                val scroll=page.parent?.parent as? android.widget.ScrollView
+                scroll?.smoothScrollTo(0,headings[index].second.top)
+            }
+        }
         if (intent.getBooleanExtra("updates", false)) page.post { updateSheet() }
 
         val media = design.group(page, getString(R.string.settings_media))
