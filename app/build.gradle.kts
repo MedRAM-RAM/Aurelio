@@ -45,8 +45,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 112
-        versionName = "1.0.0"
+        versionCode = 113
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -78,7 +78,7 @@ android {
     // ARM64 phones only: one APK, and only arm64 binaries are built (native/build-all.sh arm64-v8a).
     splits {
         abi {
-            isEnable = true
+            isEnable = !project.hasProperty("screenCheck")
             reset()
             include("arm64-v8a")
             isUniversalApk = false

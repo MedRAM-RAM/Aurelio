@@ -310,9 +310,18 @@ class MobileUi(val activity: Activity) {
         if (title != null && small != null) {
             val bar = row().apply { minimumHeight = dp(56); setPadding(dp(4), 0, dp(4), 0) }
             if (back) bar.addView(iconButton(Icon.ChevronRight, activity.getString(R.string.common_back)) { activity.finish() }.apply { rotation = backRotation })
-            else bar.addView(View(activity), LinearLayout.LayoutParams(dp(12), 1))
+            else if (selected == MainActivity::class.java) {
+                bar.addView(android.widget.ImageView(activity).apply {
+                    setImageResource(R.drawable.ic_launcher_fg)
+                    scaleX=1.18f; scaleY=1.18f
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },lp(dp(52),dp(52)))
+                small.textSize=26f
+                small.typeface=android.graphics.Typeface.create(activity.resources.getFont(R.font.inter),750,false)
+                small.letterSpacing=-.035f
+            } else bar.addView(View(activity), LinearLayout.LayoutParams(dp(14), 1))
             small.apply { isAccessibilityHeading = true; setPadding(0, dp(Space.SM), 0, dp(Space.SM)) }
-            bar.addView(small, lp(0, -2, 1f, start = 4))
+            bar.addView(small, lp(0, -2, 1f, start = if(selected==MainActivity::class.java) -4 else 4))
             topActions = row().also { bar.addView(it) }
             topBar = bar
             shell.addView(bar)
@@ -336,23 +345,25 @@ class MobileUi(val activity: Activity) {
             val tabs = listOf(Triple(activity.getString(R.string.nav_overview), Icon.Home, MainActivity::class.java), Triple(activity.getString(R.string.nav_discover), Icon.Search, DiscoverActivity::class.java), Triple(activity.getString(R.string.nav_library), Icon.Video, LibraryActivity::class.java),
                 Triple(activity.getString(R.string.nav_downloads), Icon.Download, DownloadsActivity::class.java),
                 Triple(activity.getString(R.string.nav_settings), Icon.Settings, SettingsActivity::class.java))
+            shell.addView(View(activity).apply { setBackgroundColor(p.alpha(p.onSurface,.08f)) },lp(h=1))
             val bar = row().apply { setBackgroundColor(p.surfaceLow); setPadding(dp(8), dp(4), dp(8), dp(4)) }
             for ((name, icon, target) in tabs) {
                 val on = target == selected
                 val item = column().apply {
                     gravity = Gravity.CENTER_HORIZONTAL; minimumHeight = dp(56)
                     val pill = FrameLayout(activity).apply {
-                        background = ripple(shape(Color.TRANSPARENT, Shape.FULL), shape(Color.WHITE, Shape.FULL))
+                        background = ripple(shape(if (on) p.alpha(p.secondary,.16f) else Color.TRANSPARENT, Shape.FULL), shape(Color.WHITE, Shape.FULL))
                         isDuplicateParentStateEnabled = true
-                        addView(IconView(activity, icon, if (on) p.secondary else p.onSurfaceVariant), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                        addView(IconView(activity, icon, if (on) p.secondary else p.onSurfaceVariant), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
                     }
-                    addView(pill, LinearLayout.LayoutParams(dp(64), dp(32)))
+                    addView(pill, LinearLayout.LayoutParams(dp(52), dp(30)))
                     if (on && Motion.enabled()) {
                         pill.scaleX = 0.5f
                         pill.animate().scaleX(1f).setDuration(Motion.LONG).setInterpolator(Motion.emphasized).start()
                     }
-                    addView(text(name, TypeStyle.LabelMedium, if (on) p.onSurface else p.onSurfaceVariant).apply {
-                        gravity = Gravity.CENTER; if (on) typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, 700, false)
+                    addView(text(name, TypeStyle.LabelSmall, if (on) p.secondary else p.onSurfaceVariant).apply {
+                        gravity = Gravity.CENTER; maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
+                        if (on) typeface = android.graphics.Typeface.create(typeface, 700, false)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }, lp(-2, -2, top = 4))
                     contentDescription = name; isSelected = on; isFocusable = true; isClickable = true
@@ -423,11 +434,11 @@ class MobileUi(val activity: Activity) {
             if (sig == signature) return
             signature = sig
             visible.forEachIndexed { i, v ->
-                val top = if (i == 0) Shape.XL - 8 else Shape.XS
-                val bottom = if (i == visible.lastIndex) Shape.XL - 8 else Shape.XS
+                val top = if (i == 0) Shape.LG else 0
+                val bottom = if (i == visible.lastIndex) Shape.LG else 0
                 val bg = corners(containerColor, top, bottom)
                 v.background = if (v.isClickable) ripple(bg, corners(Color.WHITE, top, bottom)) else bg
-                (v.layoutParams as LayoutParams).topMargin = if (i == 0) 0 else dp(Space.XXS)
+                (v.layoutParams as LayoutParams).topMargin = if (i == 0) 0 else 1
             }
         }
     }
@@ -481,10 +492,19 @@ class MobileUi(val activity: Activity) {
             minimumHeight = dp(if (supporting == null) 48 else 64)
             setPadding(dp(Space.MD), dp(Space.SM), dp(Space.MD), dp(Space.SM))
         }
-        if (icon != null) v.addView(iconBadge(icon, sizeDp = 32), lp(dp(32), dp(32), end = Space.MD))
+        if (icon != null) {
+            val tint = when(icon) {
+                Icon.Play,Icon.Video,Icon.Folder,Icon.Layers -> p.secondary
+                Icon.Lock,Icon.Shield,Icon.Check,Icon.Fingerprint,Icon.Key -> p.success
+                Icon.Heart,Icon.Alert,Icon.Trash -> p.error
+                Icon.Swatch,Icon.Sun,Icon.Bolt,Icon.Star -> p.warning
+                else -> p.tertiary
+            }
+            v.addView(iconBadge(icon,p.alpha(tint,.13f),tint,36,Shape.MD),lp(dp(36),dp(36),end=Space.MD))
+        }
         val words = column()
-        val t = text(title, TypeStyle.BodyLarge)
-        val s = text(supporting.orEmpty(), TypeStyle.BodyMedium, p.onSurfaceVariant).apply { visibility = if (supporting == null) View.GONE else View.VISIBLE }
+        val t = text(title, TypeStyle.BodyLarge).apply { typeface=android.graphics.Typeface.create(typeface,550,false) }
+        val s = text(supporting.orEmpty(), TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = if (supporting == null) View.GONE else View.VISIBLE }
         words.addView(t); words.addView(s)
         v.addView(words, lp(0, -2, 1f))
         val end = row()
@@ -579,43 +599,34 @@ class MobileUi(val activity: Activity) {
         fun select(index: Int, notify: Boolean = false) {
             if (index == selected) return
             selected = index
-            items.forEachIndexed { i, t -> paintSegment(t, i, items.size, i == index) }
+            items.forEachIndexed { i, t -> paintSegment(t, i == index) }
             if (notify) pick(index)
         }
     }
 
-    private fun paintSegment(t: TextView, i: Int, n: Int, on: Boolean) {
-        val r = Shape.FULL
-        // The first segment sits at the start edge, which is the right one in RTL.
-        val left = if (i == (if (rtl) n - 1 else 0)) r else 0
-        val right = if (i == (if (rtl) 0 else n - 1)) r else 0
-        fun seg(color: Int) = GradientDrawable().apply {
-            setColor(color)
-            val l = dpf(left.toFloat()); val rr = dpf(right.toFloat())
-            cornerRadii = floatArrayOf(l, l, rr, rr, rr, rr, l, l)
-            setStroke(dp(1), p.outline)
-        }
-        val fg = if (on) p.onSecondaryContainer else p.onSurface
-        t.background = RippleDrawable(ColorStateList.valueOf(p.alpha(fg, 0.12f)),
-            InsetDrawable(seg(if (on) p.secondaryContainer else Color.TRANSPARENT), 0, dp(4), 0, dp(4)),
-            InsetDrawable(seg(Color.WHITE), 0, dp(4), 0, dp(4)))
-        t.setTextColor(fg)
-        t.setCompoundDrawablesRelative(if (on) IconDrawable(Icon.Check, fg, dp(18)).apply { setBounds(0, 0, dp(18), dp(18)) } else null, null, null, null)
-        t.setTag(R.id.checked_state, on)
+    private fun paintSegment(t: TextView, on: Boolean) {
+        val ink=if (on) p.onSurface else p.onSurfaceVariant
+        t.background=ripple(shape(if(on) p.surfaceHighest else Color.TRANSPARENT,Shape.MD),shape(Color.WHITE,Shape.MD))
+        t.setTextColor(ink)
+        t.isSelected=on
+        t.setTag(R.id.checked_state,on)
     }
 
     /** Segmented buttons for a single choice among two to four short options. */
     fun segmented(options: List<String>, selected: Int, pick: (Int) -> Unit): Segmented {
-        val bar = row()
+        val bar = row().apply {
+            background=shape(p.surfaceContainer,14)
+            setPadding(dp(4),dp(4),dp(4),dp(4))
+        }
         lateinit var seg: Segmented
         val items = options.mapIndexed { i, label ->
             TextView(activity).apply {
-                text = label; style(TypeStyle.LabelLarge); gravity = Gravity.CENTER
-                minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); compoundDrawablePadding = dp(6)
+                text = label; style(if (options.size>3) TypeStyle.LabelMedium else TypeStyle.LabelLarge)
+                gravity = Gravity.CENTER; minHeight=dp(42); setPadding(dp(2),dp(5),dp(2),dp(5))
                 isClickable = true; isFocusable = true
                 role(this, "android.widget.RadioButton")
                 setOnClickListener { if (seg.selected != i) { haptic(this, Haptic.Tick); seg.select(i, notify = true) } }
-                bar.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = -dp(1) })
+                bar.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
             }
         }
         seg = Segmented(bar, items, pick)
@@ -629,8 +640,8 @@ class MobileUi(val activity: Activity) {
         minHeight = dp(48); setPaddingRelative(dp(if (icon != null) 8 else 16), 0, dp(16), 0)
         val inset = dp(8)
         background = RippleDrawable(ColorStateList.valueOf(p.alpha(p.onSurface, 0.12f)),
-            InsetDrawable(shape(Color.TRANSPARENT, Shape.SM, p.outlineVariant), 0, inset, 0, inset),
-            InsetDrawable(shape(Color.WHITE, Shape.SM), 0, inset, 0, inset))
+            InsetDrawable(shape(p.surfaceContainer, Shape.FULL), 0, inset, 0, inset),
+            InsetDrawable(shape(Color.WHITE, Shape.FULL), 0, inset, 0, inset))
         if (icon != null) {
             compoundDrawablePadding = dp(8)
             setCompoundDrawablesRelative(IconDrawable(icon, p.primary, dp(18)).apply { setBounds(0, 0, dp(18), dp(18)) }, null, null, null)
@@ -820,6 +831,36 @@ class MobileUi(val activity: Activity) {
             edit.background = fieldBackground(on)
             if (on) { edit.requestFocus(); haptic(edit, Haptic.Reject); support.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE }
         }
+    }
+
+    fun search(parent: LinearLayout, hint: String): Field {
+        val field=field(parent,hint,"",hint=hint)
+        field.view.getChildAt(0).visibility=View.GONE
+        field.view.layoutParams=lp(top=4)
+        field.edit.apply {
+            background=shape(p.surfaceContainer,Shape.LG)
+            setCompoundDrawablesRelative(IconDrawable(Icon.Search,p.onSurfaceVariant,dp(21)).apply {
+                setBounds(0,0,dp(21),dp(21))
+            },null,null,null)
+            compoundDrawablePadding=dp(10)
+            setPaddingRelative(dp(16),dp(10),dp(46),dp(10))
+            minHeight=dp(52)
+        }
+        field.view.removeView(field.edit)
+        val clear=iconButton(Icon.Close,activity.getString(R.string.media_clear)) { field.edit.text.clear() }
+        clear.visibility=View.GONE
+        field.edit.addTextChangedListener(object: android.text.TextWatcher {
+            override fun onTextChanged(s: CharSequence?, start:Int, before:Int, count:Int) {
+                clear.visibility=if(s.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+            override fun beforeTextChanged(s: CharSequence?,start:Int,count:Int,after:Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        val frame=FrameLayout(activity)
+        frame.addView(field.edit,FrameLayout.LayoutParams(-1,-2))
+        frame.addView(clear,FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END or Gravity.CENTER_VERTICAL))
+        field.view.addView(frame,1,lp())
+        return field
     }
 
     private fun fieldBackground(error: Boolean) = StateListDrawable().apply {
@@ -1149,7 +1190,7 @@ class UiButton(ctx: Context, private val ui: MobileUi, private val large: Boolea
     fun paint(bg: Int, fg: Int, stroke: Int? = null) {
         this.fg = fg
         val inset = ui.dp(if (large) 4 else 4)
-        val radius = Shape.FULL
+        val radius = if (large) Shape.LG else Shape.MD
         val content = InsetDrawable(ui.shape(bg, radius, stroke), 0, inset, 0, inset)
         val mask = InsetDrawable(ui.shape(Color.WHITE, radius), 0, inset, 0, inset)
         background = RippleDrawable(ColorStateList.valueOf(ui.p.alpha(fg, 0.14f)), content, mask)

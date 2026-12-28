@@ -1,0 +1,33 @@
+<resources>
+    <string name="home_local">فتح فيديو</string>
+    <string name="home_resume">متابعة المشاهدة</string>
+    <string name="home_recent">أضيف حديثًا</string>
+    <string name="cinema_offline">شاهد من جهازك</string>
+    <string name="home_retry">إعادة تحميل القوائم</string>
+    <string name="home_connecting">جارٍ تحميل القوائم…</string>
+    <string name="home_forget">إزالة من متابعة المشاهدة</string>
+    <string name="home_restart_video">تشغيل من البداية</string>
+    <string name="player_fit">ملاءمة الشاشة</string>
+    <string name="player_crop">ملء الشاشة</string>
+    <string name="player_next">الحلقة التالية</string>
+    <string name="player_keep">متابعة الحلقة</string>
+    <string name="player_save">حفظ في المكتبة</string>
+    <string name="player_saving">جارٍ الحفظ…</string>
+    <string name="player_saved">تم الحفظ</string>
+    <string name="player_save_failed">تعذّر حفظ هذا الفيديو</string>
+    <string name="media_play">تشغيل</string>
+    <string name="media_resume">متابعة</string>
+    <string name="media_back">رجوع</string>
+    <string name="media_more">عرض الكل</string>
+    <string name="media_info">عن العمل</string>
+    <string name="media_episodes">الحلقات</string>
+    <string name="media_clear">مسح البحث</string>
+    <string name="media_filters">التصفية</string>
+    <string name="media_filter_library">ابحث في مكتبتك</string>
+    <string name="media_empty_matches">لا توجد عناوين مطابقة</string>
+    <string name="media_open_local">افتح فيديو من جهازك أو استكشف قوائم الأفلام والمسلسلات.</string>
+    <string name="media_left">متبقي %1$d د</string>
+    <string name="media_transfers">سرعة النقل</string>
+    <string name="media_play_from">تشغيل من %1$s</string>
+    <string name="media_preview">مختارات</string>
+</resources>

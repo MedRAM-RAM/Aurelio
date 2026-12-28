@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.view.ViewGroup
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.TextView
 import java.util.concurrent.Executors
 
@@ -55,6 +56,7 @@ class MainActivity : MobileActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
+            if(dashboard.visibility != View.VISIBLE) return
             refresh()
             sampleVitals()
             if (downloadsTick++ % 2 == 0) sampleDownloads()
@@ -63,88 +65,213 @@ class MainActivity : MobileActivity() {
     }
 
     private lateinit var recent: LinearLayout
+    private lateinit var featured: LinearLayout
+    private lateinit var saved: LinearLayout
+    private lateinit var local: LinearLayout
+    private lateinit var catalogs: LinearLayout
+    private lateinit var dashboard: LinearLayout
+    private var lastSaved: List<StremioCore.MetaPreview>? = null
+    private var request = 0
+
+    private fun discover(mode: Int = 0, search: Boolean = false) {
+        startActivity(Intent(this,DiscoverActivity::class.java).putExtra("mode",mode).putExtra("focus",search))
+    }
+
+    private fun openTitle(m: StremioCore.MetaPreview) {
+        startActivity(Intent(this,TitleActivity::class.java).putExtra("type",m.type).putExtra("id",m.id)
+            .putExtra("name",m.name).putExtra("year",m.year ?: 0).putExtra("poster",m.poster.orEmpty()))
+    }
+
+    private fun openFile() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), 701)
+    }
 
     private fun cinemaHome(page: LinearLayout) {
-        val ar = resources.configuration.locales[0].language == "ar"
-        val feature = design.column()
-        page.addView(feature)
-        val controls = design.row()
-        page.addView(controls,design.lp(top=12))
-        controls.addView(design.button(getString(R.string.nav_discover),icon=Icon.Search) {
-            startActivity(Intent(this,DiscoverActivity::class.java))
-        },design.lp(0,-2,1f,end=8))
-        controls.addView(design.button(if (ar) "تشغيل ملف" else "Play a file", ButtonKind.Tonal, Icon.Play) {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), 701)
-        },design.lp(0,-2,1f))
-        recent = design.column()
-        page.addView(recent)
-        val shelves = design.column()
-        page.addView(shelves)
+        design.topAction(Icon.Search,getString(R.string.discover_search)) { discover(search=true) }
+        design.topAction(Icon.Folder,getString(R.string.home_local)) { openFile() }
+        featured=design.column(); page.addView(featured)
+        recent=design.column(); page.addView(recent)
+        saved=design.column(); page.addView(saved)
+        local=design.column(); page.addView(local)
+        catalogs=design.column(); page.addView(catalogs)
+        loadCatalogs()
+    }
+
+    private fun placeholder(loading: Boolean) {
+        featured.removeAllViews()
+        val stage=FrameLayout(this)
+        stage.background=design.shape(p.surfaceHigh,Shape.XL)
+        stage.clipToOutline=true
+        stage.addView(Horizon(this))
+        stage.addView(design.fade(0x00000000,0x00000000,0x22000000,0xed090910.toInt()))
+        val info=design.column().apply { gravity=android.view.Gravity.CENTER_HORIZONTAL }
+        info.addView(design.text(getString(if(loading) R.string.home_connecting else R.string.cinema_offline),
+            if (loading) TypeStyle.TitleMedium else TypeStyle.HeadlineSmall,Color.WHITE).apply { gravity=android.view.Gravity.CENTER })
+        val row=design.row()
+        row.addView(design.button(getString(R.string.home_local),icon=Icon.Play,compact=true) { openFile() }
+            .apply { paint(Color.WHITE,Color.BLACK) },design.lp(0,-2,1f))
+        if (!loading) row.addView(design.button(getString(R.string.home_retry),icon=Icon.Refresh,compact=true) { loadCatalogs() }
+            .apply { paint(0x33ffffff,Color.WHITE) },design.lp(0,-2,1f,start=8))
+        info.addView(row,design.lp(top=12))
+        stage.addView(info,FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM).apply {
+            setMargins(design.dp(18),0,design.dp(18),design.dp(22))
+        })
+        featured.addView(stage,design.lp(h=design.dp(design.heroHeight())))
+        if (!loading) featured.addView(design.listRow(Icon.Plug,getString(R.string.addons_title),
+            getString(R.string.settings_addons_body)) { startActivity(Intent(this,AddonsActivity::class.java)) }.view,design.lp(top=12))
+    }
+
+    private fun loadCatalogs() {
+        val generation=++request
+        placeholder(true)
+        catalogs.removeAllViews()
         mediaCall("GET","discover/catalogs") { response ->
-            val catalogs = response.getOrNull()?.optJSONArray("catalogs") ?: return@mediaCall
-            for (type in listOf("movie","series")) {
-                val c = (0 until catalogs.length()).map { catalogs.getJSONObject(it) }.firstOrNull { it.optString("type")==type } ?: continue
-                val shelf = design.column()
-                shelves.addView(shelf)
-                mediaCall("GET","discover/browse",mapOf("type" to type,"url" to c.optString("url"),"id" to c.optString("id"),"skip" to "0")) load@{ r ->
-                    val items = StremioCore.parseMetas(org.json.JSONObject().put("metas", r.getOrNull()?.optJSONArray("results") ?: org.json.JSONArray()))
-                    if (items.isEmpty()) return@load
-                    if (type == "movie") feature.addView(design.spotlight(items) { m ->
-                        startActivity(Intent(this,TitleActivity::class.java).putExtra("type",type).putExtra("id",m.id)
-                            .putExtra("name",m.name).putExtra("year",m.year ?: 0).putExtra("poster",m.poster.orEmpty()))
-                    })
-                    shelf.addView(design.header(getString(if (type=="movie") R.string.discover_movies else R.string.discover_shows)))
-                    val strip = design.row()
-                    shelf.addView(android.widget.HorizontalScrollView(this).apply { addView(strip) })
-                    for (m in items.take(12)) {
-                        val cell = design.column()
-                        cell.addView(design.poster(m.poster,110,165))
-                        cell.addView(design.text(m.name).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END })
-                        cell.isFocusable=true
-                        cell.setOnClickListener {
-                            startActivity(Intent(this,TitleActivity::class.java).putExtra("type",type).putExtra("id",m.id)
-                                .putExtra("name",m.name).putExtra("year",m.year ?: 0).putExtra("poster",m.poster.orEmpty()))
+            if(generation!=request) return@mediaCall
+            val entries=response.getOrNull()?.optJSONArray("catalogs") ?: org.json.JSONArray()
+            val sources=listOf("movie","series").mapNotNull { type ->
+                (0 until entries.length()).map { entries.getJSONObject(it) }.firstOrNull { it.optString("type")==type }
+            }
+            var remaining=sources.size
+            var hasFeature=false
+            if(remaining==0) placeholder(false)
+            for (catalog in sources) {
+                val type=catalog.getString("type")
+                val shelf=design.column()
+                catalogs.addView(shelf)
+                val query=mutableMapOf("type" to type,"url" to catalog.optString("url"),"id" to catalog.optString("id"),"skip" to "0")
+                if (catalog.optBoolean("genreRequired")) catalog.optJSONArray("genres")?.optString(0)?.let { query["genre"]=it }
+                mediaCall("GET","discover/browse",query) load@{ r ->
+                    if(generation!=request) return@load
+                    remaining--
+                    val items=StremioCore.parseMetas(org.json.JSONObject().put("metas",r.getOrNull()?.optJSONArray("results")))
+                    if(items.isNotEmpty()) {
+                        if(!hasFeature) {
+                            hasFeature=true
+                            featured.removeAllViews()
+                            featured.addView(design.spotlight(items,::openTitle))
                         }
-                        strip.addView(cell,design.lp(w=design.dp(110),end=12))
+                        val movie=type=="movie"
+                        posterShelf(shelf,getString(if(movie) R.string.discover_movies else R.string.discover_shows),
+                            items.take(16).map { m -> GridItem(m.name,m.year?.toString(),m.poster) { openTitle(m) } }) { discover(if(movie) 0 else 1) }
                     }
+                    if (remaining==0 && !hasFeature) placeholder(false)
                 }
+            }
+        }
+    }
+
+    private fun shelfRow(parent: LinearLayout,title: String,more: (() -> Unit)?=null): LinearLayout {
+        val heading=design.row()
+        heading.addView(design.text(title,TypeStyle.TitleMedium).apply {
+            textSize=19f; isAccessibilityHeading=true
+        },design.lp(0,-2,1f))
+        if (more!=null) heading.addView(design.iconButton(Icon.ChevronRight,getString(R.string.media_more),action=more)
+            .apply { if(design.rtl) rotation=180f })
+        heading.minimumHeight=design.dp(48)
+        parent.addView(heading,design.lp(top=12))
+        val row=design.row().apply { gravity=android.view.Gravity.TOP }
+        parent.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false
+            addView(row)
+        })
+        return row
+    }
+
+    private fun posterShelf(parent: LinearLayout,title: String,items: List<GridItem>,more: () -> Unit) {
+        if (items.isEmpty()) return
+        val strip=shelfRow(parent,title,more)
+        val width=(resources.configuration.screenWidthDp*.31f).toInt().coerceIn(104,152)
+        for (m in items) {
+            val cell=design.column()
+            cell.addView(design.poster(m.poster,width,width*3/2))
+            cell.addView(design.text(m.title,TypeStyle.LabelLarge).apply {
+                maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
+            },design.lp(top=7))
+            m.sub?.let { cell.addView(design.text(it,TypeStyle.BodySmall,p.onSurfaceVariant)) }
+            cell.isFocusable=true; cell.contentDescription=m.title
+            design.pressScale(cell)
+            cell.setOnClickListener { m.onClick() }
+            strip.addView(cell,design.lp(design.dp(width),-2,end=12))
+        }
+    }
+
+    fun refreshSaved() {
+        val entries=cfg.watchLater
+        if (entries==lastSaved) return
+        lastSaved=entries
+        saved.removeAllViews()
+        posterShelf(saved,getString(R.string.discover_later),entries.take(12).map { m ->
+            GridItem(m.name,m.year?.toString(),m.poster) { openTitle(m) }
+        }) { discover(2) }
+    }
+
+    private fun refreshLocal() {
+        background({ LibraryIndex.scan(MediaHost.dirs(this)).take(10) }) { result ->
+            result.onSuccess { items ->
+                local.removeAllViews()
+                posterShelf(local,getString(R.string.home_recent),items.map { m ->
+                    GridItem(m.name,m.year?.toString(),LibraryIndex.poster(m)) {
+                        val files=m.orderedFiles()
+                        if(files.size==1) CinemaActivity.local(this,files,0)
+                        else design.choose(m.name,files.map { it.name to null },-1) { CinemaActivity.local(this,files,it) }
+                    }
+                }) { startActivity(Intent(this,LibraryActivity::class.java)) }
             }
         }
     }
 
     private fun resumeRows() {
         recent.removeAllViews()
-        val prefs = getSharedPreferences("watch",MODE_PRIVATE)
-        val rows = prefs.all.mapNotNull { (key,value) -> runCatching { key to org.json.JSONObject(value.toString()) }.getOrNull() }
+        val prefs=getSharedPreferences("watch",MODE_PRIVATE)
+        val rows=prefs.all.mapNotNull { (key,value) -> runCatching { key to org.json.JSONObject(value.toString()) }.getOrNull() }
             .sortedByDescending { it.second.optLong("time") }
         if (rows.isEmpty()) return
-        recent.addView(design.header(if (resources.configuration.locales[0].language=="ar") "متابعة المشاهدة" else "Continue watching"))
-        val strip = design.row()
-        recent.addView(android.widget.HorizontalScrollView(this).apply { addView(strip) })
+        val strip=shelfRow(recent,getString(R.string.home_resume))
         for ((key,d) in rows.take(12)) {
-            val suffix = if (d.optInt("ep")>0) " S"+d.optInt("season")+" E"+d.optInt("ep") else ""
-            val seconds = d.optLong("position")/1000
-            val card = design.column()
-            val art = android.widget.FrameLayout(this)
-            val imdb = d.optString("id").takeIf { it.matches(Regex("tt[0-9]+")) }
-            art.addView(design.poster(imdb?.let { "https://images.metahub.space/background/medium/$it/img" },208,117),android.widget.FrameLayout.LayoutParams(-1,-1))
-            art.addView(design.text("▶  %d:%02d".format(seconds/60,seconds%60),TypeStyle.LabelMedium,Color.WHITE).apply {
-                setPadding(16,8,16,8)
-                background=design.shape(0xCC09090B.toInt(),Shape.SM)
-            },android.widget.FrameLayout.LayoutParams(-2,-2,android.view.Gravity.BOTTOM or android.view.Gravity.START))
-            card.addView(art,design.lp(-1,design.dp(117)))
+            val suffix=if (d.optInt("ep")>0) " S"+d.optInt("season")+" E"+d.optInt("ep") else ""
+            val position=d.optLong("position")
             val duration=d.optLong("duration")
-            if(duration>0) card.addView(android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
-                progress=(100.0*d.optLong("position")/duration).toInt()
-                progressTintList=android.content.res.ColorStateList.valueOf(p.secondary)
-            },design.lp(-1,design.dp(5)))
-            card.addView(design.text(d.optString("name")+suffix,TypeStyle.LabelLarge).apply {
-                maxLines=1
-                ellipsize=android.text.TextUtils.TruncateAt.END
+            val card=design.column()
+            val art=FrameLayout(this)
+            val imdb=d.optString("id").takeIf { it.matches(Regex("tt[0-9]+")) }
+            art.background=design.shape(p.surfaceHigh,Shape.MD)
+            art.clipToOutline=true
+            art.addView(Horizon(this))
+            val image=android.widget.ImageView(this).apply { scaleType=android.widget.ImageView.ScaleType.CENTER_CROP }
+            art.addView(image)
+            Posters.load(imdb?.let { "https://images.metahub.space/background/medium/$it/img" },image)
+            art.addView(design.fade(0,0,0xaa000000.toInt()))
+            art.addView(design.iconBadge(Icon.Play,0x99000000.toInt(),Color.WHITE,42),
+                FrameLayout.LayoutParams(design.dp(42),design.dp(42),android.view.Gravity.CENTER))
+            val left=if(duration>position) getString(R.string.media_left,(duration-position+59999)/60000)
+                else "%d:%02d".format(position/60000,position/1000%60)
+            art.addView(design.text(left,TypeStyle.LabelSmall,Color.WHITE),
+                FrameLayout.LayoutParams(-2,-2,android.view.Gravity.BOTTOM or android.view.Gravity.END).apply {
+                    marginEnd=design.dp(10); bottomMargin=design.dp(10)
+                })
+            if(duration>0) {
+                val track=design.row().apply { setBackgroundColor(0x55ffffff) }
+                val progress=(position.toFloat()/duration).coerceIn(0f,1f)
+                track.weightSum=1f
+                track.addView(View(this).apply { setBackgroundColor(p.secondary) },design.lp(0,-1,progress))
+                art.addView(track,FrameLayout.LayoutParams(-1,design.dp(4),android.view.Gravity.BOTTOM))
+            }
+            card.addView(art,design.lp(-1,design.dp(117)))
+            val title=d.optString("name")+suffix
+            card.addView(design.text(title,TypeStyle.LabelLarge).apply {
+                maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
             },design.lp(top=6))
             card.isFocusable=true
+            design.pressScale(card)
             card.setOnClickListener { CinemaActivity.open(this,d) }
-            card.setOnLongClickListener { prefs.edit().remove(key).apply(); resumeRows(); true }
+            card.setOnLongClickListener {
+                design.choose(title,listOf(getString(R.string.home_restart_video) to null,getString(R.string.home_forget) to null),-1) {
+                    prefs.edit().remove(key).apply()
+                    resumeRows()
+                    if(it==0) CinemaActivity.open(this,d)
+                }
+                true
+            }
             strip.addView(card,design.lp(design.dp(208),-2,end=12))
         }
     }
@@ -163,9 +290,11 @@ class MainActivity : MobileActivity() {
         runCatching { UpdateJobService.schedule(this) }
         val page = design.page(MainActivity::class.java, "Aurel", maxWidth = 1040)
         cinemaHome(page)
-        val dashboard = design.column().apply { visibility = View.GONE }
+        dashboard = design.column().apply { visibility = View.GONE }
         design.topAction(Icon.Server,getString(R.string.home_services)) {
             dashboard.visibility = if (dashboard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            ui.removeCallbacks(tick)
+            if(dashboard.visibility == View.VISIBLE) ui.post(tick)
             page.parent?.let { (it.parent as? android.widget.ScrollView)?.smoothScrollTo(0,0) }
         }
         page.addView(dashboard,0)
@@ -201,8 +330,6 @@ class MainActivity : MobileActivity() {
         (logs.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
 
         if (savedInstanceState == null) design.enter(page)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         refresh()
     }
 
@@ -253,6 +380,8 @@ class MainActivity : MobileActivity() {
     }
 
     private fun onToggle() {
+        if (Build.VERSION.SDK_INT >= 33 && !ServerService.running && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         if (ServerService.active) {
             design.confirm(getString(R.string.home_stop_title), getString(R.string.home_stop_body),
                 getString(R.string.home_stop_server), destructive = true) {
@@ -312,7 +441,11 @@ class MainActivity : MobileActivity() {
 
     override fun onResumeUnlocked() {
         resumeRows()
-        ui.removeCallbacks(tick); ui.post(tick)
+        refreshSaved()
+        refreshLocal()
+        (featured.getChildAt(0)?.tag as? Runnable)?.run()
+        ui.removeCallbacks(tick)
+        if (dashboard.visibility==View.VISIBLE) ui.post(tick)
     }
 
     override fun onPause() {

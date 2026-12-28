@@ -36,7 +36,12 @@ class DiscoverActivity : MobileActivity() {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         val page = design.page(DiscoverActivity::class.java, getString(R.string.nav_discover))
-        field = design.field(page, getString(R.string.discover_search), "", hint = getString(R.string.discover_search_hint))
+        mode=intent.getIntExtra("mode",0).coerceIn(0,2)
+        field = design.search(page,getString(if(mode==2) R.string.discover_saved_search else R.string.discover_search_hint))
+        if (intent.getBooleanExtra("focus",false)) field.edit.post {
+            field.edit.requestFocus()
+            getSystemService(InputMethodManager::class.java).showSoftInput(field.edit,InputMethodManager.SHOW_IMPLICIT)
+        }
         field.edit.apply {
             setSingleLine(); imeOptions = EditorInfo.IME_ACTION_SEARCH
             setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_SEARCH) { startSearch(); true } else false }
@@ -55,7 +60,7 @@ class DiscoverActivity : MobileActivity() {
             })
         }
         recent = design.column(); page.addView(recent)
-        val seg = design.segmented(listOf(getString(R.string.discover_movies), getString(R.string.discover_shows), getString(R.string.discover_later)), 0) { i ->
+        val seg = design.segmented(listOf(getString(R.string.discover_movies), getString(R.string.discover_shows), getString(R.string.discover_later)), mode) { i ->
             // A private filter on the saved list must not be sent to addons on a tab change.
             if (mode == 2 && i != 2) field.edit.text.clear()
             mode = i; chosen = -1; genre = null
@@ -63,7 +68,7 @@ class DiscoverActivity : MobileActivity() {
             reload()
         }
         page.addView(seg.view, design.lp(top = Space.MD))
-        picker = design.column(); page.addView(picker, design.lp(top = Space.MD))
+        picker = design.column(); page.addView(picker, design.lp(top = Space.XS))
         bar = design.column(); page.addView(bar)
         grid = design.column(); page.addView(grid)
         if (savedInstanceState == null) design.enter(page)
@@ -132,20 +137,21 @@ class DiscoverActivity : MobileActivity() {
         if (list.isEmpty()) return message(getString(R.string.discover_no_catalog_body), getString(R.string.discover_no_catalog))
         if (chosen !in list.indices) chosen = 0
         val c = list[chosen]
-        val g = design.group(picker)
-        g.item(design.listRow(Icon.Layers, getString(R.string.discover_catalog), c.optString("addon"), value = c.optString("name")) {
+        val g=design.row()
+        picker.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false; addView(g) })
+        g.addView(design.chip(c.optString("name").ifBlank { c.optString("addon") },Icon.Layers) {
             design.choose(getString(R.string.discover_catalog), list.map { it.optString("name") to it.optString("addon") }, chosen) { i -> chosen = i; genre = null; reload() }
-        }.view)
+        },design.lp(-2,-2,end=8))
         val genres = c.optJSONArray("genres")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         if (genres.isNotEmpty()) {
             val all = if (c.optBoolean("genreRequired")) emptyList() else listOf(getString(R.string.discover_all_genres))
             val options = all + genres
             if (genre == null && all.isEmpty()) genre = genres.first()
-            g.item(design.listRow(Icon.Tune, getString(R.string.discover_genre), null, value = genre ?: all.firstOrNull()) {
+            g.addView(design.chip(genre ?: all.firstOrNull().orEmpty(), Icon.ChevronDown) {
                 design.choose(getString(R.string.discover_genre), options.map { it to null }, options.indexOf(genre ?: all.firstOrNull())) { i ->
                     genre = if (all.isNotEmpty() && i == 0) null else options[i]; reload()
                 }
-            }.view)
+            })
         }
         load()
     }
@@ -187,15 +193,15 @@ class DiscoverActivity : MobileActivity() {
     private fun render() {
         bar.removeAllViews(); grid.removeAllViews()
         val flow = FlowLayout(this, design.dp(Space.SM), 0)
-        flow.addView(design.chip(getString(R.string.discover_sort) + ": " + sortName(sort), Icon.Tune) {
+        flow.addView(design.chip(sortName(sort), Icon.Tune) {
             val all = DiscoverCore.Sort.values().toList()
             design.choose(getString(R.string.discover_sort), all.map { sortName(it) to null }, all.indexOf(sort)) { i -> sort = all[i]; render() }
         })
-        flow.addView(design.chip(getString(R.string.discover_era) + ": " + eraName(era), Icon.Calendar) {
+        flow.addView(design.chip(eraName(era), Icon.Calendar) {
             val all = DiscoverCore.Era.values().toList()
             design.choose(getString(R.string.discover_era), all.map { eraName(it) to null }, all.indexOf(era)) { i -> era = all[i]; render() }
         })
-        bar.addView(flow, design.lp(top = Space.SM))
+        bar.addView(flow)
         val shown = DiscoverCore.apply(items, sort, era)
         if (shown.isEmpty()) {
             grid.addView(design.state(Icon.Search, getString(R.string.discover_filter_empty),

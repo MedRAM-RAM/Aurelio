@@ -15,8 +15,9 @@ class Config(ctx: Context) {
      * App language: [LocaleCore.SYSTEM] follows the phone, [LocaleCore.ENGLISH] and
      * [LocaleCore.ENGLISH] and [LocaleCore.ARABIC] pin it. Read by [MobileActivity] before the screen is built.
      */
+    private val initialLanguage = if (ctx.resources.configuration.locales[0].language == "ar") LocaleCore.SYSTEM else LocaleCore.DEFAULT
     var language: String
-        get() = LocaleCore.normalize(prefs.getString("language", LocaleCore.DEFAULT))
+        get() = LocaleCore.normalize(prefs.getString("language", initialLanguage))
         set(v) = prefs.edit().putString("language", LocaleCore.normalize(v)).apply()
 
     /** Native phone interface only: system, light, dark or oled (true black for OLED screens). */
