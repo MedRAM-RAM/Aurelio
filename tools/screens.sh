@@ -12,6 +12,7 @@ else
     adb shell wm size 800x1680
 fi
 if [[ "$lang" == playback ]]; then
+    adb shell settings put secure immersive_mode_confirmations confirmed
     adb shell svc wifi disable
     adb shell svc data disable
     # A synthetic 45-second silent SMPTE clip. Seed only the clean debug emulator.
@@ -46,10 +47,17 @@ if [[ "$lang" == playback ]]; then
   sleep 3
   adb shell input keyevent KEYCODE_MEDIA_PAUSE
   capture player
-  adb shell dumpsys activity activities | grep 'topResumedActivity' | grep CinemaActivity
+  adb shell dumpsys activity activities | grep 'ResumedActivity' | grep CinemaActivity
   adb shell input keyevent KEYCODE_BACK
   capture resume
-  adb shell run-as "$pkg" cat shared_prefs/watch.xml | grep 'Playback test'
+  adb shell run-as "$pkg" cat shared_prefs/watch.xml > screens/watch.xml
+  python3 - <<'PYTHON'
+import json
+import xml.etree.ElementTree as ET
+row = json.loads(ET.parse('screens/watch.xml').getroot().find('string').text)
+print('Saved position (ms)', row['position'])
+assert row['name']=='Playback test' and 9100 < row['position'] < 45000
+PYTHON
 elif [[ "$lang" == ar ]]; then
   adb shell input tap 500 1410
   sleep 3
