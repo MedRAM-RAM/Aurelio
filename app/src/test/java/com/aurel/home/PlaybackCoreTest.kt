@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlaybackCoreTest {
+    @Test fun nextAppearsOnlyInLastTwelveSeconds() {
+        assertNull(PlaybackCore.nextCountdown(3000,12000))
+        assertNull(PlaybackCore.nextCountdown(0,-1))
+        assertNull(PlaybackCore.nextCountdown(17999,30000))
+        assertEquals(12,PlaybackCore.nextCountdown(18000,30000))
+        assertEquals(1,PlaybackCore.nextCountdown(29999,30000))
+        assertNull(PlaybackCore.nextCountdown(30000,30000))
+    }
     @Test fun prefetchThreshold() {
         assertFalse(PlaybackCore.ready(99,100,enabled=false))
         assertFalse(PlaybackCore.ready(0,0))

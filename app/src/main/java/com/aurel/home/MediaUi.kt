@@ -32,26 +32,31 @@ object Posters {
     }
     private val pool = Executors.newFixedThreadPool(3)
 
-    fun load(url: String?, view: ImageView, ready: (() -> Unit)? = null) {
+    private val featured = Executors.newFixedThreadPool(2)
+
+    fun load(url: String?, view: ImageView, wide: Boolean = false, ready: (() -> Unit)? = null) {
         view.tag = url
-        if (url.isNullOrBlank()) return
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return
+        val key=if(wide) "wide:$url" else url
         fun show(bmp: Bitmap) {
             if (view.tag != url) return
             view.setImageBitmap(bmp)
             ready?.invoke()
         }
-        if (url.isNullOrEmpty() || !url.startsWith("http")) return
-        cache.get(url)?.let { show(it); return }
-        pool.execute {
-            val bmp = runCatching {
+        cache.get(key)?.let { show(it); return }
+        val executor=if(wide) featured else pool
+        executor.execute {
+            if ((view.context as? android.app.Activity)?.isDestroyed == true) return@execute
+            val bmp = cache.get(key) ?: runCatching {
                 val bytes = Stremio.get(url, 8_000, 3 shl 20)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 var sample = 1
-                while (maxOf(bounds.outWidth,bounds.outHeight) / sample > 1600) sample *= 2
+                val limit=if(wide) 1600 else 520
+                while (maxOf(bounds.outWidth,bounds.outHeight) / sample > limit) sample *= 2
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             }.getOrNull() ?: return@execute
-            cache.put(url, bmp)
+            cache.put(key, bmp)
             view.post {
                 if (view.tag == url) {
                     show(bmp)
