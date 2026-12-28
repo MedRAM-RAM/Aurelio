@@ -40,13 +40,14 @@ launch
 sleep 11
 capture home
 if [[ "$lang" == playback ]]; then
-  adb shell input tap 215 1340
+  adb shell input tap 215 1402
   sleep 3
   adb shell input keyevent KEYCODE_MEDIA_PAUSE
   capture player
   adb shell dumpsys activity activities | grep 'topResumedActivity' | grep CinemaActivity
   adb shell input keyevent KEYCODE_BACK
   capture resume
+  adb shell run-as "$pkg" cat shared_prefs/watch.xml | grep 'Playback test'
 elif [[ "$lang" == ar ]]; then
   adb shell input tap 500 1410
   sleep 3
