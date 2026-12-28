@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        locale: [ar, en]
+        locale: ${{ fromJSON(startsWith(github.ref_name, 'ui/playback') && '["playback"]' || '["ar","en"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
