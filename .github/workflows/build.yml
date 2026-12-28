@@ -101,7 +101,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if [ "$version" != "1.0.0" ] || gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
+          if gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
           cp app/build/outputs/apk/release/*arm64-v8a*.apk candidate.unsigned
           sha256sum candidate.unsigned
           gh release create "v$version" candidate.unsigned --draft --target "$GITHUB_SHA" --title "Aurel $version" --notes-file RELEASE_NOTES.md
