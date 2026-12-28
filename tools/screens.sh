@@ -27,7 +27,8 @@ logger=$!
 trap 'kill "$logger" 2>/dev/null || true' EXIT
 capture() {
   sleep 2
-  adb exec-out screencap -p > "screens/$1.png"
+  adb shell screencap -p /data/local/tmp/shot.png
+  adb pull /data/local/tmp/shot.png "screens/$1.png"
   test -s "screens/$1.png"
   adb shell dumpsys activity activities | grep -m1 'ResumedActivity' || true
   adb shell pidof "$pkg" || { adb logcat -b crash -d; exit 1; }
