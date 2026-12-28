@@ -51,19 +51,23 @@ class DownloadsActivity : MobileActivity() {
         design.topAction(Icon.Tune, getString(R.string.dl_more)) { menuSheet() }
 
         val card = design.card(CardKind.Filled, p.surfaceContainer)
+        card.background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(p.secondaryContainer,p.surfaceContainer)).apply { cornerRadius=design.dpf(20f) }
         val top = design.row()
         val col = design.column()
         speeds = design.text("", TypeStyle.HeadlineSmall)
         summary = design.text("", TypeStyle.BodyMedium, p.onSurfaceVariant)
-        col.addView(speeds); col.addView(summary)
+        col.addView(design.text(getString(R.string.media_transfers),TypeStyle.LabelMedium,p.onSurfaceVariant))
+        speeds.textSize=20f
+        col.addView(speeds,design.lp(top=4)); col.addView(summary)
         top.addView(col, design.lp(0, -2, 1f))
-        top.addView(design.iconBadge(Icon.Download, p.primaryContainer, p.onPrimaryContainer, 48))
+        top.addView(design.iconBadge(Icon.Download, p.alpha(p.secondary,.15f), p.secondary, 48))
         card.addView(top)
         page.addView(card, design.lp(top = Space.XS))
 
         notes = design.column(); page.addView(notes, design.lp(top = Space.SM))
 
-        val search = design.field(page, getString(R.string.dl_search), "")
+        val search = design.search(page, getString(R.string.dl_search))
         search.edit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -208,8 +212,8 @@ class DownloadsActivity : MobileActivity() {
         r.item = i
         r.name.setTextIfChanged(i.name.ifEmpty { i.key })
         r.icon.setIcon(if (i.kind == Kind.TORRENT) Icon.Nodes else Icon.Cloud)
-        r.icon.color = when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.onSurfaceVariant; else -> p.primary }
-        r.meter.setColors(p.surfaceHighest, when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.outline; else -> p.primary })
+        r.icon.color = when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.onSurfaceVariant; else -> p.secondary }
+        r.meter.setColors(p.surfaceHighest, when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.outline; else -> p.secondary })
         r.meter.setValue(i.fraction.toFloat())
         val sizeText = if (i.size > 0) getString(R.string.dl_of, DownloadsCore.sizeText(i.done), DownloadsCore.sizeText(i.size)) else DownloadsCore.sizeText(i.done)
         r.line.setTextIfChanged((if (i.state == State.ERROR && !i.error.isNullOrEmpty()) "${stateLabel(i.state)}: ${i.error}" else "${stateLabel(i.state)} · ${i.percent}%") + (if (i.state != State.ERROR) " · $sizeText" else ""))

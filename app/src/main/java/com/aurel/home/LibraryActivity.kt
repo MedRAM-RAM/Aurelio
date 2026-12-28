@@ -12,6 +12,9 @@ class LibraryActivity : MobileActivity() {
     private lateinit var downloads: LinearLayout
     private var subtitle: TextView? = null
     private var filter = 0
+    private var generation = 0
+    private var query = ""
+    private var index: List<LibraryIndex.Item>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,41 +22,64 @@ class LibraryActivity : MobileActivity() {
         subtitle = page.findViewWithTag("subtitle")
         design.topAction(Icon.Tune, getString(R.string.org_title)) { startActivity(Intent(this, OrganizerActivity::class.java)) }
         downloads = design.column(); page.addView(downloads)
-        val seg = design.segmented(listOf(getString(R.string.discover_all), getString(R.string.discover_movies), getString(R.string.discover_shows), getString(R.string.series_tab)), 0) { filter = it; load() }
-        page.addView(seg.view, design.lp(bottom = Space.SM))
+        val search=design.search(page,getString(R.string.media_filter_library))
+        search.edit.addTextChangedListener(object: android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?,start:Int,count:Int,after:Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {}
+            override fun onTextChanged(s: CharSequence?,start:Int,before:Int,count:Int) {
+                query=s.toString().trim()
+                if (::content.isInitialized) load()
+            }
+        })
+        val seg = design.segmented(listOf(getString(R.string.discover_all), getString(R.string.discover_movies), getString(R.string.discover_shows), getString(R.string.series_tab)), 0) { filter = it; search.view.setVisibleIfChanged(it != 3); load() }
+        page.addView(seg.view, design.lp(top = Space.MD, bottom = Space.SM))
         content = design.column(); page.addView(content)
         if (savedInstanceState == null) design.enter(page)
     }
 
-    override fun onResumeUnlocked() { load(); checkDownloads() }
+    override fun onResumeUnlocked() { index=null; load(); checkDownloads() }
 
     private fun load() {
-        if (filter == 3) return loadSeries()
+        val mine=++generation
+        if (filter == 3) return loadSeries(mine)
+        index?.let { display(it); return }
         background({ LibraryIndex.scan(MediaHost.dirs(this)) }) { r ->
+            if(mine!=generation) return@background
             content.removeAllViews()
             r.onFailure { content.addView(design.state(Icon.Alert, getString(R.string.discover_failed), it.text(), tone = Tone.Error)) }
-            r.onSuccess { all ->
-                val movies = all.count { it.type == "movie" }; val shows = all.count { it.type == "series" }
-                subtitle?.text = getString(R.string.lib_counts_short, movies, shows)
-                val items = all.filter { filter == 0 || (filter == 1 && it.type == "movie") || (filter == 2 && it.type == "series") }
-                if (items.isEmpty()) {
-                    content.addView(design.state(Icon.Video, getString(R.string.lib_empty), getString(R.string.lib_empty_body), getString(R.string.lib_go_discover)) {
-                        startActivity(Intent(this, DiscoverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                    }, design.lp(top = Space.LG))
-                    return@onSuccess
-                }
-                design.posterGrid(content, items.map { i ->
-                    GridItem(i.name, i.year?.toString(), LibraryIndex.poster(i)) { open(i) }
-                })
-            }
+            r.onSuccess { all -> index=all; display(all) }
         }
     }
 
+    private fun display(all: List<LibraryIndex.Item>) {
+        content.removeAllViews()
+        val movies = all.count { it.type == "movie" }; val shows = all.count { it.type == "series" }
+        subtitle?.text = getString(R.string.lib_counts_short, movies, shows)
+        val items = all.filter {
+            (filter == 0 || (filter == 1 && it.type == "movie") || (filter == 2 && it.type == "series")) &&
+                (it.name.contains(query,ignoreCase=true) || it.year?.toString()==query)
+        }
+        if (items.isEmpty() && query.isNotEmpty()) {
+            content.addView(design.state(Icon.Search,getString(R.string.media_empty_matches),query))
+            return
+        }
+        if (items.isEmpty()) {
+            content.addView(design.state(Icon.Video, getString(R.string.lib_empty), getString(R.string.lib_empty_body), getString(R.string.lib_go_discover)) {
+                startActivity(Intent(this, DiscoverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }, design.lp(top = Space.LG))
+            return
+        }
+        design.posterGrid(content, items.map { i ->
+            GridItem(i.name, i.year?.toString(), LibraryIndex.poster(i)) { open(i) }
+        })
+    }
+
     /** The monitored shows: quick links to the calendar, what is wanted, the history and imports, then the shows with how many episodes are in. */
-    private fun loadSeries() {
+    private fun loadSeries(mine: Int) {
         content.removeAllViews()
         content.addView(design.loading(getString(R.string.title_loading)))
         mediaCall("GET", "series/list") { r ->
+            if(mine!=generation) return@mediaCall
             content.removeAllViews()
             r.onFailure { content.addView(design.state(Icon.Alert, getString(R.string.discover_failed), it.text(), tone = Tone.Error)) }
             r.onSuccess { o ->
@@ -83,10 +109,10 @@ class LibraryActivity : MobileActivity() {
     }
 
     private fun open(i: LibraryIndex.Item) {
-        val files = i.videos.entries.sortedWith(compareBy({ it.key.substringBefore(":").toIntOrNull() ?: 0 }, { it.key.substringAfter(":").toIntOrNull() ?: 0 }))
-        val choices = files.map { "▶ " + it.value.name to it.key } + if (i.imdb != null) listOf(getString(R.string.title_choose_stream) to "") else emptyList()
+        val files = i.orderedFiles()
+        val choices = files.map { it.nameWithoutExtension to null } + if (i.imdb != null) listOf(getString(R.string.title_choose_stream) to "") else emptyList()
         design.choose(i.name, choices, -1) { index ->
-            if (index == files.size) details(i) else CinemaActivity.local(this, files.map { it.value }, index)
+            if (index == files.size) details(i) else CinemaActivity.local(this, files, index)
         }
     }
 
@@ -108,3 +134,8 @@ class LibraryActivity : MobileActivity() {
         }
     }
 }
+
+
+fun LibraryIndex.Item.orderedFiles() = videos.entries.sortedWith(
+    compareBy({ it.key.substringBefore(":").toIntOrNull() ?: 0 }, { it.key.substringAfter(":").toIntOrNull() ?: 0 })
+).map { it.value }.distinct()

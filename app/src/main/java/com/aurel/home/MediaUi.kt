@@ -32,22 +32,32 @@ object Posters {
     }
     private val pool = Executors.newFixedThreadPool(3)
 
-    fun load(url: String?, view: ImageView) {
+    fun load(url: String?, view: ImageView, ready: (() -> Unit)? = null) {
         view.tag = url
-        view.setImageDrawable(null)
+        if (url.isNullOrBlank()) return
+        fun show(bmp: Bitmap) {
+            if (view.tag != url) return
+            view.setImageBitmap(bmp)
+            ready?.invoke()
+        }
         if (url.isNullOrEmpty() || !url.startsWith("http")) return
-        cache.get(url)?.let { view.setImageBitmap(it); return }
+        cache.get(url)?.let { show(it); return }
         pool.execute {
             val bmp = runCatching {
                 val bytes = Stremio.get(url, 8_000, 3 shl 20)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 400) sample *= 2
+                while (maxOf(bounds.outWidth,bounds.outHeight) / sample > 1600) sample *= 2
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             }.getOrNull() ?: return@execute
             cache.put(url, bmp)
-            view.post { if (view.tag == url) view.setImageBitmap(bmp) }
+            view.post {
+                if (view.tag == url) {
+                    show(bmp)
+                    if (Motion.enabled()) { view.alpha = .25f; view.animate().alpha(1f).setDuration(240).start() }
+                }
+            }
         }
     }
 }
@@ -55,13 +65,15 @@ object Posters {
 /** A rounded poster slot of [widthDp] by [heightDp] that fills itself from [url]. */
 fun MobileUi.poster(url: String?, widthDp: Int, heightDp: Int): ImageView = ImageView(activity).apply {
     scaleType = ImageView.ScaleType.CENTER_CROP
-    background = shape(p.surfaceHighest, Shape.MD)
+    background = shape(p.surfaceHigh, Shape.MD)
+    setImageDrawable(IconDrawable(Icon.Video, p.alpha(p.onSurfaceVariant,0.22f), dp(24)))
+    scaleType = ImageView.ScaleType.CENTER
     outlineProvider = ViewOutlineProvider.BACKGROUND
     clipToOutline = true
     layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(heightDp))
     contentDescription = null
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    Posters.load(url, this)
+    Posters.load(url, this) { scaleType = ImageView.ScaleType.CENTER_CROP }
 }
 
 /** 1.5 GB, 820 MB. */
@@ -76,22 +88,29 @@ class GridItem(val title: String, val sub: String?, val poster: String?, val onC
 
 /** Adds [items] to [parent] as rows of [columns] posters, each with its title under it. */
 fun MobileUi.posterGrid(parent: LinearLayout, items: List<GridItem>, columns: Int = 3) {
-    val total = minOf(activity.resources.displayMetrics.widthPixels, dp(720)) - dp(Space.GUTTER) * 2
+    val total = dp(minOf(activity.resources.configuration.screenWidthDp,720) - Space.GUTTER * 2)
+    val count = when {
+        largeFont || total < dp(290) -> 2
+        total >= dp(635) -> 5
+        total >= dp(475) -> 4
+        else -> columns
+    }
     val gap = dp(12)
-    val cell = (total - gap * (columns - 1)) / columns
-    items.chunked(columns).forEach { chunk ->
+    val cell = (total - gap * (count - 1)) / count
+    items.chunked(count).forEach { chunk ->
         val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        for (i in 0 until columns) {
+        for (i in 0 until count) {
             val it = chunk.getOrNull(i)
-            val lpCell = LinearLayout.LayoutParams(cell, -2).apply { if (i > 0) marginStart = gap }
+            val lpCell = LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = gap }
             if (it == null) { row.addView(View(activity), lpCell); continue }
             val box = column().apply {
                 isClickable = true; isFocusable = true
-                contentDescription = it.title
+                pressScale(this,0.965f)
+                contentDescription = listOfNotNull(it.title,it.sub).joinToString(", ")
                 role(this, "android.widget.Button")
                 setOnClickListener { _ -> it.onClick() }
             }
-            val art = poster(it.poster, 1, 1).apply { layoutParams = LinearLayout.LayoutParams(cell, cell * 3 / 2) }
+            val art = poster(it.poster, 1, 1).apply { layoutParams = LinearLayout.LayoutParams(-1, cell * 3 / 2) }
             box.addView(art)
             box.addView(text(it.title, TypeStyle.LabelMedium).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, lp(top = Space.XS))
             it.sub?.let { sub -> box.addView(text(sub, TypeStyle.BodySmall, p.onSurfaceVariant).apply { maxLines = 1; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }) }
