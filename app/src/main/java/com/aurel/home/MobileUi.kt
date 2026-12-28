@@ -1170,6 +1170,22 @@ class UiButton(ctx: Context, private val ui: MobileUi, private val large: Boolea
     var icon: Icon? = null
         set(v) { field = v; applyIcon() }
     private var fg = 0
+    private var horizontalInset=0
+
+    // Android's compound icon normally hugs the outer edge of full-width buttons.
+    // Center icon + label as a unit, keeping the normal inset for wrapped labels.
+    override fun onMeasure(widthMeasureSpec: Int,heightMeasureSpec: Int) {
+        if(horizontalInset>0) {
+            val exact=View.MeasureSpec.getMode(widthMeasureSpec)==View.MeasureSpec.EXACTLY
+            val width=View.MeasureSpec.getSize(widthMeasureSpec)
+            val glyph=compoundDrawablesRelative[0]?.bounds?.width() ?: 0
+            val desired=android.text.Layout.getDesiredWidth(text,paint).toInt()+2
+            val space=if(exact && glyph>0) (width-glyph-compoundDrawablePadding-desired)/2 else 0
+            val inset=maxOf(horizontalInset,space)
+            if(paddingStart!=inset || paddingEnd!=inset) setPaddingRelative(inset,paddingTop,inset,paddingBottom)
+        }
+        super.onMeasure(widthMeasureSpec,heightMeasureSpec)
+    }
 
     init {
         isAllCaps = false; stateListAnimator = null
@@ -1196,7 +1212,8 @@ class UiButton(ctx: Context, private val ui: MobileUi, private val large: Boolea
         background = RippleDrawable(ColorStateList.valueOf(ui.p.alpha(fg, 0.14f)), content, mask)
         setTextColor(fg)
         val padH = ui.dp(if (compact) 8 else if (large) 28 else if (bg == Color.TRANSPARENT && stroke == null) 12 else 24)
-        setPaddingRelative(if (icon != null && !compact) padH - ui.dp(6) else padH, ui.dp(if (large) 14 else 10), padH, ui.dp(if (large) 14 else 10))
+        horizontalInset=if(icon!=null && !compact) padH-ui.dp(6) else padH
+        setPaddingRelative(horizontalInset,ui.dp(if(large)14 else 10),horizontalInset,ui.dp(if(large)14 else 10))
         applyIcon()
     }
 

@@ -115,7 +115,7 @@
     <string name="lock_use_pin">استخدام رمز PIN</string>
 
     <string name="settings_language">اللغة</string>
-    <string name="settings_language_body">لغة التطبيق. الإنجليزية افتراضية والعربية متاحة.</string>
+    <string name="settings_language_body">العربية أو الإنجليزية أو لغة الجهاز</string>
     <string name="settings_language_follows">«الافتراضي للنظام» يتبع لغة الهاتف (%1$s).</string>
     <string name="settings_language_system">الافتراضي للنظام</string>
     <string name="settings_language_english">English</string>
@@ -159,7 +159,7 @@
     <string name="settings_phone">الهاتف والأذونات</string>
     <string name="settings_background">العمل في الخلفية</string>
     <string name="settings_permissions">أذونات التطبيق</string>
-    <string name="settings_permissions_body">الكاميرا والميكروفون والإشعارات</string>
+    <string name="settings_permissions_body">الإشعارات وأذونات التطبيق</string>
     <string name="settings_storage">الوصول إلى التخزين المشترك</string>
     <string name="settings_storage_body">تخزين الهاتف وبطاقات SD ووحدات USB</string>
     <string name="settings_phantom">الحفاظ على استقرار الخدمات</string>
@@ -248,7 +248,7 @@
     <string name="title_best">الأنسب</string>
     <string name="title_not_downloadable">لا يمكن تنزيله</string>
     <string name="title_not_downloadable_body">هذا المصدر ليس تورنت يقبله عميلك. ثبّت aria2 أو اختر تورنت.</string>
-    <string name="title_no_addons">لا توجد إضافة مصادر. أضف واحدة من الإضافات في اكتشف.</string>
+    <string name="title_no_addons">أضف مصدر بث لعرض خيارات المشاهدة.</string>
     <string name="title_no_streams">لم تُعثر مصادر لهذا العنوان.</string>
     <string name="lib_log">سجل المنظّم</string>
     <string name="lib_preview">معاينة</string>
@@ -261,7 +261,7 @@
     <string name="lib_last_error">فشلت آخر عملية: %1$s</string>
     <string name="lib_downloads">التنزيلات</string>
     <string name="lib_nothing">لا شيء بعد</string>
-    <string name="lib_nothing_body">ابحث في اكتشف. التنزيلات المنتهية تذهب إلى الأفلام والمسلسلات.</string>
+    <string name="lib_nothing_body">استكشف العناوين. التنزيلات المنتهية تذهب إلى الأفلام والمسلسلات.</string>
     <string name="lib_whole_show">المسلسل كاملاً</string>
     <string name="lib_state_downloading">جارٍ التنزيل</string>
     <string name="lib_state_soon">سيُنظَّم قريباً</string>
@@ -426,7 +426,7 @@
     <string name="lib_counts_short">%1$d أفلام · %2$d مسلسلات</string>
     <string name="lib_empty">مكتبتك فارغة</string>
     <string name="lib_empty_body">الأفلام والمسلسلات التي تضيفها تظهر هنا.</string>
-    <string name="lib_go_discover">ابحث في اكتشف</string>
+    <string name="lib_go_discover">استكشف العناوين</string>
     <string name="lib_no_details">لا توجد تفاصيل لهذا العنصر</string>
     <string name="lib_downloading_n">%1$d قيد التنزيل</string>
     <string name="lib_show">عرض</string>

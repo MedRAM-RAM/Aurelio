@@ -126,16 +126,15 @@ class TitleActivity : MobileActivity() {
         meta.optString("description").takeUnless { it.isBlank() || it=="null" }?.let { overview ->
             val description=design.text(overview,TypeStyle.BodyMedium,p.onSurfaceVariant).apply {
                 maxLines=4; ellipsize=android.text.TextUtils.TruncateAt.END
-                setOnClickListener { maxLines=if(maxLines==4) Int.MAX_VALUE else 4 }
+
             }
             content.addView(description,design.lp(top=14))
             description.post {
                 val last=description.lineCount-1
                 if(last>=0 && (description.layout?.getEllipsisCount(last) ?: 0)>0) {
-                    content.addView(design.chip(getString(R.string.media_info),Icon.ChevronDown) {
-                        description.maxLines=Int.MAX_VALUE
-                    }.apply { setOnClickListener { description.maxLines=Int.MAX_VALUE; visibility=View.GONE } },
-                        content.indexOfChild(description)+1,design.lp(-2,-2))
+                    val expand=design.chip(getString(R.string.media_more),Icon.ChevronDown) {}
+                    expand.setOnClickListener { description.maxLines=Int.MAX_VALUE; expand.visibility=View.GONE }
+                    content.addView(expand,content.indexOfChild(description)+1,design.lp(-2,-2))
                 }
             }
         }
