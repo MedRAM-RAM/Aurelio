@@ -10,7 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        locale: ${{ fromJSON(startsWith(github.ref_name, 'ui/playback') && '["playback"]' || '["ar","en"]') }}
+        include:
+          - api: 30
+            gpu: 'off'
+          - api: 33
+            gpu: swiftshader
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -31,16 +35,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: ${{ matrix.api }}
           arch: x86_64
           disable-animations: true
           profile: pixel_2
           ram-size: 2048M
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -no-metrics
-          script: bash tools/screens.sh ${{ matrix.locale }}
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} -feature -Vulkan -no-metrics
+          script: bash tools/screens.sh playback
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.locale }}
+          name: screens-playback${{ matrix.api }}
           path: screens/*.png
           retention-days: 2

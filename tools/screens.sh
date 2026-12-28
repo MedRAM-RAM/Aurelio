@@ -12,6 +12,8 @@ else
     adb shell wm size 800x1680
 fi
 if [[ "$lang" == playback ]]; then
+    adb shell svc wifi disable
+    adb shell svc data disable
     # A synthetic 45-second silent SMPTE clip. Seed only the clean debug emulator.
     adb shell run-as "$pkg" mkdir -p shared_prefs files
     adb push tools/fixtures/bars.mp4 /data/local/tmp/bars.mp4
@@ -37,16 +39,17 @@ launch() {
   adb shell am start -W -n "$pkg/com.aurel.home.MainActivity"
 }
 launch
-sleep 11
-capture home
+if [[ "$lang" != playback ]]; then sleep 11; capture home; fi
 if [[ "$lang" == playback ]]; then
-  adb shell input tap 215 1340
+  sleep 4
+  adb shell input tap 215 1400
   sleep 3
   adb shell input keyevent KEYCODE_MEDIA_PAUSE
   capture player
   adb shell dumpsys activity activities | grep 'topResumedActivity' | grep CinemaActivity
   adb shell input keyevent KEYCODE_BACK
   capture resume
+  adb shell run-as "$pkg" cat shared_prefs/watch.xml | grep 'Playback test'
 elif [[ "$lang" == ar ]]; then
   adb shell input tap 500 1410
   sleep 3
