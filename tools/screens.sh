@@ -11,6 +11,14 @@ if [[ "$lang" == ar ]]; then
 else
     adb shell wm size 800x1680
 fi
+if [[ "$lang" == playback ]]; then
+    # A synthetic 45-second silent SMPTE clip. Seed only the clean debug emulator.
+    adb shell run-as "$pkg" mkdir -p shared_prefs files
+    adb push tools/fixtures/bars.mp4 /data/local/tmp/bars.mp4
+    adb shell "run-as $pkg sh -c 'cat > files/bars.mp4' < /data/local/tmp/bars.mp4"
+    url="file:///data/user/0/$pkg/files/bars.mp4"
+    echo "<map><string name='$url'>{\"name\":\"Playback test\",\"url\":\"$url\",\"position\":9100,\"duration\":45000}</string></map>" | adb shell "run-as $pkg sh -c 'cat > shared_prefs/watch.xml'"
+fi
 adb shell wm density 320
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
@@ -30,7 +38,15 @@ launch() {
 launch
 sleep 11
 capture home
-if [[ "$lang" == ar ]]; then
+if [[ "$lang" == playback ]]; then
+  adb shell input tap 215 1340
+  sleep 3
+  adb shell input keyevent KEYCODE_MEDIA_PAUSE
+  capture player
+  adb shell dumpsys activity activities | grep 'topResumedActivity' | grep CinemaActivity
+  adb shell input keyevent KEYCODE_BACK
+  capture resume
+elif [[ "$lang" == ar ]]; then
   adb shell input tap 500 1410
   sleep 3
   capture discover
