@@ -27,6 +27,16 @@
          the Stremio library addon) answer plain HTTP on the home network and on 127.0.0.1. -->
     <queries>
         <package android:name="com.medram.aurelplayer" />
+        <!-- It uses the same ports, see PortsCore. -->
+        <package android:name="com.medram.aurelserver" />
+        <!-- Stremio, Nuvio and other apps that take addons. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="stremio" />
+        </intent>
+        <package android:name="com.stremio.one" />
+        <package android:name="com.nuvio.app" />
     </queries>
 
     <application

@@ -124,6 +124,25 @@ class ServerTest {
         assertTrue(vtt, vtt.startsWith("WEBVTT\n\n1\n00:00:01.500 --> 00:00:02.000\nمرحبا"))
     }
 
+    @Test fun aPlayerIsLetInByTheOwnerWithoutAPassword() {
+        val owner = accounts.ensureOwner("Owner")
+        assertEquals(2, json(server.ask("/yts/aurel/hello")).getInt("Protocol"))
+        val ask = json(server.ask("/yts/v1/pair", "POST", """{"device":"TV"}"""))
+        val state = "/yts/v1/pair/${ask.getString("secret")}"
+        assertFalse(json(server.ask(state)).getBoolean("approved"))
+        assertFalse(json(server.ask(state)).has("key"))
+        assertTrue(server.desk.allow(ask.getString("code"), owner.id))
+        assertEquals(owner.key, json(server.ask(state)).getString("key"))
+        assertEquals(404, server.ask("/yts/v1/pair/${"0".repeat(32)}").status)
+        assertEquals(403, server.ask("/yts/v1/pair", "POST", "{}", from = "8.8.8.8").status)
+    }
+
+    @Test fun aHeaderSentTwiceIsNoError() {
+        val http = Http(0, 1) { Response.ok() }
+        assertEquals("a, b", http.read("GET / HTTP/1.1\r\nHost: h\r\nAccept: a\r\nAccept: b\r\n\r\n".byteInputStream())!!.headers["accept"])
+        assertThrows(java.io.IOException::class.java) { http.read("GET / HTTP/1.1\r\nHost: h\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n".byteInputStream()) }
+    }
+
     @Test fun aRepeatedQueryNameBecomesAList() {
         val r = Http(0, 1) { Response.ok() }.read("GET /Items?ids=a&ids=b HTTP/1.1\r\nHost: h\r\n\r\n".byteInputStream())!!
         assertEquals("a,b", r.query["ids"])

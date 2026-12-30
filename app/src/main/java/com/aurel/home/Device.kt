@@ -34,6 +34,13 @@ class Device(ctx: Context) {
     val hot get() = batteryTempC >= 45f
 
     companion object {
+        /** What the owner calls this phone, else its model. */
+        fun name(ctx: Context): String = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, android.provider.Settings.Global.DEVICE_NAME) }.getOrNull()
+            ?.trim()?.takeIf { it.isNotEmpty() } ?: android.os.Build.MODEL.orEmpty().ifBlank { "Android" }
+
+        /** Aurel Server is on this phone too; it uses the same first ports. */
+        fun hasAurelServer(ctx: Context): Boolean = runCatching { ctx.packageManager.getPackageInfo("com.medram.aurelserver", 0) }.isSuccess
+
         /** The addresses other devices at home reach this phone at: Wi-Fi and cable first, never mobile data or a VPN. */
         fun localIps(): List<String> = try {
             NetworkInterface.getNetworkInterfaces().toList()

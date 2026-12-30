@@ -91,19 +91,24 @@ object LibraryIndex {
     }
 
     fun manifest(): JSONObject = JSONObject()
-        .put("id", "com.aurel.home.library").put("version", "1.0.0").put("name", "Aurel library")
-        .put("description", "Movies and shows from your Aurel phone, played from your home network.")
+        .put("id", "com.aurel.home.library").put("version", "1.1.0").put("name", "YtsTor library")
+        .put("description", "Movies and shows from your YtsTor phone, played from your home network.")
         .put("types", JSONArray(listOf("movie", "series")))
         .put("idPrefixes", JSONArray(listOf("tt", "aurel:")))
         .put("resources", JSONArray(listOf("catalog", "stream", "subtitles",
             JSONObject().put("name", "meta").put("types", JSONArray(listOf("movie", "series"))).put("idPrefixes", JSONArray(listOf("aurel:"))))))
-        .put("catalogs", JSONArray(listOf("movie" to "Aurel movies", "series" to "Aurel shows").map { (t, n) ->
+        .put("catalogs", JSONArray(listOf("movie" to "YtsTor movies", "series" to "YtsTor shows").map { (t, n) ->
             JSONObject().put("type", t).put("id", "aurel-$t").put("name", n)
                 .put("extra", JSONArray().put(JSONObject().put("name", "search")).put(JSONObject().put("name", "skip")))
         }))
         .put("behaviorHints", JSONObject().put("configurable", false))
 
-    private fun preview(i: Item) = JSONObject().put("id", i.id).put("type", i.type).put("name", i.name)
+    /** A title found by a lookup keeps its own id for the watch history, but Stremio knows it by its IMDb id. */
+    private fun publicId(i: Item) = i.imdb ?: i.id
+
+    private fun Item.isCalled(id: String) = this.id == id || imdb == id
+
+    private fun preview(i: Item) = JSONObject().put("id", publicId(i)).put("type", i.type).put("name", i.name)
         .put("releaseInfo", i.year?.toString() ?: "").put("poster", poster(i) ?: JSONObject.NULL).put("posterShape", "poster")
 
     private fun extra(s: String?): Map<String, String> = s?.removeSuffix(".json")?.split('&')?.mapNotNull {
@@ -126,11 +131,11 @@ object LibraryIndex {
                 JSONObject().put("metas", JSONArray(list.drop(skip).take(100).map(::preview)))
             }
             "meta" -> {
-                val i = items.firstOrNull { it.id == id && it.type == type } ?: return JSONObject().put("meta", JSONObject.NULL)
+                val i = items.firstOrNull { it.isCalled(id) && it.type == type } ?: return JSONObject().put("meta", JSONObject.NULL)
                 val m = preview(i)
                 if (i.type == "series") m.put("videos", JSONArray(i.videos.keys.map { k ->
                     val (s, e) = k.split(':').map(String::toInt)
-                    JSONObject().put("id", "${i.id}:$s:$e").put("season", s).put("episode", e).put("title", "Episode $e")
+                    JSONObject().put("id", "${publicId(i)}:$s:$e").put("season", s).put("episode", e).put("title", "Episode $e")
                         .put("released", java.time.Instant.ofEpochMilli(i.videos.getValue(k).lastModified()).toString())
                 }.sortedWith(compareBy({ it.getInt("season") }, { it.getInt("episode") }))))
                 JSONObject().put("meta", m)
@@ -139,10 +144,11 @@ object LibraryIndex {
                 val f = video(items, type, id) ?: return JSONObject().put("streams", JSONArray())
                 val q = MediaNameCore.quality(f.name)
                 JSONObject().put("streams", JSONArray().put(JSONObject()
-                    .put("name", "Aurel\n" + (q.label.ifEmpty { "Library" }))
+                    .put("name", "YtsTor\n" + (q.label.ifEmpty { "Library" }))
                     .put("title", f.name + "\n" + "%.2f GB".format(java.util.Locale.ROOT, f.length() / 1073741824.0))
                     .put("url", "$base/file/${enc(id)}/${enc(f.name)}")
-                    .put("behaviorHints", JSONObject().put("notWebReady", MediaNameCore.extension(f.name) != "mp4")
+                    // Plain http is never "web ready", whatever the file: Stremio then plays it through its own server.
+                    .put("behaviorHints", JSONObject().put("notWebReady", true)
                         .put("bingeGroup", "aurel-library").put("filename", f.name).put("videoSize", f.length()))))
             }
             "subtitles" -> {
@@ -172,7 +178,7 @@ object LibraryIndex {
             parts.size >= 3 -> parts[0] to "${parts[1]}:${parts[2]}"
             else -> id to ""
         }
-        val item = items.firstOrNull { it.id == itemId && (type == null || it.type == type) } ?: return null
+        val item = items.firstOrNull { it.isCalled(itemId) && (type == null || it.type == type) } ?: return null
         return item.videos[key]
     }
 

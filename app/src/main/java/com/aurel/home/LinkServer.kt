@@ -27,6 +27,8 @@ interface ServerDeck {
     fun delete(item: LibraryIndex.Item)
     /** A player signed in. */
     fun seen() {}
+    /** A player waits to be let in. */
+    fun asked(ask: PairDesk.Ask) {}
 }
 
 /**
@@ -35,7 +37,7 @@ interface ServerDeck {
  * the address ("/yts/k/<key>/..."), which also answers the Aurel calls under "aurel/api". Files are sent as
  * they are. Only the home network and this phone are answered.
  */
-class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccounts, private val api: AurelApi?) {
+class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccounts, private val api: AurelApi?, val desk: PairDesk = PairDesk()) {
     @Volatile private var catalogCache: Pair<List<LibraryIndex.Item>, Catalog>? = null
 
     private fun catalog(): Catalog {
@@ -56,6 +58,18 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
             val person = accounts.signIn(b.optString("name"), b.optString("password")) ?: return Response.error(401, "Wrong name or password")
             deck.seen()
             return Response.json(JSONObject().put("key", person.key).put("serverId", accounts.serverId))
+        }
+        // Let in by the owner instead of a password: the player shows the number and asks until it was allowed.
+        if (path == listOf("v1", "pair") && r.method == "POST") {
+            if (r.length > 4096) return Response.error(413, "too long")
+            val ask = desk.ask(r.json().optString("device"), from?.hostAddress.orEmpty()) ?: return Response.error(429, "Too many devices are waiting")
+            deck.asked(ask)
+            return Response.json(JSONObject().put("code", ask.code).put("secret", ask.secret))
+        }
+        if (path.size == 3 && path[0] == "v1" && path[1] == "pair") {
+            val ask = desk.find(path[2]) ?: return Response.error(404, "not found")
+            val person = ask.person?.let { accounts.byId(it) ?: return Response.error(404, "not found") }
+            return Response.json(JSONObject().put("approved", person != null).apply { person?.let { put("key", it.key).put("serverId", accounts.serverId) } })
         }
         if (path.size < 3 || path[0] != "k") return Response.error(404, "not found")
         val person = accounts.byKey(path[1]) ?: return Response.error(404, "not found")
@@ -156,9 +170,11 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
     }
 
     companion object {
+        /** The first port tried; the one in use is [ServerHost.port]. */
         const val PORT = 8097
         const val ROOT = "yts"
-        const val PROTOCOL = 1
+        /** 2: players can ask to be let in ("v1/pair"). */
+        const val PROTOCOL = 2
         private val KINDS = mapOf("CollectionFolder" to "folder", "Movie" to "movie", "Series" to "series", "Season" to "season", "Episode" to "episode")
 
         /** This phone or the home network: never an address from the mobile network or the internet. */

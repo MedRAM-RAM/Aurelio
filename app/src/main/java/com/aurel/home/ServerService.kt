@@ -86,7 +86,7 @@ class ServerService : Service() {
     private fun watchNetwork() {
         val callback = object : ConnectivityManager.NetworkCallback() {
             private var last: Network? = null
-            override fun onAvailable(n: Network) { if (last != n) { last = n; media?.engine?.online() } }
+            override fun onAvailable(n: Network) { if (last != n) { last = n; media?.engine?.online(); media?.server?.announce() } }
             override fun onLost(n: Network) { last = null }
         }
         runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback); network = callback }

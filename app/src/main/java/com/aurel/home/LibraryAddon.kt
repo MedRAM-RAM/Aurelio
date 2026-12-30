@@ -11,36 +11,52 @@ import java.security.MessageDigest
  * straight from the phone. Titles with an IMDb id also get an "Aurel" stream on their usual Stremio
  * page. The address carries a secret key (http://<phone>:7070/<key>/manifest.json); wrong keys get 404.
  */
-class LibraryAddon(private val key: () -> String, private val library: Library) {
+class LibraryAddon(private val key: () -> String, private val items: () -> List<LibraryIndex.Item>) {
     private var http: Http? = null
 
     val running get() = http != null
+    @Volatile var port = PORT
+        private set
 
-    @Synchronized fun start() {
+    /** Takes the first free one of [ports]. */
+    @Synchronized fun start(ports: List<Int>) {
         if (http != null) return
-        http = Http(PORT, threads = 8, handler = ::handle).also { it.start() }
+        val (at, server) = PortsCore.open(ports) { p -> Http(p, threads = 16, handler = ::handle).also { it.start() } }
+            ?: throw java.io.IOException("No free port from ${ports.minOrNull()} on")
+        port = at
+        http = server
     }
 
     @Synchronized fun stop() { http?.stop(); http = null }
 
-    private fun handle(r: Request): Response {
+    /** Stremio's web view and players in a browser ask first and read the answer's CORS headers, errors included. */
+    internal fun handle(r: Request): Response {
+        if (r.method == "OPTIONS") return Response(204, ByteArray(0), headers = CORS + ("Access-Control-Max-Age" to "600"))
+        val a = answer(r)
+        return if ("Access-Control-Allow-Origin" in a.headers) a else Response(a.status, a.body, a.contentType, a.headers + CORS, a.stream, a.length)
+    }
+
+    private fun answer(r: Request): Response {
         if (r.remote != null && !LinkServer.local(r.remote)) return Response.error(403, "Only the home network is answered")
         // Http has decoded the path: decoding again would break names like "100% Wolf".
         val seg = r.path.trim('/').split('/')
         val k = key()
-        if (r.method != "GET" || seg.isEmpty() || k.isEmpty() || !MessageDigest.isEqual(seg[0].toByteArray(), k.toByteArray())) return Response.error(404, "not found")
+        if (r.method != "GET" && r.method != "HEAD" || seg.isEmpty() || k.isEmpty() || !MessageDigest.isEqual(seg[0].toByteArray(), k.toByteArray())) return Response.error(404, "not found")
         val rest = seg.drop(1)
-        val host = r.headers["host"]?.takeIf { Regex("""[\w.\-\[\]:]+""").matches(it) } ?: "127.0.0.1:$PORT"
+        val host = r.headers["host"]?.takeIf { Regex("""[\w.\-\[\]:]+""").matches(it) } ?: "127.0.0.1:$port"
         val base = "http://$host/${URLEncoder.encode(k, "UTF-8")}"
-        val out = LibraryIndex.answer(rest, library.items(), base)
+        val out = LibraryIndex.answer(rest, items(), base)
         if (out is File) return if (MediaNameCore.isVideo(out.name)) FileServe.serve(r, out) else FileServe.subtitle(out)
         val json = out as? JSONObject ?: return Response.error(404, "not found")
         return Response.json(json, headers = CORS + ("Cache-Control" to "max-age=60"))
     }
 
     companion object {
+        /** The first port tried; the one in use is [port]. */
         const val PORT = 7070
-        val CORS = mapOf("Access-Control-Allow-Origin" to "*", "Access-Control-Allow-Headers" to "*")
+        val CORS = mapOf("Access-Control-Allow-Origin" to "*", "Access-Control-Allow-Headers" to "*",
+            "Access-Control-Allow-Methods" to "GET, HEAD, OPTIONS", "Access-Control-Expose-Headers" to "Content-Length, Content-Range, Accept-Ranges",
+            "Access-Control-Allow-Private-Network" to "true")
     }
 }
 

@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -36,7 +38,7 @@ class PlayerProvider : ContentProvider() {
                     Bundle().apply { putString("people", list.toString()); waits?.let { putString("error", it) } }
                 }
                 "link" -> wake(ctx)?.let(::failure) ?: accounts.people().firstOrNull { it.id == arg }?.let { p ->
-                    Bundle().apply { putString("key", p.key); putInt("port", LinkServer.PORT); putString("serverId", accounts.serverId) }
+                    Bundle().apply { putString("key", p.key); putInt("port", MediaHost.instance?.server?.port ?: LinkServer.PORT); putString("serverId", accounts.serverId) }
                 } ?: failure("no_user")
                 else -> null
             }
@@ -50,9 +52,18 @@ class PlayerProvider : ContentProvider() {
     /** Null when the server answers; "starting" while it is on its way; "gateway" when another app holds the port. */
     private fun wake(ctx: Context): String? {
         val host = MediaHost.instance
-        if (host != null) return if (host.serverProblem == null) null else "gateway"
-        return runCatching { ServerService.start(ctx); "starting" }.getOrDefault("off")
+        if (host != null) return when { host.serverProblem != null -> "gateway"; host.server.running -> null; else -> "starting" }
+        if (ServerService.active) return "starting"
+        // Android may forbid a start from the background; the next question says so.
+        if (denied) { denied = false; return "off" }
+        // The question can be what starts this app: the service is asked for once the app is up, as it has only
+        // a few seconds to show its notification.
+        main.post { if (!ServerService.active) runCatching { ServerService.start(ctx) }.onFailure { denied = true } }
+        return "starting"
     }
+
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var denied = false
 
     private fun failure(why: String) = Bundle().apply { putString("error", why) }
 
@@ -74,8 +85,8 @@ class PlayerProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
 
-    private companion object {
+    companion object {
         const val PLAYER_PACKAGE = "com.medram.aurelplayer"
-        const val PLAYER_CERT_SHA256 = "345506c510e3e7c88c16c550b813d9f6265d1b300c556d5b4714ea14c20c5d69"
+        private const val PLAYER_CERT_SHA256 = "345506c510e3e7c88c16c550b813d9f6265d1b300c556d5b4714ea14c20c5d69"
     }
 }
