@@ -809,9 +809,9 @@
     <string name="series_reason_error">The torrent client reported an error</string>
     <string name="steps_player">Connect Aurel Player</string>
     <string name="steps_player_body">Watch the library on your TV, phone and other devices</string>
-    <string name="dev_player_body">Aurel Player finds this server by itself on your home network. Jellyfin apps work too: type this address in them. Files play as they are, without conversion.</string>
+    <string name="dev_player_body">Aurel Player finds this server by itself on your home network: pick it and sign in with a name and a password. You can also type this address in it. Files play as they are, without conversion.</string>
     <string name="dev_player_address">Server address. Tap to copy</string>
-    <string name="dev_player_port">Another app holds port 8096 or 8097. Stop Jellyfin or Aurel Server on this phone.</string>
+    <string name="dev_player_port">Another app holds port 8097. Stop Aurel Server on this phone.</string>
     <string name="dev_people">Accounts</string>
     <string name="dev_people_body">Each account has its own watch history. On this phone, Aurel Player signs in with one tap.</string>
     <string name="dev_person_password">Signs in with a password or its link</string>

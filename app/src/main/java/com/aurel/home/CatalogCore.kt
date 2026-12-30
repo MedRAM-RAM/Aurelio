@@ -59,7 +59,7 @@ class Catalog(items: List<LibraryIndex.Item>) {
     fun titles(): List<Node> = movies.children + shows.children
 
     companion object {
-        /** A UUID without dashes, the form Jellyfin writes. */
+        /** A UUID without dashes. */
         fun id(of: String): String = MessageDigest.getInstance("MD5").digest("aurel:$of".toByteArray()).joinToString("") { "%02x".format(it) }
 
         /** An id as it comes back, with or without dashes. */
