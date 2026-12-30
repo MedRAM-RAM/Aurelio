@@ -103,3 +103,37 @@ jobs:
             gh release create "$TAG" out/* $kind --target "$GITHUB_SHA" \
               --title "Aurel ${{ steps.apk.outputs.version }}" --notes-file RELEASE_NOTES.md
           fi
+
+  # A test build on request: "[debug]" in the commit message. Signed with the public debug key, so it is
+  # tagged outside "v*" and the in-app updater never offers it.
+  debug:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[debug]')
+    runs-on: ubuntu-latest
+    needs: checks
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+      - name: Publish debug pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          file="aurel-$version-arm64-v8a-debug.apk"
+          cp app/build/outputs/apk/debug/*arm64-v8a*.apk "$file"
+          sha256sum "$file" > "$file.sha256"
+          {
+            echo "**Debug build for testing**, signed with the public debug key in this repository."
+            echo "It does not install over a signed release, and a signed release does not install over it: uninstall first (app data is lost)."
+            echo
+            cat RELEASE_NOTES.md
+          } > notes.md
+          gh release create "debug-$version" "$file" "$file.sha256" --prerelease --latest=false \
+            --target "$GITHUB_SHA" --title "YtsTor $version debug" --notes-file notes.md
