@@ -55,4 +55,4 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 
 ## Checks
 - `./gradlew testDebugUnitTest lintDebug`.
-- `[debug]` in the pushed commit's message publishes a test build, `debug-<version>`, signed with the public debug key.
+- Every push to a branch other than `main` publishes a test build, `debug-<version>`, signed with the public debug key.
