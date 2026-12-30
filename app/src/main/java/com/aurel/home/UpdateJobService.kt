@@ -25,17 +25,17 @@ class UpdateJobService : JobService() {
 
     companion object {
         private const val ID = 4201
-        private const val EVERY_MS = 6 * 3_600_000L
 
         /** Makes the schedule match the setting; harmless to call often. */
         fun schedule(ctx: Context) {
             val js = ctx.getSystemService(JobScheduler::class.java) ?: return
             val mode = Config(ctx).autoUpdate
-            if (mode == "off") { js.cancel(ID); return }
+            if (mode == "off" || Config(ctx).updateStopped) { js.cancel(ID); return }
             val network = if (mode == "any") JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED
-            if (js.getPendingJob(ID)?.networkType == network) return
+            val every = Config(ctx).updateHours * 3_600_000L
+            if (js.getPendingJob(ID)?.let { it.networkType == network && it.intervalMillis == every } == true) return
             js.schedule(JobInfo.Builder(ID, ComponentName(ctx, UpdateJobService::class.java))
-                .setRequiredNetworkType(network).setRequiresBatteryNotLow(true).setPeriodic(EVERY_MS).setPersisted(true).build())
+                .setRequiredNetworkType(network).setRequiresBatteryNotLow(true).setPeriodic(every).setPersisted(true).build())
         }
     }
 }

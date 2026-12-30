@@ -41,6 +41,7 @@ class MainActivity : MobileActivity() {
     private lateinit var steps: LinearLayout
     private lateinit var downloadsBanner: MobileUi.Banner
     private var downloadsTick = 0
+    private var prompted = false
 
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var sampling = false
@@ -57,7 +58,7 @@ class MainActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
-        runCatching { UpdateJobService.schedule(this) }
+        runCatching { UpdateJobService.schedule(this); Updater.opened(applicationContext) }
         val page = design.page(MainActivity::class.java, getString(R.string.nav_overview), maxWidth = 1040)
         page.addView(buildHero())
 
@@ -196,6 +197,7 @@ class MainActivity : MobileActivity() {
 
     override fun onResumeUnlocked() {
         drawSteps()
+        if (!prompted) { prompted = true; UpdateUi(this, design).prompt() }
         ui.removeCallbacks(tick); ui.post(tick)
     }
 

@@ -269,6 +269,9 @@ class MobileUi(val activity: Activity) {
 
     private var topBar: LinearLayout? = null
     private var topActions: LinearLayout? = null
+    /** Under the title of a main screen, for what there is to say about an update. */
+    var underTitle: LinearLayout? = null
+        private set
     private var nav: View? = null
     private var bottomInset = 0
 
@@ -296,6 +299,7 @@ class MobileUi(val activity: Activity) {
             topActions = row().also { bar.addView(it) }
             topBar = bar
             shell.addView(bar)
+            if (selected != null) underTitle = column().also { it.visibility = View.GONE; shell.addView(it, lp()) }
             if (subtitle != null) content.addView(text(subtitle, TypeStyle.BodyMedium, p.onSurfaceVariant).apply {
                 setPadding(0, 0, 0, dp(Space.SM)); tag = "subtitle"
             })
@@ -1134,6 +1138,7 @@ class UiButton(ctx: Context, private val ui: MobileUi, private val large: Boolea
 open class MobileActivity : Activity() {
     protected lateinit var design: MobileUi
     private var language = LocaleCore.SYSTEM
+    private var updates: UpdateUi? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase, Config(newBase).language))
@@ -1154,6 +1159,12 @@ open class MobileActivity : Activity() {
         val cfg = Config(this)
         if (language != cfg.language) { recreate(); return }
         onResumeUnlocked()
+        design.underTitle?.let { slot -> (updates ?: UpdateUi(this, design).also { updates = it }).showIn(slot) }
+    }
+
+    override fun onPause() {
+        updates?.pause()
+        super.onPause()
     }
 
     override fun onDestroy() {

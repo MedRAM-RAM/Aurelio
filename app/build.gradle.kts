@@ -46,8 +46,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 119
-        versionName = "1.1.11"
+        versionCode = 120
+        versionName = "1.1.12"
     }
 
     signingConfigs {
@@ -94,6 +94,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+/** RELEASE_NOTES.md inside the app, for "What's new" after an update. */
+abstract class NotesAsset : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val notes: RegularFileProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @TaskAction fun copy() { notes.get().asFile.copyTo(out.file("release_notes.txt").get().asFile, overwrite = true) }
+}
+val notesAsset by tasks.registering(NotesAsset::class) { notes.set(rootProject.file("RELEASE_NOTES.md")) }
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(notesAsset, NotesAsset::out) }
 
 // libtorrent4j loads its desktop library from a path: unpack it from the test dependency.
 val torrentNative by tasks.registering(Copy::class) {
