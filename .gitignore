@@ -11,8 +11,11 @@ keystore.properties
 *.jks
 
 
-# Local agent worktrees and settings
-.claude/
+# Local agent worktrees and settings (skills, hooks and settings.json are shared)
+.claude/settings.local.json
+.claude/worktrees/
+# Scrolltide library builds: licensed for local use only, restored by tools/claude-skills/sync_skills.py
+.claude/skills/scrolltide-ai-studio/library/[a-z]*.md
 graphify-out/cache/
 graphify-out/graph.html
 graphify-out/.graphify_*
