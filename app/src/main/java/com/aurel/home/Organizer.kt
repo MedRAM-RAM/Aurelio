@@ -126,6 +126,13 @@ class Organizer(
             for (v in videos) found += Found(v, rel(v), hint, subsByRel, perRoot[rel(v).substringBefore('/', "")] ?: 1)
         }
 
+        // A file put straight into Movies or Shows gets its own title folder, like a download.
+        for ((dir, hint) in listOf(dirs.movies to "movie", dirs.shows to "series")) {
+            val loose = dir.listFiles { f -> f.isFile && !f.name.startsWith(".") }.orEmpty()
+            for (v in loose.filter { MediaNameCore.isVideo(it.name) && found.none { f -> f.file == it } })
+                found += Found(v, v.name, hint, ownSubtitles(v).associateBy { it.name }, 1)
+        }
+
         val plans = mutableListOf<OrganizerCore.Plan>()
         val items = JSONArray()
         val review = JSONArray()
@@ -193,7 +200,7 @@ class Organizer(
             state.put("lastRun", now).remove("lastError")
             store.save(state)
             if (cfg.organizeMethod == "move") {
-                val keep = roots.map { it.first.absoluteFile.normalize() }.toSet()
+                val keep = (roots.map { it.first } + dirs.movies + dirs.shows).map { it.absoluteFile.normalize() }.toSet()
                 for (path in bySource.keys) LibraryFiles.pruneParents(File(path), keep)
             }
             purgeTrash(dirs)
@@ -224,6 +231,16 @@ class Organizer(
         return guess.copy(name = meta.optString("name"), year = meta.optInt("year", 0).takeIf { it > 0 } ?: guess.year, imdb = meta.optString("id"))
     }
 
+    private fun loose(f: File, dirs: MediaDirs) = f.parentFile == dirs.movies || f.parentFile == dirs.shows
+
+    /** A file already in the library is only moved into its folder: a copy would take its space twice. */
+    private fun method(src: File, dirs: MediaDirs) = if (loose(src, dirs)) "move" else cfg.organizeMethod
+
+    private fun ownSubtitles(video: File): List<File> {
+        val stem = video.name.substringBeforeLast('.') + "."
+        return video.parentFile?.listFiles { f -> f.isFile && MediaNameCore.isSubtitle(f.name) && f.name.startsWith(stem) }.orEmpty().toList()
+    }
+
     /** Puts one file (and its subtitles) in the library; returns the journal entry. */
     private fun place(src: File, plan: OrganizerCore.Plan, dirs: MediaDirs, runId: String, subs: Map<String, File>, srcRel: String, videosInRoot: Int, beforeMove: (File) -> Unit): JSONObject {
         val dest = dirs.lib(plan.destination!!)
@@ -231,7 +248,7 @@ class Organizer(
         val item = JSONObject().put("source", src.path).put("dest", dest.path).put("action", plan.action.name.lowercase())
         fun install(): String {
             if (dest.exists()) throw IOException("Already exists: $dest")
-            return transfer(src, dest, cfg.organizeMethod, beforeMove)
+            return transfer(src, dest, method(src, dirs), beforeMove)
         }
         val method = if (plan.action == Action.UPGRADE && plan.replaces != null && dirs.lib(plan.replaces).isFile) {
             val old = dirs.lib(plan.replaces)
@@ -249,7 +266,7 @@ class Organizer(
             val info = OrganizerCore.subtitleInfo(s.name, src.name.substringBeforeLast('.'))
             val name = OrganizerCore.subtitleName(base, info, MediaNameCore.extension(s.name)) { File(dest.parentFile, it).exists() }
             val d = File(dest.parentFile, name)
-            val how = transfer(s, d, if (cfg.organizeMethod == "move") "move" else "copy") {}
+            val how = transfer(s, d, if (method(src, dirs) == "move") "move" else "copy") {}
             placed.put(JSONObject().put("source", s.path).put("dest", d.path).put("method", how)
                 .put("size", d.length()).put("modified", d.lastModified()))
         }
@@ -368,7 +385,9 @@ class Organizer(
         val plan = OrganizerCore.planManual(OrganizerCore.Candidate(rel, f.length()), identity, DiskLibrary(dirs, qualities), replace)
         if (plan.action !in setOf(Action.IMPORT, Action.UPGRADE)) throw IllegalArgumentException(plan.reason)
         val runId = System.currentTimeMillis().toString(36)
-        val subs = mutableListOf<File>(); walk(f.parentFile!!, mutableListOf(), subs)
+        // A file lying loose in Movies or Shows takes only the subtitles with its own name, not its neighbours'.
+        val subs = mutableListOf<File>()
+        if (loose(f, dirs)) subs += ownSubtitles(f) else walk(f.parentFile!!, mutableListOf(), subs)
         val size = f.length()
         val item = place(f, plan, dirs, runId, subs.associateBy { it.path.removePrefix(above.path).trimStart('/') }, rel, 1, beforeMove)
         val destination = requireNotNull(plan.destination)

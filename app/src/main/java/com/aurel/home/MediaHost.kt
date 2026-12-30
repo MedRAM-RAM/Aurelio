@@ -12,7 +12,7 @@ import java.io.ByteArrayInputStream
 class MediaHost(private val ctx: Context) {
     private val cfg = Config(ctx)
     private val paths = Paths(ctx)
-    val engine = MediaEngine(ctx, paths, Apps(ctx, paths), Alpine(ctx, paths))
+    val engine = MediaEngine(ctx, paths)
     private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }, engine.library)
     val server = ServerHost(ctx.applicationContext, engine)
 
@@ -22,6 +22,8 @@ class MediaHost(private val ctx: Context) {
 
     fun start() {
         instance = this
+        // Opening a torrent session takes a moment: not on the main thread.
+        Thread({ runCatching { engine.downloader.start() }.onFailure { Jobs.line("Downloads could not start: ${it.message}") } }, "downloads-start").start()
         engine.start()
         serverProblem = server.start()
         if (cfg.libraryAddon) startLibraryAddon()
@@ -32,6 +34,7 @@ class MediaHost(private val ctx: Context) {
         libraryAddon.stop()
         server.stop()
         engine.stop()
+        Thread({ engine.downloader.stop() }, "downloads-stop").start()
     }
 
     /** Null when it started; otherwise why not (usually the port is taken). */
@@ -51,7 +54,7 @@ class MediaHost(private val ctx: Context) {
 
         /** The running server's engine, or one that works without it: browsing, addons and the library need no server. */
         fun engine(ctx: Context): MediaEngine = instance?.engine ?: offline ?: synchronized(this) {
-            offline ?: Paths(ctx).let { paths -> MediaEngine(ctx.applicationContext, paths, Apps(ctx, paths), Alpine(ctx, paths)).also { offline = it } }
+            offline ?: Paths(ctx).let { paths -> MediaEngine(ctx.applicationContext, paths).also { offline = it } }
         }
 
         /** The media folders (Movies, Shows and their downloads). */

@@ -19,7 +19,6 @@ class SettingsActivity : MobileActivity() {
     private val ui = Handler(Looper.getMainLooper())
 
     private lateinit var autostart: MobileUi.SwitchRow
-    private lateinit var dns: MobileUi.ListRow
     private lateinit var lock: MobileUi.SwitchRow
     private lateinit var changePin: MobileUi.ListRow
     private var biometric: MobileUi.SwitchRow? = null
@@ -47,7 +46,6 @@ class SettingsActivity : MobileActivity() {
         val sources = design.group(page, getString(R.string.settings_services))
         open(sources, Icon.Plug, R.string.addons_title, R.string.settings_addons_body, Intent(this, AddonsActivity::class.java))
         open(sources, Icon.Heart, R.string.trakt_title, R.string.settings_trakt_body, Intent(this, TraktActivity::class.java))
-        open(sources, Icon.Apps, R.string.nav_apps, R.string.settings_apps_body, Intent(this, AppsActivity::class.java))
 
         // Display
         val look = design.group(page, getString(R.string.settings_display))
@@ -88,8 +86,6 @@ class SettingsActivity : MobileActivity() {
             }, design.lp(top = Space.SM))
             s.done(); s.show()
         }.view)
-        dns = design.listRow(Icon.Server, getString(R.string.settings_dns), getString(R.string.settings_dns_body)) { editDns() }
-        phone.item(dns.view)
 
         // App lock
         val security = design.group(page, getString(R.string.settings_app_lock), getString(R.string.settings_app_lock_body))
@@ -139,7 +135,6 @@ class SettingsActivity : MobileActivity() {
     /** Shows the current values; settings can change elsewhere too. */
     private fun bind() {
         autostart.set(cfg.autostart, animate = false)
-        dns.setValue(cfg.appsDns.ifEmpty { getString(R.string.settings_automatic) })
 
         val locked = AppLock.enabled(this)
         lock.set(locked, animate = false)
@@ -189,27 +184,6 @@ class SettingsActivity : MobileActivity() {
     }
 
     // --- services ---------------------------------------------------------------------------
-
-    private fun editDns() = editor(getString(R.string.settings_dns),
-        getString(R.string.settings_dns_sheet_body)) { s ->
-        val field = design.field(s.body, getString(R.string.settings_dns_servers), cfg.appsDns, hint = getString(R.string.settings_automatic),
-            supporting = getString(R.string.settings_dns_support))
-        val presets = FlowLayout(this, design.dp(Space.SM), 0)
-        listOf("Cloudflare" to "1.1.1.1, 1.0.0.1", "Google" to "8.8.8.8, 8.8.4.4", "Quad9" to "9.9.9.9, 149.112.112.112", getString(R.string.settings_automatic) to "").forEach { (name, value) ->
-            presets.addView(design.chip(name, if (value.isEmpty()) Icon.Refresh else Icon.Server) { field.edit.setText(value); field.error(null) })
-        }
-        s.body.addView(presets, design.lp(top = Space.SM))
-        val save: () -> Boolean = save@{
-            field.error(null)
-            val list = DnsConfig.parseCustom(field.value) ?: run { field.error(getString(R.string.settings_dns_error)); return@save false }
-            cfg.appsDns = list.joinToString(", ")
-            val ctx = applicationContext
-            Thread({ runCatching { Alpine(ctx, Paths(ctx)).refresh() } }, "dns").start()
-            design.snackbar(if (list.isEmpty()) getString(R.string.settings_dns_auto_saved) else getString(R.string.settings_dns_saved, cfg.appsDns))
-            bind(); true
-        }
-        save
-    }
 
     // --- app lock ---------------------------------------------------------------------------
 

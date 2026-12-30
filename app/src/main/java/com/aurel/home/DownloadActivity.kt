@@ -27,7 +27,7 @@ class DownloadActivity : MobileActivity() {
     private lateinit var more: LinearLayout
 
     private var item: Item? = null
-    private var details: DownloadHub.Details? = null
+    private var details: Downloader.Details? = null
     private var running = false
     private var busy = false
     private var detailsAt = 0L
@@ -108,7 +108,7 @@ class DownloadActivity : MobileActivity() {
         } else d?.let { updateFiles(it) }
     }
 
-    private fun drawStats(i: Item, d: DownloadHub.Details?) {
+    private fun drawStats(i: Item, d: Downloader.Details?) {
         stats.removeAllViews()
         val g = design.group(stats, null)
         fun line(icon: Icon, label: String, value: String?) { if (!value.isNullOrEmpty()) g.item(design.listRow(icon, label, null, Trailing.None, value = value).view) }
@@ -124,7 +124,7 @@ class DownloadActivity : MobileActivity() {
             if (i.uploaded > 0) line(Icon.Share, getString(R.string.dl_uploaded), "${DownloadsCore.sizeText(i.uploaded)}  (${String.format(java.util.Locale.ROOT, "%.2f", i.ratio)})")
         } else if (i.running) line(Icon.Network, getString(R.string.dl_connections_n), i.connections.toString())
         line(Icon.Folder, getString(R.string.dl_folder_label), i.dir.takeIf { it.isNotEmpty() })
-        line(Icon.Cloud, getString(R.string.dl_state).let { if (i.kind == Kind.TORRENT) getString(R.string.dl_kind_torrent) else getString(R.string.dl_kind_http) }, if (i.client == "aria2") "aria2" else "qBittorrent")
+        line(Icon.Cloud, getString(if (i.kind == Kind.TORRENT) R.string.dl_kind_torrent else R.string.dl_kind_http), "libtorrent".takeIf { i.kind == Kind.TORRENT } ?: "HTTP")
     }
 
     private fun drawActions(i: Item) {
@@ -140,7 +140,7 @@ class DownloadActivity : MobileActivity() {
         if (i.state == State.PAUSED || i.state == State.WAITING) r1.addView(design.button(getString(R.string.dl_start_now), ButtonKind.Tonal, Icon.Bolt) { act { hub.startNow(i) } }, design.lp(0, -2, 1f, end = Space.SM))
         r1.addView(design.button(getString(R.string.dl_remove), ButtonKind.DangerText, Icon.Trash) { remove(i) }, design.lp(0, -2, 1f))
         actions.addView(r1)
-        if (i.client == "qbittorrent") actions.addView(design.button(getString(R.string.dl_recheck), ButtonKind.Text, Icon.Refresh) { act { hub.recheck(i) } }, design.lp(top = Space.SM))
+        if (i.kind == Kind.TORRENT) actions.addView(design.button(getString(R.string.dl_recheck), ButtonKind.Text, Icon.Refresh) { act { hub.recheck(i) } }, design.lp(top = Space.SM))
         if (i.finished) actions.addView(design.button(getString(R.string.dl_to_library), ButtonKind.Tonal, Icon.Video) {
             mediaCall("POST", "library/organize", body = org.json.JSONObject().put("dryRun", false)) { r ->
                 r.onFailure { design.snackbar(it.text()) }.onSuccess { design.snackbar(getString(R.string.dl_to_library_started)) }
@@ -152,12 +152,12 @@ class DownloadActivity : MobileActivity() {
     private class SwitchHolder(val row: MobileUi.SwitchRow, val info: TextView?)
     private var applyButton: UiButton? = null
 
-    private fun drawMore(i: Item, d: DownloadHub.Details?) {
+    private fun drawMore(i: Item, d: Downloader.Details?) {
         more.removeAllViews(); fileSwitches.clear()
         val queue = design.group(more, getString(R.string.dl_queue))
         if (i.state == State.WAITING || i.state == State.ACTIVE || i.state == State.PAUSED) {
-            for ((label, to) in listOf(R.string.dl_move_top to DownloadHub.Move.TOP, R.string.dl_move_up to DownloadHub.Move.UP,
-                R.string.dl_move_down to DownloadHub.Move.DOWN, R.string.dl_move_bottom to DownloadHub.Move.BOTTOM)) {
+            for ((label, to) in listOf(R.string.dl_move_top to Downloader.Move.TOP, R.string.dl_move_up to Downloader.Move.UP,
+                R.string.dl_move_down to Downloader.Move.DOWN, R.string.dl_move_bottom to Downloader.Move.BOTTOM)) {
                 queue.item(design.listRow(null, getString(label), null, Trailing.None) { act { hub.move(i, to) } }.view)
             }
         }
@@ -179,7 +179,7 @@ class DownloadActivity : MobileActivity() {
             if (d.files.size > 200) more.addView(design.text(getString(R.string.dl_files_more, d.files.size - 200), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XS))
             applyButton = design.button(getString(R.string.dl_files_apply), ButtonKind.Tonal, Icon.Check) {
                 val sel = picked.toSet(); val count = d.files.size
-                act { hub.selectFiles(i, sel, count) }
+                act { hub.selectFiles(i, sel) }
                 applyButton?.visibility = android.view.View.GONE
             }.apply { visibility = android.view.View.GONE }
             more.addView(applyButton, design.lp(top = Space.SM))
@@ -195,7 +195,7 @@ class DownloadActivity : MobileActivity() {
     }
 
     /** Keeps the file rows' progress current without rebuilding them under the user's finger. */
-    private fun updateFiles(d: DownloadHub.Details) {
+    private fun updateFiles(d: Downloader.Details) {
         for (f in d.files) fileSwitches[f.index]?.row?.row?.setSupporting("${DownloadsCore.sizeText(f.size)} · ${if (f.size > 0) (f.done * 100 / f.size).toInt() else 0}%")
     }
 

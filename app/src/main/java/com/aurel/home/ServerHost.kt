@@ -179,8 +179,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     override fun drop(id: String, again: Boolean) = engine.dropRequest(id, again)
 
     override fun status(): Triple<List<Pair<String, Boolean>>, Long, Long> {
-        val states = engine.clientStates
-        val clients = (0 until states.length()).map { states.getJSONObject(it) }.map { it.optString("id") to it.optBoolean("running") }
+        val clients = listOf("libtorrent" to engine.downloader.running())
         val dir = engine.mediaDirs().downloadsMovies.let { generateSequence(it) { f -> f.parentFile }.first { f -> f.exists() } }
         return Triple(clients, dir.usableSpace, dir.totalSpace)
     }

@@ -38,11 +38,6 @@ class MainActivity : MobileActivity() {
     private lateinit var storage: MobileUi.GaugeTile
     private lateinit var network: MobileUi.GaugeTile
 
-    // Services
-    private lateinit var services: MobileUi.GroupLayout
-    private lateinit var servicesEmpty: View
-    private val serviceRows = linkedMapOf<String, Pair<MobileUi.ListRow, MobileUi.Pill>>()
-
     private lateinit var steps: LinearLayout
     private lateinit var downloadsBanner: MobileUi.Banner
     private var downloadsTick = 0
@@ -62,7 +57,6 @@ class MainActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
-        Paths(this).ensure()
         runCatching { UpdateJobService.schedule(this) }
         val page = design.page(MainActivity::class.java, getString(R.string.nav_overview), maxWidth = 1040)
         page.addView(buildHero())
@@ -89,14 +83,8 @@ class MainActivity : MobileActivity() {
         network = design.gaugeTile(Icon.Network, getString(R.string.home_network), ring = false)
         design.grid(page, listOf(battery, temperature, cpu, memory, storage, network).map { it.view })
 
-        services = design.group(page, getString(R.string.home_services))
-        servicesEmpty = design.state(Icon.Server, getString(R.string.home_no_services),
-            getString(R.string.home_no_services_body))
-        servicesEmpty.layoutParams = design.lp()
-        page.addView(servicesEmpty)
-        val logs = design.group(page)
+        val logs = design.group(page, getString(R.string.home_services))
         logs.item(design.listRow(Icon.Logs, getString(R.string.home_service_logs), getString(R.string.home_service_logs_body)) { showLogs() }.view)
-        (logs.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
 
         if (savedInstanceState == null) design.enter(page)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -165,60 +153,32 @@ class MainActivity : MobileActivity() {
         }
     }
 
+    /** What the server and the organizer wrote down lately. */
     private fun showLogs() {
-        val daemons = ServerService.supervisor?.daemons.orEmpty()
-        if (daemons.isEmpty()) { logSheet(getString(R.string.home_service_logs), null); return }
-        val options = listOf(getString(R.string.home_logs_all) to null as String?) + daemons.map { serviceName(it.spec.name) to null }
-        design.choose(getString(R.string.home_service_logs), options, -1, getString(R.string.home_logs_choose)) { index ->
-            logSheet(options[index].first, if (index == 0) null else daemons[index - 1].spec.name)
+        background({ (Jobs.log.tail(60) + MediaHost.engine(this).organizer.log.tail(150)).joinToString("\n") }) { r ->
+            val output = r.getOrNull().orEmpty().ifEmpty { getString(R.string.home_no_activity) }
+            val s = design.sheet(getString(R.string.home_service_logs))
+            s.body.addView(design.logBox(output), design.lp(top = Space.SM))
+            val row = design.row()
+            row.addView(design.button(getString(R.string.common_copy), ButtonKind.Tonal, Icon.Copy) { design.copy(getString(R.string.logs), output, host = s.frame) })
+            s.body.addView(row, design.lp(top = Space.MD))
+            s.done(); s.show()
         }
-    }
-
-    /** The recent output of [service], or of all services when null. */
-    private fun logSheet(title: String, service: String?) {
-        val daemons = ServerService.supervisor?.daemons.orEmpty().filter { service == null || it.spec.name == service }
-        val output = daemons.flatMap { d -> d.log.tail(if (service == null) 40 else 120).map { if (service == null) "[${d.spec.name}] $it" else it } }
-            .joinToString("\n").ifEmpty { getString(R.string.home_no_activity) }
-        val s = design.sheet(title)
-        s.body.addView(design.logBox(output), design.lp(top = Space.SM))
-        val r = design.row()
-        r.addView(design.button(getString(R.string.common_copy), ButtonKind.Tonal, Icon.Copy) { design.copy(getString(R.string.logs), output, host = s.frame) })
-        s.body.addView(r, design.lp(top = Space.MD))
-        s.done(); s.show()
-    }
-
-    private fun serviceSheet(name: String) {
-        val d = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == name } ?: return
-        val s = design.sheet(serviceName(name))
-        val (label, tone) = stateOf(d)
-        s.body.addView(design.pill(label, tone).view, design.lp(-2, -2, top = Space.XS))
-        if (d.restarts > 0) s.body.addView(design.text(resources.getQuantityString(R.plurals.home_restarted_since, d.restarts, d.restarts),
-            TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.MD))
-        s.body.addView(design.text(getString(R.string.home_recent_output), TypeStyle.TitleSmall), design.lp(top = Space.LG, bottom = Space.SM))
-        s.body.addView(design.logBox(d.log.tail(60).joinToString("\n").ifEmpty { getString(R.string.home_no_output) }))
-        s.actions(getString(R.string.common_restart), ButtonKind.Tonal, getString(R.string.common_close)) {
-            ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == name }?.restart()
-            design.snackbar(getString(R.string.home_restarting, serviceName(name)))
-            true
-        }
-        s.show()
     }
 
     /** What is left to do on a new phone, each step one tap away; gone once all is done or the user hides it. */
     private fun drawSteps() {
         if (cfg.stepsDone) { steps.removeAllViews(); return }
         background({
-            val apps = Apps(this, Paths(this)); val have = apps.installed().map { it.id }.toSet()
-            listOf(ServerHost.accounts(this).people().any { it.hasPassword } || cfg.playerSeen, "aria2" in have || "qbittorrent" in have, MediaHost.engine(this).hasSource(), Storage.hasAccess(this),
+            listOf(ServerHost.accounts(this).people().any { it.hasPassword } || cfg.playerSeen, MediaHost.engine(this).hasSource(), Storage.hasAccess(this),
                 getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
         }) { r ->
             val done = r.getOrNull() ?: return@background
             steps.removeAllViews()
             if (done.all { it }) { cfg.stepsDone = true; return@background }
             val g = design.group(steps, getString(R.string.steps_title), getString(R.string.steps_body))
-            val apps = { startActivity(Intent(this, AppsActivity::class.java)) }
             val rows = listOf(
-                Triple(R.string.steps_player, R.string.steps_player_body) { startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.DEVICES)) }, Triple(R.string.steps_client, R.string.steps_client_body, apps),
+                Triple(R.string.steps_player, R.string.steps_player_body) { startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.DEVICES)) },
                 Triple(R.string.steps_addon, R.string.steps_addon_body) { startActivity(Intent(this, AddonsActivity::class.java)) },
                 Triple(R.string.steps_files, R.string.steps_files_body) { Storage.requestAccess(this) },
                 Triple(R.string.steps_battery, R.string.settings_battery_action) {
@@ -247,46 +207,21 @@ class MainActivity : MobileActivity() {
     override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
 
     private fun refresh() {
-        val sv = ServerService.supervisor
-        val daemons = sv?.daemons.orEmpty()
-        val online = sv != null
-        val running = daemons.count { it.state == Supervisor.State.RUNNING }
-        val trouble = daemons.count { it.state == Supervisor.State.BACKOFF }
+        val online = ServerService.running
+        val problem = MediaHost.instance?.serverProblem
         when {
-            online && trouble > 0 -> status.set(getString(R.string.home_needs_attention), Tone.Warning)
+            online && problem != null -> status.set(getString(R.string.home_needs_attention), Tone.Warning)
             online -> status.set(getString(R.string.home_online), Tone.Success)
             ServerService.active -> status.set(getString(R.string.state_starting), Tone.Warning)
             else -> status.set(getString(R.string.home_offline), Tone.Neutral)
         }
         summary.setTextIfChanged(when {
-            online && daemons.isEmpty() -> getString(R.string.home_summary_none)
-            online -> getString(R.string.home_summary_running, running, daemons.size) + if (trouble > 0) " · " + getString(R.string.home_summary_retrying, trouble) else ""
+            online -> problem ?: getString(R.string.home_summary_on)
             ServerService.active -> getString(R.string.home_summary_preparing)
             else -> getString(R.string.home_summary_off)
         })
         toggle.setTextIfChanged(if (ServerService.active) getString(R.string.home_stop_server) else getString(R.string.home_start_server))
         paintHero(ServerService.active)
-
-        // Services: rebuild the rows only when the set of services changes.
-        val names = daemons.map { it.spec.name }
-        if (names != serviceRows.keys.toList()) {
-            services.removeAllViews(); serviceRows.clear()
-            for (d in daemons) {
-                val row = design.listRow(Icon.Apps, serviceName(d.spec.name), null, Trailing.None) { serviceSheet(d.spec.name) }
-                val pill = design.pill()
-                row.end.addView(pill.view, design.lp(-2, -2, start = Space.SM))
-                services.item(row.view)
-                serviceRows[d.spec.name] = row to pill
-            }
-        }
-        services.setVisibleIfChanged(daemons.isNotEmpty())
-        servicesEmpty.setVisibleIfChanged(daemons.isEmpty())
-        for (d in daemons) {
-            val (row, pill) = serviceRows[d.spec.name] ?: continue
-            val (label, tone) = stateOf(d)
-            pill.set(label, tone)
-            row.setSupporting(if (d.restarts > 0) resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts) else null)
-        }
     }
 
     /** Colours the hero by server state: primary container when on, a neutral surface when off. */
@@ -364,13 +299,5 @@ class MainActivity : MobileActivity() {
         bps >= 1_000_000 -> String.format(uiLocale, "%.1f MB/s", bps / 1_000_000.0)
         bps >= 1_000 -> String.format(uiLocale, "%.0f KB/s", bps / 1_000.0)
         else -> "$bps B/s"
-    }
-
-    private val catalog by lazy { runCatching { Apps(this, Paths(this)).catalog }.getOrDefault(emptyList()) }
-
-    /** What people call a service: app names from the catalog, not supervisor ids like "qbittorrent". */
-    private fun serviceName(name: String): String {
-        catalog.firstOrNull { it.id == name }?.let { return it.name }
-        return name.replaceFirstChar { it.uppercase() }
     }
 }

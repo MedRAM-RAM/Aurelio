@@ -6,10 +6,10 @@ import java.io.File
  * The media folders, each one on its own: torrents run in Downloads/Movies or Downloads/Shows (the kind is
  * decided before the download starts) and, once finished and verified, are filed into Movies or Shows.
  * Defaults: AurelMedia/Downloads/Movies, AurelMedia/Downloads/Shows, AurelMedia/Movies, AurelMedia/Shows.
- * Alpine sees the same layout under /media, so Jellyfin and the torrent clients need no setting.
+ * The API names folders under /media; [MediaDirs.hostPath] turns such a path into the folder on disk.
  */
 data class MediaDirs(
-    /** AurelMedia (or an older version's media folder): Alpine's /media. */
+    /** AurelMedia (or an older version's media folder): /media in the API. */
     val base: File,
     /** Other downloads (files, music, anything not a movie or a show). */
     val downloads: File,
@@ -29,7 +29,7 @@ data class MediaDirs(
         return if (rest.isEmpty()) dir else File(dir, rest)
     }
 
-    /** Guest path → host folder, outer folders first (proot binds in this order). */
+    /** Guest path → host folder, outer folders first (outer first). */
     fun guestMap(): List<Pair<String, File>> = listOf(
         MediaFoldersCore.GUEST to base,
         MediaFoldersCore.GUEST_DOWNLOADS to downloads,
@@ -39,21 +39,11 @@ data class MediaDirs(
         MediaFoldersCore.GUEST_SHOWS to shows,
     )
 
-    /** The host file for a path the clients report from inside Alpine; other paths come back as they are. */
+    /** The host file for a /media path; other paths come back as they are. */
     fun hostPath(guest: String): String {
         val hit = guestMap().filter { (g, _) -> guest == g || guest.startsWith("$g/") }.maxByOrNull { it.first.length } ?: return guest
         val rest = guest.removePrefix(hit.first).trimStart('/')
         return if (rest.isEmpty()) hit.second.path else File(hit.second, rest).path
-    }
-
-    /** The binds proot needs: only folders that are not already where their parent puts them. */
-    fun binds(): List<Pair<String, String>> {
-        val map = guestMap()
-        return map.filterIndexed { i, (guest, host) ->
-            if (i == 0) return@filterIndexed true
-            val parent = map.take(i).filter { guest.startsWith(it.first + "/") }.maxByOrNull { it.first.length } ?: return@filterIndexed true
-            File(parent.second, guest.removePrefix(parent.first + "/")).absoluteFile.normalize() != host.absoluteFile.normalize()
-        }.map { it.second.path to it.first }
     }
 
     /** Where the organizer looks for finished files, with the kind each folder is for. The other-downloads folder skips the two kind folders. */
@@ -147,9 +137,5 @@ object TrackersCore {
         return link + extra.filter { key(it) !in have }.joinToString("") { "&tr=" + java.net.URLEncoder.encode(it, "UTF-8") }
     }
 
-    /** aria2's bt-tracker value. */
-    fun ariaList(extra: List<String> = all()) = extra.joinToString(",")
 
-    /** qBittorrent's add_trackers value: one tracker per line. */
-    fun qbitList(extra: List<String> = all()) = extra.joinToString("\n")
 }

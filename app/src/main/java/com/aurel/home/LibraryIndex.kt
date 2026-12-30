@@ -27,6 +27,14 @@ object LibraryIndex {
         return p.episodes.map { SeriesCore.key(season, it) }
     }
 
+    /** What a folder is called: the clean name the organizer gives, else what the release name in it says. */
+    fun folderTitle(folder: String): Triple<String?, String, Int?> {
+        val (imdb, name, year) = OrganizerCore.readFolder(folder)
+        if (imdb != null || year != null) return Triple(imdb, name, year)
+        val parsed = MediaNameCore.parse(folder)
+        return Triple(null, parsed.title.ifBlank { name }, parsed.year)
+    }
+
     /** Every title on disk, newest first; [keys] can remember what [episodeKeys] said about a file. */
     fun scan(movies: File, shows: File, keys: (File) -> List<String> = ::episodeKeys): List<Item> {
         fun videos(d: File) = d.listFiles { f -> !f.name.startsWith(".") && MediaNameCore.isVideo(f.name) && f.isFile }.orEmpty()
@@ -34,14 +42,14 @@ object LibraryIndex {
         val out = mutableListOf<Item>()
         for (d in titles(movies)) {
             val video = videos(d).maxByOrNull { it.length() } ?: continue
-            val (imdb, name, year) = OrganizerCore.readFolder(d.name)
+            val (imdb, name, year) = folderTitle(d.name)
             out += Item(imdb ?: localId("m", d.name), "movie", name, year, imdb, video.lastModified(), mapOf("" to video), d)
         }
         for (d in titles(shows)) {
             val eps = LinkedHashMap<String, File>()
             for (dir in listOf(d) + titles(d)) for (f in videos(dir)) keys(f).forEach { eps.putIfAbsent(it, f) }
             if (eps.isEmpty()) continue
-            val (imdb, name, year) = OrganizerCore.readFolder(d.name)
+            val (imdb, name, year) = folderTitle(d.name)
             out += Item(imdb ?: localId("s", d.name), "series", name, year, imdb, eps.values.maxOf { it.lastModified() }, eps, d)
         }
         return out.sortedByDescending { it.added }

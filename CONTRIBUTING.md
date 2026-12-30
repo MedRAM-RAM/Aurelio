@@ -6,7 +6,6 @@ log (Overview → Service logs).
 ## Development setup
 
 1. JDK 21, the Android SDK and NDK (`ANDROID_NDK_HOME`).
-2. `native/build-all.sh arm64-v8a` builds proot and ffmpeg into `app/src/main/jniLibs/` (ignored by git).
 3. `./gradlew assembleDebug`, then install the APK on an ARM64 phone.
 
 ## Before a pull request

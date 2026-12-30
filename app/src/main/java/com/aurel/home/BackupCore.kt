@@ -18,7 +18,7 @@ object BackupCore {
         "media_notices" to 'b', "trackers_auto" to 'b', "series_auto" to 'b', "series_packs" to 'b',
         "series_upgrade" to 'b', "series_pack_min_seeders" to 'i', "series_min_seeders" to 'i',
         "series_cutoff" to 'i', "series_stall_hours" to 'i',
-        "appearance" to 's', "apps_dns" to 's', "language" to 's', "organize_method" to 's', "search_history" to 's',
+        "appearance" to 's', "language" to 's', "organize_method" to 's', "search_history" to 's',
         "subtitle_langs" to 's', "torrent_client" to 's',
         "episode_max_gb" to 'i', "release_codec" to 's', "release_blocked" to 's', "release_preferred" to 's', "release_no_hdr" to 'b', "release_original" to 'b',
         "downloads_wifi_only" to 'b', "downloads_pause_hot" to 'b', "downloads_min_battery" to 'i', "library_sort" to 's',

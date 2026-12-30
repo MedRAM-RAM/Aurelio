@@ -64,12 +64,12 @@ abstract class Tracker(
 
     // --- rules ------------------------------------------------------------------------------
 
-    protected fun rules(t: JSONObject?, torrentOnly: Boolean = false): SeriesCore.Rules {
+    protected fun rules(t: JSONObject?): SeriesCore.Rules {
         val o = t?.optJSONObject("override")
         return SeriesCore.Override(
             o?.optInt("maxRes", -1)?.takeIf { it >= 0 }, o?.optInt("cutoff", -1)?.takeIf { it >= 0 },
             if (o?.has("upgrade") == true) o.optBoolean("upgrade") else null,
-        ).apply(engine.rules(type, torrentOnly))
+        ).apply(engine.rules(type))
     }
 
     protected fun overrideJson(t: JSONObject): JSONObject {
@@ -124,18 +124,18 @@ abstract class Tracker(
     /** Fields of a title that only this kind has. */
     protected open fun change(t: JSONObject, b: JSONObject) {}
 
-    /** The torrent client when it answers. */
-    protected fun client(): TorrentClient? = TorrentClients.pick(engine.apps, engine.alpine, cfg.torrentClient)?.takeIf { it.running() }
+    /** Whether downloads can start now. */
+    protected fun canDownload(): Boolean = engine.downloader.running()
 
     /** What a search ended with. */
     protected class Outcome(val last: String, val counted: Boolean, val release: String? = null)
 
     /** Looks for the best acceptable release and starts it. */
-    protected fun grab(t: JSONObject, videoId: String, client: TorrentClient, body: JSONObject, haveScore: Int?, pack: Boolean): Outcome {
+    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: Boolean): Outcome {
         val found = stremio.streams(type, videoId, background = true)
         if (found.addons == 0) return Outcome("noaddon", false)
         if (found.streams.isEmpty() && found.failed.size == found.addons) return Outcome("offline", false)
-        val best = SeriesCore.acceptable(found.streams, rules(t, torrentOnly = client !is Aria2), blocked(t.optString("id")), haveScore, pack).firstOrNull { it.seeders != 0 }
+        val best = SeriesCore.acceptable(found.streams, rules(t), blocked(t.optString("id")), haveScore, pack).firstOrNull { it.seeders != 0 }
             ?: return Outcome(if (found.streams.isEmpty()) "none" else "unsuitable", true)
         body.put("type", type).put("id", t.optString("id")).put("name", t.optString("name")).put("year", t.optInt("year", 0))
             .put("poster", t.optString("poster")).put("pack", pack).put("auto", true)

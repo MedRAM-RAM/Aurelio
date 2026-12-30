@@ -12,8 +12,8 @@ A home media server that runs on an Android phone. It finds titles, downloads th
 
 ## What it does
 
-- **Find and download**: search titles through Stremio addons, monitor movies and shows, fetch new episodes, download with qBittorrent or aria2.
-- **Organize**: finished downloads are checked and filed into `Movies` and `Shows`, with subtitles.
+- **Find and download**: search titles through Stremio addons, monitor movies and shows, fetch new episodes, download torrents and web files with the engine built into the app (libtorrent). Nothing else to install.
+- **Organize**: finished downloads are filed into `Movies` and `Shows`, with subtitles. Videos you copy there yourself are identified too and get posters and details.
 - **Serve**: its own server answers the Jellyfin API on ports 8096 and 8097. No Jellyfin, Sonarr, Radarr or Prowlarr to install.
 - **Aurel Player**: finds the server on the home network, asks for new titles, follows downloads. On the same phone it signs in with one tap (Aurel Player 3.0.26 or newer).
 
@@ -23,4 +23,4 @@ Aurel Server and Jellyfin use the same ports: run only one of them on a phone.
 
 ## Build
 
-JDK 21, Android SDK 36 and NDK. Run `native/build-all.sh arm64-v8a`, then `./gradlew testDebugUnitTest lintDebug assembleRelease`. Sign with keystore.properties.example.
+JDK 21 and Android SDK 36. `./gradlew testDebugUnitTest lintDebug assembleRelease`. Sign with keystore.properties.example.

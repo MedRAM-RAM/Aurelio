@@ -1,6 +1,9 @@
 # YtsTor 1.1.01 | Android 9+ · ARM64
 
 - Server only: the player is removed; the media engine is Aurel2 1.11.0's (monitored movies and shows).
+- Torrents and web files are downloaded by an engine inside the app (libtorrent). qBittorrent, aria2, Alpine and the
+  installable apps are removed; FTP, SFTP and metalink links are no longer accepted.
+- Videos copied into Movies or Shows are filed and identified.
 - Built-in Jellyfin-compatible library server and Aurel link protocol. Jellyfin is no longer an installable app.
 - Aurel Player linking on the same phone, accounts, Aurel Player's look.
 

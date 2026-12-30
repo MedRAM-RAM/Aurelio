@@ -10,10 +10,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  NDK_VERSION: 30.0.16248370
-  ABIS: arm64-v8a
-
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -38,32 +34,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-
-      # proot and ffmpeg depend only on native/ and the NDK: reuse them when neither changed.
-      - name: Cache native binaries
-        id: native
-        uses: actions/cache@v4
-        with:
-          path: app/src/main/jniLibs
-          key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-${{ hashFiles('native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh', 'native/patches/**') }}
-
-      - name: Install NDK
-        if: steps.native.outputs.cache-hit != 'true'
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
-
-      - name: Cache native sources
-        if: steps.native.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: native/.work/*.tar.*
-          key: native-src-${{ hashFiles('native/*.sh') }}
-
-      - name: Build native binaries
-        if: steps.native.outputs.cache-hit != 'true'
-        run: native/build-all.sh $ABIS
 
       # A stable installation must retain the same certificate for upgrades.
       - name: Release key

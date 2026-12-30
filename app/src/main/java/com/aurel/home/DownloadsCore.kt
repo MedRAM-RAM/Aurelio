@@ -10,7 +10,7 @@ import java.util.Locale
 object DownloadsCore {
     enum class Kind { TORRENT, HTTP }
 
-    /** One state set for aria2 and qBittorrent. */
+    /** The states a download can be in. */
     enum class State { ACTIVE, WAITING, PAUSED, CHECKING, METADATA, SEEDING, COMPLETE, ERROR }
 
     enum class Filter { ALL, ACTIVE, PAUSED, DONE, FAILED;
@@ -26,9 +26,9 @@ object DownloadsCore {
     enum class Sort { QUEUE, NAME, PROGRESS, SIZE, SPEED }
 
     data class Item(
-        /** "aria2" or "qbittorrent". */
+        /** Who downloads it: [Downloader.ID]. */
         val client: String,
-        /** aria2's gid or qBittorrent's hash. */
+        /** The torrent hash, or an id for a web file. */
         val key: String,
         val name: String,
         val kind: Kind,
@@ -65,37 +65,9 @@ object DownloadsCore {
 
     data class Totals(val down: Long, val up: Long, val active: Int, val waiting: Int, val stopped: Int)
 
-    // --- states ---------------------------------------------------------------------------------
-
-    /** aria2's status words, with whether it is a torrent that already has everything and is giving back. */
-    fun ariaState(status: String, seeder: Boolean, hasMetadata: Boolean = true, verifying: Boolean = false): State = when {
-        verifying -> State.CHECKING
-        status == "active" -> when {
-            !hasMetadata -> State.METADATA
-            seeder -> State.SEEDING
-            else -> State.ACTIVE
-        }
-        status == "waiting" -> State.WAITING
-        status == "paused" -> State.PAUSED
-        status == "complete" -> State.COMPLETE
-        status == "error" -> State.ERROR
-        else -> State.WAITING
-    }
-
-    fun qbitState(s: String): State = when (s) {
-        "error", "missingFiles" -> State.ERROR
-        "uploading", "stalledUP", "forcedUP", "queuedUP" -> State.SEEDING
-        "pausedUP", "stoppedUP" -> State.COMPLETE
-        "pausedDL", "stoppedDL" -> State.PAUSED
-        "queuedDL" -> State.WAITING
-        "checkingUP", "checkingDL", "checkingResumeData", "moving" -> State.CHECKING
-        "metaDL", "forcedMetaDL" -> State.METADATA
-        else -> State.ACTIVE // downloading, stalledDL, forcedDL, allocating
-    }
-
     // --- links ----------------------------------------------------------------------------------
 
-    enum class LinkType { MAGNET, TORRENT_URL, METALINK_URL, HTTP, FTP, SFTP, INFO_HASH, INVALID }
+    enum class LinkType { MAGNET, TORRENT_URL, HTTP, INFO_HASH, INVALID }
 
     private val HASH40 = Regex("""(?i)^[0-9a-f]{40}$""")
     private val HASH32 = Regex("""(?i)^[a-z2-7]{32}$""")
@@ -111,18 +83,12 @@ object DownloadsCore {
         if (uri.host.isNullOrEmpty() || uri.port > 65535) return LinkType.INVALID
         val path = uri.path.orEmpty().lowercase(Locale.ROOT)
         return when (uri.scheme?.lowercase(Locale.ROOT)) {
-            "http", "https" -> when {
-                path.endsWith(".torrent") -> LinkType.TORRENT_URL
-                path.endsWith(".metalink") || path.endsWith(".meta4") -> LinkType.METALINK_URL
-                else -> LinkType.HTTP
-            }
-            "ftp" -> LinkType.FTP
-            "sftp" -> LinkType.SFTP
+            "http", "https" -> if (path.endsWith(".torrent")) LinkType.TORRENT_URL else LinkType.HTTP
             else -> LinkType.INVALID
         }
     }
 
-    /** Magnets, .torrent links and bare info hashes go to a torrent client; everything else needs aria2. */
+    /** Magnets, .torrent links and bare info hashes are torrents; the rest are plain files. */
     fun isTorrentLike(t: LinkType) = t == LinkType.MAGNET || t == LinkType.TORRENT_URL || t == LinkType.INFO_HASH
 
     fun kindOf(t: LinkType) = if (isTorrentLike(t)) Kind.TORRENT else Kind.HTTP
@@ -137,7 +103,7 @@ object DownloadsCore {
         val ok = mutableListOf<ParsedLink>()
         val bad = mutableListOf<String>()
         // Commas and semicolons inside a path or a signed query belong to the URL.
-        val separator = Regex("""(?i)[\s،؛]+|[,;](?=<?["']?(?:https?://|s?ftp://|magnet:\?))""")
+        val separator = Regex("""(?i)[\s،؛]+|[,;](?=<?["']?(?:https?://|magnet:\?))""")
         for (raw in text.split(separator)) {
             val token = raw.trimEnd(',', ';').trim('<', '>', '"', '\'')
             if (token.isEmpty()) continue
@@ -229,7 +195,7 @@ object DownloadsCore {
         return if (bytes >= Long.MAX_VALUE.toDouble() || (n > 0 && bytes < 1)) null else bytes.toLong()
     }
 
-    /** The header lines for aria2 ("Referer: …", "Cookie: …", "User-Agent: …" kept apart where aria2 has an option). */
+    /** The header lines the user typed ("Referer: …", "Cookie: …"). */
     fun headerLines(o: AddOptions): List<String> = o.headers.lines().map(String::trim).filter { it.contains(':') && !it.startsWith(":") }
 
     // --- text -----------------------------------------------------------------------------------

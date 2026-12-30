@@ -8,7 +8,7 @@ import java.io.File
  * Resolves the media folders ([MediaDirs]). Each one is the user's choice, else its default under the base:
  * the folder an older version used when it already holds media (so nothing is left behind), else AurelMedia.
  */
-class MediaFolders(private val ctx: Context, private val cfg: Config, private val alpine: Alpine) {
+class MediaFolders(private val ctx: Context, private val cfg: Config) {
     enum class Kind(val key: String, val sub: String) {
         DL_MOVIES("dl_movies", "Downloads/Movies"), DL_SHOWS("dl_shows", "Downloads/Shows"),
         MOVIES("movies", "Movies"), SHOWS("shows", "Shows"),
@@ -17,7 +17,8 @@ class MediaFolders(private val ctx: Context, private val cfg: Config, private va
     /** A folder from before AurelMedia that already holds media, or null for a fresh install. */
     private fun legacy(): File? {
         cfg.oldMediaFolder?.let { return File(it) }
-        val inside = File(alpine.root, "media")
+        // YtsTor 1.1 and older kept media inside its Linux folder when it had no file access.
+        val inside = File(ctx.filesDir, "alpine/media")
         return inside.takeIf { r -> listOf("Movies", "Shows", "Downloads").any { File(r, it).list()?.isNotEmpty() == true } }
     }
 
@@ -43,14 +44,6 @@ class MediaFolders(private val ctx: Context, private val cfg: Config, private va
 
     fun current(k: Kind): File = dirs().let {
         when (k) { Kind.DL_MOVIES -> it.downloadsMovies; Kind.DL_SHOWS -> it.downloadsShows; Kind.MOVIES -> it.movies; Kind.SHOWS -> it.shows }
-    }
-
-    /** The binds for Alpine, after creating every folder. */
-    fun binds(): List<Pair<String, String>> {
-        val d = dirs()
-        d.guestMap().forEach { it.second.mkdirs() }
-        if (d.base == File(alpine.root, "media") && d.binds().size == 1) return emptyList()
-        return d.binds()
     }
 
     /** Version 1.4.0 kept the library in AurelMedia/<arabic name>/Movies and /Shows: move them up, same drive, so it is a rename. */

@@ -270,11 +270,6 @@ class Config(ctx: Context) {
         get() = prefs.getInt("series_stall_hours", 6)
         set(v) = prefs.edit().putInt("series_stall_hours", v).apply()
 
-    /** "auto" (qBittorrent if installed, else aria2), "qbittorrent" or "aria2". */
-    var torrentClient: String
-        get() = prefs.getString("torrent_client", "auto")!!
-        set(v) = prefs.edit().putString("torrent_client", v).apply()
-
     /** Set while an app update installs, so the server comes back afterwards. */
     var resumeAfterUpdate: Boolean
         get() = prefs.getBoolean("resume_after_update", false)
@@ -287,14 +282,4 @@ class Config(ctx: Context) {
 
     /** The media folder picked before 1.4.0, or null. */
     val oldMediaFolder: String? get() = prefs.getString("storage.Media", null)
-
-    /** Installed apps the user switched off; they stay installed but don't run. */
-    fun isDisabled(id: String) = prefs.getBoolean("disabled.$id", false)
-
-    fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
-
-    /** DNS servers for Alpine and apps, comma-separated; empty uses the network's (see [DnsConfig]). */
-    var appsDns: String
-        get() = prefs.getString("apps_dns", "")!!
-        set(v) = prefs.edit().putString("apps_dns", v).apply()
 }
