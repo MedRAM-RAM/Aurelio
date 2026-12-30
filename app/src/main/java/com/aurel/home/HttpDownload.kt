@@ -161,7 +161,7 @@ class HttpDownload(
     }
 
     /** Follows redirects itself (also from http to https); the user's cookie and password go only to the first host. */
-    private fun open(address: String, range: String?): HttpURLConnection {
+    internal fun open(address: String, range: String?): HttpURLConnection {
         val home = URL(url).host
         var at = URL(address)
         repeat(8) {

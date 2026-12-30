@@ -23,7 +23,7 @@ class MediaHost(private val ctx: Context) {
     fun start() {
         instance = this
         // Opening a torrent session takes a moment: not on the main thread.
-        Thread({ runCatching { engine.downloader.start() }.onFailure { Jobs.line("Downloads could not start: ${it.message}") } }, "downloads-start").start()
+        switching.execute { runCatching { engine.downloader.start() }.onFailure { Jobs.line("Downloads could not start: ${it.message}") } }
         engine.start()
         serverProblem = server.start()
         if (cfg.libraryAddon) startLibraryAddon()
@@ -34,7 +34,7 @@ class MediaHost(private val ctx: Context) {
         libraryAddon.stop()
         server.stop()
         engine.stop()
-        Thread({ engine.downloader.stop() }, "downloads-stop").start()
+        switching.execute { runCatching { engine.downloader.stop() } }
     }
 
     /** Null when it started; otherwise why not (usually the port is taken). */
@@ -49,6 +49,9 @@ class MediaHost(private val ctx: Context) {
     companion object {
         @Volatile var instance: MediaHost? = null
             private set
+
+        /** Starting and stopping the downloads, in the order asked: on a restart the start must not overtake the stop. */
+        private val switching = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "downloads-switch").apply { isDaemon = true } }
 
         @Volatile private var offline: MediaEngine? = null
 

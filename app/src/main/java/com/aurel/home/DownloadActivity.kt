@@ -75,6 +75,7 @@ class DownloadActivity : MobileActivity() {
                 if (d != null) { details = d; detailsAt = System.currentTimeMillis() }
                 draw()
             }
+            handler.removeCallbacksAndMessages(null)
             if (running) handler.postDelayed({ poll() }, if (item?.running == true) 1500 else 3500)
         }
     }

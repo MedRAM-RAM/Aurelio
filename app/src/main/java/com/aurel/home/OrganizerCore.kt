@@ -245,6 +245,10 @@ object OrganizerCore {
         }
     }
 
+    /** Whether subtitle [name] is named after [videoBase]: "Show 1.ar.srt" belongs to "Show 1", "Show 10.srt" does not. */
+    fun namedAfter(name: String, videoBase: String): Boolean =
+        name.startsWith(videoBase, ignoreCase = true) && name.getOrNull(videoBase.length)?.isLetterOrDigit() != true
+
     data class SubInfo(val lang: String?, val forced: Boolean, val sdh: Boolean)
 
     /** Language and flags of a subtitle from the part of its name after the video's ("…en.forced.srt", "2_English.srt"). */
@@ -281,14 +285,14 @@ object OrganizerCore {
             val sDir = s.substringBeforeLast('/', "")
             val sName = s.substringAfterLast('/')
             when {
-                sDir == dir -> sName.startsWith(base, ignoreCase = true) || (videosInRoot == 1 && dir.isNotEmpty())
+                sDir == dir -> namedAfter(sName, base) || (videosInRoot == 1 && dir.isNotEmpty())
                 sDir.startsWith(if (dir.isEmpty()) "" else "$dir/") && sDir.substring(if (dir.isEmpty()) 0 else dir.length + 1)
                     .split('/').firstOrNull()?.lowercase(Locale.ROOT) in setOf("subs", "sub", "subtitles", "subtitle") -> {
                     val inner = sDir.substring(if (dir.isEmpty()) 0 else dir.length + 1).split('/')
                     when {
                         inner.size >= 2 -> inner[1].equals(base, ignoreCase = true) || (ep != null && inner[1].contains(ep, ignoreCase = true))
                         videosInRoot == 1 -> true
-                        else -> sName.startsWith(base, ignoreCase = true) || (ep != null && sName.contains(ep, ignoreCase = true))
+                        else -> namedAfter(sName, base) || (ep != null && sName.contains(ep, ignoreCase = true))
                     }
                 }
                 else -> false

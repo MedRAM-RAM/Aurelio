@@ -422,7 +422,7 @@ class Organizer(
         val wanted = cfg.subtitleLangs.split(',', ' ').mapNotNull { OrganizerCore.languageCode(it) }.distinct()
         if (wanted.isEmpty() || !dest.isFile) return emptySet()
         val base = dest.name.substringBeforeLast('.')
-        val have = dest.parentFile!!.list().orEmpty().filter { MediaNameCore.isSubtitle(it) && it.startsWith(base) }
+        val have = dest.parentFile!!.list().orEmpty().filter { MediaNameCore.isSubtitle(it) && OrganizerCore.namedAfter(it, base) }
             .mapNotNull { OrganizerCore.subtitleInfo(it, base).lang }.toSet()
         val missing = (wanted - have).toMutableSet()
         if (missing.isEmpty()) return missing

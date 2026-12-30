@@ -44,6 +44,7 @@ class MonitoredActivity : MobileActivity() {
     // --- calendar ---------------------------------------------------------------------------------
 
     private fun calendar() = mediaCall("GET", "monitored/calendar", mapOf("back" to "7", "ahead" to "60")) { r ->
+        if (tab != 0) return@mediaCall // another tab was picked meanwhile
         r.onFailure(::fail)
         r.onSuccess { o ->
             content.removeAllViews(); serverBanner()
@@ -69,6 +70,7 @@ class MonitoredActivity : MobileActivity() {
     }
 
     private fun wanted() = mediaCall("GET", "monitored/wanted") { r ->
+        if (tab != 1) return@mediaCall // another tab was picked meanwhile
         r.onFailure(::fail)
         r.onSuccess { o ->
             content.removeAllViews(); serverBanner()
@@ -99,6 +101,7 @@ class MonitoredActivity : MobileActivity() {
     // --- history and blocklist ---------------------------------------------------------------------
 
     private fun history() = mediaCall("GET", "monitored/history") { r ->
+        if (tab != 2) return@mediaCall // another tab was picked meanwhile
         r.onFailure(::fail)
         r.onSuccess { o ->
             content.removeAllViews()
@@ -133,6 +136,7 @@ class MonitoredActivity : MobileActivity() {
     private fun api(type: String) = if (type == "movie") "movies" else "series"
 
     private fun importTab() = mediaCall("GET", "monitored/list") { r ->
+        if (tab != 3) return@mediaCall // another tab was picked meanwhile
         r.onFailure(::fail)
         r.onSuccess { o ->
             content.removeAllViews()

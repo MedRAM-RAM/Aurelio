@@ -50,7 +50,8 @@ class JsonFile private constructor(private val file: File) {
         val body = if (next.length() == 1 && next.opt(ITEMS) is JSONArray) next.getJSONArray(ITEMS).toString() else next.toString()
         if (body == text) return
         val tmp = File(file.path + ".tmp")
-        tmp.writeText(body)
+        // On the disk before it takes the old one's place: a phone that loses power must not lose the accounts.
+        java.io.FileOutputStream(tmp).use { it.write(body.toByteArray()); it.fd.sync() }
         if (!tmp.renameTo(file)) { file.delete(); if (!tmp.renameTo(file)) throw IOException("Could not save ${file.name}") }
         text = body; parsed = parse(body)
         stamp = file.lastModified() xor (file.length() shl 20)

@@ -1,11 +1,23 @@
 package com.aurel.home
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
 /** What a video file holds, as far as the device can read it. */
 data class Track(val index: Int, val kind: String, val codec: String, val language: String? = null, val width: Int = 0, val height: Int = 0, val channels: Int = 0, val file: File? = null)
-data class Probe(val runtimeMs: Long = 0, val tracks: List<Track> = emptyList())
+data class Probe(val runtimeMs: Long = 0, val tracks: List<Track> = emptyList()) {
+    fun json(): JSONObject = JSONObject().put("ms", runtimeMs).put("tracks", JSONArray(tracks.map {
+        JSONObject().put("i", it.index).put("k", it.kind).put("c", it.codec).put("l", it.language ?: JSONObject.NULL).put("w", it.width).put("h", it.height).put("n", it.channels)
+    }))
+
+    companion object {
+        fun of(o: JSONObject) = Probe(o.optLong("ms"), o.objects("tracks").map {
+            Track(it.optInt("i"), it.optString("k"), it.optString("c"), it.text("l"), it.optInt("w"), it.optInt("h"), it.optInt("n"))
+        })
+    }
+}
 
 /** The library as a player sees it: two libraries, movies, shows, seasons and episodes, each with a fixed id. */
 class Catalog(items: List<LibraryIndex.Item>) {

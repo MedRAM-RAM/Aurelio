@@ -33,7 +33,7 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
         return synchronized(this) {
             cache?.takeIf { System.currentTimeMillis() - it.first < maxAgeMs && it.second == d }?.third ?: run {
                 val at = System.currentTimeMillis()
-                LibraryIndex.scan(d.movies, d.shows) { f -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }.let(::named).also { cache = Triple(at, d, it) }
+                LibraryIndex.scan(d.movies, d.shows) { f -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }.let(::named).let(LibraryIndex::merge).also { cache = Triple(at, d, it) }
             }
         }
     }
@@ -72,12 +72,15 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
     /** Deletes a movie or a show, or one season or episode of it, with the subtitles beside each video. Returns the bytes freed. */
     fun delete(item: LibraryIndex.Item, season: Int? = null, episode: Int? = null): Long {
         val d = dirs(); val top = if (item.type == "series") d.shows else d.movies
-        if (item.folder.parentFile?.absoluteFile?.normalize() != top.absoluteFile.normalize()) throw IOException("Not a library folder: ${item.folder.path}")
+        val folders = listOf(item.folder) + item.more
+        for (f in folders) if (f.parentFile?.absoluteFile?.normalize() != top.absoluteFile.normalize()) throw IOException("Not a library folder: ${f.path}")
         try {
             if (season == null) {
-                val size = item.folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
-                if (!item.folder.deleteRecursively()) throw IOException("Could not delete all of ${item.folder.name}")
-                return size
+                return folders.sumOf { folder ->
+                    val size = folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+                    if (!folder.deleteRecursively()) throw IOException("Could not delete all of ${folder.name}")
+                    size
+                }
             }
             var freed = 0L
             for (f in item.videos.filterKeys { k -> k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode") }.values.distinct()) {

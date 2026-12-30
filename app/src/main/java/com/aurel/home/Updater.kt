@@ -71,7 +71,7 @@ object Updater {
         checkedAt = System.currentTimeMillis()
         try {
             val abi = "arm64-v8a"
-            val stableOnly = '-' !in installed(ctx).versionName.orEmpty()
+            val stableOnly = !UpdateCore.isBeta(installed(ctx).versionName.orEmpty())
             val conn = open("https://api.github.com/repos/$REPO/releases?per_page=50", ctx)
             val releases = conn.inputStream.bufferedReader().use { JSONArray(it.readText()) }
             val rel = newest(releases, stableOnly, abi) ?: throw IOException("No compatible release for $abi")
