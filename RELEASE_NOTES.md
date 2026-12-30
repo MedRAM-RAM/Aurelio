@@ -1,21 +1,22 @@
-## YtsTor 1.1.01 · Android 9+ · ARM64
+## What's new in 1.1.02
 
-YtsTor أصبح خادمًا فقط. أزيل المشغّل، وشاهد بواسطة Aurel Player أو أي تطبيق Jellyfin.
+**Watching**
+- More Jellyfin apps work with the library server: it also answers the older addresses many of them use.
+- Arabic subtitles saved in older encodings are readable, and ASS/SSA subtitle files are listed.
+- "Show 10.srt" is no longer taken as a subtitle of "Show 1".
+- Episodes are in the right order (2 before 10), and new episodes get their names.
+- A person's page shows only that person's titles.
+- Large libraries open faster: each file is read once and remembered.
 
-- محرك تنزيل داخل التطبيق للتورنت والملفات العادية: لا qBittorrent ولا aria2 ولا Alpine لتثبيتها. ما كان قيد التنزيل بها يجب إضافته من جديد. روابط FTP وSFTP وmetalink لم تعد مقبولة.
-- الفيديو الذي تنسخه بنفسك إلى Movies أو Shows يُرتَّب ويُتعرَّف عليه مع الملصق والتفاصيل.
-- خادم مكتبة مدمج على المنفذين 8096 و8097، بلا حاجة إلى تثبيت Jellyfin. تُرسل الملفات كما هي دون تحويل.
-- حسابات بسجل مشاهدة لكل منها، وربط Aurel Player على الهاتف نفسه بلمسة واحدة.
-- اطلب العناوين وتابع التنزيلات من داخل Aurel Player.
-- تصميم داكن بهوية Aurel Player.
+**Library and downloads**
+- A show split over several folders ("Show S01", "Show S02") is one show.
+- Monitored titles you already have in the library are found and not downloaded again.
+- A torrent without peers no longer holds up the rest of the queue.
+- Downloads run again after the server is restarted.
+- .torrent links that redirect from http to https work.
 
-## What's new in 1.1.01
-
-YtsTor is now a server only. The player is gone: watch with Aurel Player or any Jellyfin app.
-
-- A download engine inside the app for torrents and web files: no qBittorrent, aria2 or Alpine to install. Downloads that were running in them have to be added again. FTP, SFTP and metalink links are no longer accepted.
-- Videos you copy into Movies or Shows yourself are filed and identified, with posters and details.
-- A built-in library server on ports 8096 and 8097; no Jellyfin to install. Files are sent as they are, without conversion.
-- Accounts with their own watch history, and one-tap linking with Aurel Player on the same phone.
-- Ask for titles and follow downloads from inside Aurel Player.
-- A dark design that matches Aurel Player.
+**Reliability**
+- Accounts and watch history survive a power loss.
+- The library server recovers when the phone runs short of open files.
+- Files with % in their name play through the Stremio library addon, which now answers only the home network.
+- Beta versions are offered the next beta.

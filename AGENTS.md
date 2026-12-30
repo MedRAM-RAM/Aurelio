@@ -22,6 +22,9 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - `JellyServer` (+ `CatalogCore`, `ServerCore`) answers the part of the Jellyfin API Aurel Player uses, direct play only;
   `AurelApi` answers `/aurel/api` as Aurel Server does, level 4 (`radarr`/`sonarr` there mean the movie and show trackers);
   `ServerHost` is the Android side; `PlayerProvider` links Aurel Player on the same phone (checked by signature).
+- `JellyServer.current` turns older addresses (`/Users/<id>/Items`, `/emby/...`) into today's: write a route once, in today's form.
+  A list never opens files (`ServerDeck.known`); `ServerHost.warm` reads new ones in the background (`server/probes.json`).
+- Subtitles leave through `FileServe.subtitle` (`SubtitleText`: always UTF-8, srt to vtt when asked).
 - Only loopback and home network addresses are answered. Keys, tokens and passwords never go to a log. Keep `ServerTest` green
   and test protocol changes with Aurel Player's real `JellyfinClient`.
 
@@ -51,3 +54,4 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 
 ## Checks
 - `./gradlew testDebugUnitTest lintDebug`.
+- `[debug]` in the pushed commit's message publishes a test build, `debug-<version>`, signed with the public debug key.

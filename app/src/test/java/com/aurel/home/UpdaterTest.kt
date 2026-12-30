@@ -76,4 +76,11 @@ class UpdaterTest {
         assertNull(Updater.parseSha("not a checksum"))
         assertNull(Updater.parseSha("ab".repeat(31)))
     }
+
+    @Test fun aBetaIsOfferedTheNextBeta() {
+        assertTrue(UpdateCore.isBeta("1.1.01"))
+        assertTrue(UpdateCore.isBeta("1.0.0-beta"))
+        assertFalse(UpdateCore.isBeta("1.1.0"))
+        assertFalse(UpdateCore.isBeta("1.1.1"))
+    }
 }

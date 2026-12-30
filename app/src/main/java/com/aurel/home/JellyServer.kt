@@ -20,6 +20,8 @@ interface ServerDeck {
     /** Never waits for the internet: null until the details have arrived. */
     fun info(item: LibraryIndex.Item): TitleInfo?
     fun probe(file: File): Probe
+    /** What [probe] already knows of [file], without opening it: a list of hundreds must not wait for each one. */
+    fun known(file: File): Probe? = probe(file)
     /** "Primary" or "Backdrop"; null when there is none. */
     fun picture(item: LibraryIndex.Item, type: String): File?
     /** Removed from the library and the disk. */
@@ -63,6 +65,7 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
             linked = accounts.byKey(path[1]) ?: return Response.error(404, "not found")
             path = path.drop(2)
         }
+        path = current(path)
         val auth = authorization(r)
         val token = auth["token"]?.takeIf { it != AurelLink.PLACEHOLDER }
         val person = linked ?: token?.let(accounts::byToken)
@@ -127,8 +130,10 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
         fun node(i: Int) = tree.byId[Catalog.clean(p[i])]
         val watch = accounts.watch(c.person.id)
         fun dto(x: Catalog.Node, full: Boolean = false) = dto(tree, x, watch, c.person, full)
+        // A player that saves a season for later asks for the files along with the list.
+        val sources = c.list("fields").any { it.equals("MediaSources", true) }
         fun page(all: List<Catalog.Node>, total: Int = all.size, start: Int = 0) =
-            Response.json(JSONObject().put("Items", JSONArray(all.map { dto(it) })).put("TotalRecordCount", total).put("StartIndex", start))
+            Response.json(JSONObject().put("Items", JSONArray(all.map { dto(tree, it, watch, c.person, false, sources) })).put("TotalRecordCount", total).put("StartIndex", start))
         fun none() = page(emptyList())
         val playable = { x: Catalog.Node -> x.file != null }
 
@@ -151,6 +156,10 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
             p == listOf("useritems", "resume") -> page(tree.byId.values.filter(playable).filter { (watch[it.id]?.positionTicks ?: 0) > 0 }
                 .sortedByDescending { watch[it.id]!!.last }.take(limit(c, 20)))
             p == listOf("items") -> items(c, tree, watch)?.let { (list, total, start) -> page(list, total, start) }
+            p == listOf("items", "counts") -> Response.json(JSONObject().put("MovieCount", tree.movies.children.size).put("SeriesCount", tree.shows.children.size)
+                .put("EpisodeCount", tree.shows.leaves().size).put("ItemCount", tree.byId.size - 2).apply {
+                    for (k in listOf("Artist", "Program", "Trailer", "Song", "Album", "MusicVideo", "BoxSet", "Book")) put("${k}Count", 0)
+                })
             n == 2 && p[0] == "items" && p[1] == "filters" -> Response.json(JSONObject().put("Genres", JSONArray(genres(tree))).put("Tags", JSONArray())
                 .put("OfficialRatings", JSONArray()).put("Years", JSONArray(tree.titles().mapNotNull { it.item?.year }.distinct().sorted())))
             n == 2 && p[0] == "items" && p[1] == "filters2" -> Response.json(JSONObject().put("Genres", JSONArray(genres(tree).map {
@@ -171,13 +180,21 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
                 val mine = x.item?.let(deck::info)?.genres.orEmpty().toSet()
                 page(tree.titles().filter { it !== x && it.type == x.type && it.item?.let(deck::info)?.genres.orEmpty().any(mine::contains) }.take(limit(c, 12)))
             } ?: none()
-            n == 3 && p[0] == "items" && p[2] in setOf("intros", "collections") -> none()
+            n == 3 && p[0] == "items" && p[2] in setOf("intros", "collections", "themesongs", "themevideos") -> none()
             n == 3 && p[0] == "items" && p[2] in setOf("specialfeatures", "localtrailers") -> Response.json(JSONArray())
-            n == 3 && p[0] == "items" && p[2] == "download" -> node(1)?.file?.let { FileServe.serve(c.r, it) }
-            n == 3 && p[0] == "videos" && p[2] == "stream" -> node(1)?.file?.let { FileServe.serve(c.r, it) }
-            n == 7 && p[0] == "videos" && p[3] == "subtitles" -> node(1)?.file?.let { video ->
-                LibraryIndex.subtitles(video).getOrNull((p[4].toIntOrNull() ?: -1) - SUBTITLE_BASE)?.let { FileServe.serve(c.r, it) }
+            n == 3 && p[0] == "items" && p[2] in setOf("download", "file") -> node(1)?.file?.let { FileServe.serve(c.r, it) }
+            // Many apps name the container too: "stream.mkv".
+            n == 3 && p[0] == "videos" && p[2].substringBefore('.') == "stream" -> node(1)?.file?.let { FileServe.serve(c.r, it) }
+            // With or without the start position before "Stream.srt".
+            n in 6..7 && p[0] == "videos" && p[3] == "subtitles" -> node(1)?.file?.let { video ->
+                LibraryIndex.subtitles(video).getOrNull((p[4].toIntOrNull() ?: -1) - SUBTITLE_BASE)
+                    ?.let { FileServe.subtitle(it, p.last().substringAfterLast('.', ""), video.name.substringBeforeLast('.')) }
             }
+            p == listOf("genres") -> genres(tree).let { all ->
+                Response.json(JSONObject().put("Items", JSONArray(all.map { JSONObject().put("Name", it).put("Id", Catalog.id("genre:$it")).put("Type", "Genre").put("ServerId", accounts.serverId) }))
+                    .put("TotalRecordCount", all.size).put("StartIndex", 0))
+            }
+            p == listOf("studios") -> none()
             n == 3 && p[0] == "videos" && p[2] == "trickplay" -> null
             p == listOf("videos", "activeencodings") -> Response(204, ByteArray(0))
             p == listOf("shows", "nextup") -> {
@@ -249,6 +266,7 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
         val ids = c.list("ids")
         if (ids.isNotEmpty()) return ids.mapNotNull { tree.byId[Catalog.clean(it)] }.let { Triple(it, it.size, 0) }
         val parent = c.q("parentId")?.let { tree.byId[Catalog.clean(it)] ?: return Triple(emptyList(), 0, 0) }
+        val without = c.list("excludeItemTypes").map { it.lowercase() }.toSet()
         val types = c.list("includeItemTypes").map { it.lowercase() }.toSet()
         val search = c.q("searchTerm")?.let(MediaNameCore::normalize)
         val deep = c.q("recursive") == "true" || search != null || types.isNotEmpty()
@@ -260,6 +278,10 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
         }
         if (types.isNotEmpty()) list = list.filter { it.type.lowercase() in types }
         else if (deep) list = list.filter { it.type == "Movie" || it.type == "Series" }
+        if (without.isNotEmpty()) list = list.filter { it.type.lowercase() !in without }
+        c.q("nameStartsWith")?.let { s -> list = list.filter { it.name.startsWith(s, true) } }
+        val people = c.list("personIds").map(Catalog::clean).toSet()
+        if (people.isNotEmpty()) list = list.filter { x -> x.item?.let(deck::info)?.let { it.cast + it.directors }.orEmpty().any { Catalog.id("person:$it") in people } }
         if (search != null) list = list.filter { MediaNameCore.normalize(it.name).contains(search) }
         val filters = (c.list("filters").map { it.lowercase() }).toMutableSet()
         if (c.q("isFavorite") == "true") filters += "isfavorite"
@@ -286,8 +308,9 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
                 "premieredate", "productionyear" -> compareBy { it.item?.year ?: 0 }
                 "communityrating" -> compareBy { it.item?.let(deck::info)?.rating ?: 0.0 }
                 "dateplayed" -> compareBy { x -> x.leaves().maxOfOrNull { watch[it.id]?.last ?: 0 } ?: 0 }
-                "runtime" -> compareBy { x -> x.file?.let { deck.probe(it).runtimeMs } ?: 0 }
-                else -> compareBy { it.name.lowercase() }
+                "runtime" -> compareBy { x -> x.file?.let { deck.known(it)?.runtimeMs } ?: 0 }
+                // Episodes by their numbers: "Episode 10" does not come before "Episode 2".
+                else -> compareBy({ (it.series ?: it).name.lowercase() }, { it.season ?: -1 }, { it.episode ?: -1 })
             }
             list = if (by == "random") list.shuffled() else list.sortedWith(order)
             if (c.list("sortOrder").firstOrNull().equals("Descending", true)) list = list.reversed()
@@ -310,9 +333,8 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
         return Response(204, ByteArray(0))
     }
 
-    private fun source(x: Catalog.Node): JSONObject {
+    private fun source(x: Catalog.Node, probe: Probe = deck.probe(x.file!!)): JSONObject {
         val file = x.file!!
-        val probe = deck.probe(file)
         val streams = JSONArray()
         var index = 0
         for (t in probe.tracks) {
@@ -324,8 +346,8 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
         }
         LibraryIndex.subtitles(file).forEachIndexed { i, sub ->
             val number = SUBTITLE_BASE + i
-            val codec = if (MediaNameCore.extension(sub.name) == "vtt") "vtt" else "subrip"
-            val format = if (codec == "vtt") "vtt" else "srt"
+            val format = MediaNameCore.extension(sub.name)
+            val codec = if (format == "srt") "subrip" else format
             streams.put(stream(number, "Subtitle", codec, OrganizerCore.subtitleInfo(sub.name, file.name.substringBeforeLast('.')).lang, false)
                 .put("IsExternal", true).put("IsTextSubtitleStream", true).put("SupportsExternalStream", true).put("DeliveryMethod", "External")
                 .put("DeliveryUrl", "/Videos/${x.id}/${x.id}/Subtitles/$number/0/Stream.$format").put("IsExternalUrl", false))
@@ -358,7 +380,7 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
             .apply { if (x.file == null) put("UnplayedItemCount", unplayed) }
     }
 
-    private fun dto(tree: Catalog, x: Catalog.Node, watch: Map<String, ServerAccounts.Watch>, person: ServerAccounts.Person, full: Boolean): JSONObject {
+    private fun dto(tree: Catalog, x: Catalog.Node, watch: Map<String, ServerAccounts.Watch>, person: ServerAccounts.Person, full: Boolean, sources: Boolean = full): JSONObject {
         val o = JSONObject().put("Id", x.id).put("Name", x.name).put("Type", x.type).put("ServerId", accounts.serverId)
             .put("IsFolder", x.file == null).put("MediaType", if (x.file != null) "Video" else "Unknown").put("LocationType", "FileSystem")
             .put("UserData", userData(x, watch))
@@ -388,12 +410,12 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
             info?.episodeTitles?.get("${x.season}:${x.episode}")?.let { o.put("Name", it) }
         }
         x.file?.let { file ->
-            val probe = deck.probe(file)
-            if (probe.runtimeMs > 0) o.put("RunTimeTicks", probe.runtimeMs * 10_000)
             o.put("Container", MediaNameCore.extension(file.name))
-            val source = source(x)
+            val probe = (if (sources) deck.probe(file) else deck.known(file)) ?: return@let
+            if (probe.runtimeMs > 0) o.put("RunTimeTicks", probe.runtimeMs * 10_000)
+            val source = source(x, probe)
             o.put("MediaStreams", source.getJSONArray("MediaStreams"))
-            if (full) o.put("MediaSources", JSONArray().put(source))
+            if (sources) o.put("MediaSources", JSONArray().put(source))
         }
         if (full) {
             fun people(names: List<String>, kind: String) = names.map { JSONObject().put("Name", it).put("Id", Catalog.id("person:$it")).put("Type", kind) }
@@ -430,7 +452,7 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
 
     private fun seen(p: ServerAccounts.Person, device: String, auth: Map<String, String>) {
         deck.seen()
-        if (device.isEmpty() || devices.size > 100) return
+        if (device.isEmpty() || (devices.size >= 100 && !devices.containsKey(device))) return
         devices[device] = JSONObject().put("Id", Catalog.id("session:$device")).put("UserId", p.id).put("UserName", p.name)
             .put("DeviceId", device).put("DeviceName", auth["device"].orEmpty()).put("Client", auth["client"].orEmpty())
             .put("ApplicationVersion", auth["version"].orEmpty()).put("ServerId", accounts.serverId)
@@ -446,6 +468,28 @@ class JellyServer(private val deck: ServerDeck, private val accounts: ServerAcco
         const val JELLYFIN_VERSION = "10.11.0"
         private const val SUBTITLE_BASE = 100
         private val AUTH = Regex("(\\w+)=\"([^\"]*)\"")
+
+        /**
+         * The path as Jellyfin 10.9 and later write it: older apps, and many of today's, still ask under
+         * "/Users/<id>/…", and some put "/emby" in front.
+         */
+        fun current(path: List<String>): List<String> {
+            var p = path
+            if (p.firstOrNull()?.lowercase() in setOf("emby", "mediabrowser")) p = p.drop(1)
+            if (p.size < 3 || !p[0].equals("users", true)) return if (p.size == 3 && p[0].lowercase() in setOf("movies", "shows") && p[2].equals("similar", true)) listOf("Items") + p.drop(1) else p
+            val rest = p.drop(3)
+            return when (p[2].lowercase()) {
+                "views" -> listOf("UserViews")
+                "items" -> when {
+                    rest.singleOrNull().equals("resume", true) -> listOf("UserItems", "Resume")
+                    rest.size == 2 && rest[1].equals("userdata", true) -> listOf("UserItems") + rest
+                    else -> listOf("Items") + rest
+                }
+                "playeditems" -> listOf("UserPlayedItems") + rest
+                "favoriteitems" -> listOf("UserFavoriteItems") + rest
+                else -> p
+            }
+        }
 
         /** This phone or the home network: never an address from the mobile network or the internet. */
         fun local(a: InetAddress): Boolean = a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress ||

@@ -119,7 +119,10 @@ class Http(
                 val client = try {
                     server.accept()
                 } catch (_: IOException) {
-                    break
+                    if (server.isClosed) break
+                    // Out of file handles for a moment: the port stays open.
+                    try { Thread.sleep(200) } catch (_: InterruptedException) { break }
+                    continue
                 }
                 clients.add(client)
                 try {

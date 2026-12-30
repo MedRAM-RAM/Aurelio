@@ -9,6 +9,9 @@ import org.json.JSONObject
 internal object UpdateCore {
     private val tagPattern = Regex("""v[0-9]+(?:\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?""")
 
+    /** "1.1.01" and "1.0.0-beta": who runs one is offered the next one too. */
+    fun isBeta(version: String) = '-' in version || beta.matches("v$version")
+
     private val beta = Regex("""^v[1-9]\d*\.\d+\.\d{2,}$""")
 
     fun allowed(mode: String, wifi: Boolean, metered: Boolean) =

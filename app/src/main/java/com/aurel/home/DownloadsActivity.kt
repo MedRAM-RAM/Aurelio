@@ -110,6 +110,8 @@ class DownloadsActivity : MobileActivity() {
             busy = false
             r.onSuccess { s -> all = s.items; engineRunning = s.running; down = s.down; up = s.up; loaded = true; render() }
             r.onFailure { loaded = true; render() }
+            // An action polls at once; the round already waiting would run beside it for good.
+            handler.removeCallbacksAndMessages(null)
             if (running) handler.postDelayed({ poll() }, if (all.any { it.running }) 1500 else 3500)
         }
     }

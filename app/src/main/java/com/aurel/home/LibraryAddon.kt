@@ -3,7 +3,6 @@ package com.aurel.home
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
 
@@ -25,14 +24,16 @@ class LibraryAddon(private val key: () -> String, private val library: Library) 
     @Synchronized fun stop() { http?.stop(); http = null }
 
     private fun handle(r: Request): Response {
-        val seg = r.path.trim('/').split('/').map { URLDecoder.decode(it, "UTF-8") }
+        if (r.remote != null && !JellyServer.local(r.remote)) return Response.error(403, "Only the home network is answered")
+        // Http has decoded the path: decoding again would break names like "100% Wolf".
+        val seg = r.path.trim('/').split('/')
         val k = key()
         if (r.method != "GET" || seg.isEmpty() || k.isEmpty() || !MessageDigest.isEqual(seg[0].toByteArray(), k.toByteArray())) return Response.error(404, "not found")
         val rest = seg.drop(1)
         val host = r.headers["host"]?.takeIf { Regex("""[\w.\-\[\]:]+""").matches(it) } ?: "127.0.0.1:$PORT"
         val base = "http://$host/${URLEncoder.encode(k, "UTF-8")}"
         val out = LibraryIndex.answer(rest, library.items(), base)
-        if (out is File) return FileServe.serve(r, out)
+        if (out is File) return if (MediaNameCore.isVideo(out.name)) FileServe.serve(r, out) else FileServe.subtitle(out)
         val json = out as? JSONObject ?: return Response.error(404, "not found")
         return Response.json(json, headers = CORS + ("Cache-Control" to "max-age=60"))
     }
@@ -45,6 +46,16 @@ class LibraryAddon(private val key: () -> String, private val library: Library) 
 
 /** Sends a file with byte ranges, so players can seek. */
 object FileServe {
+    /** A subtitle file as UTF-8, whatever it was written in; an .srt also as WebVTT when [format] asks for it. */
+    fun subtitle(f: File, format: String? = null, videoBase: String? = null): Response {
+        if (!f.isFile || f.length() > 8 shl 20) return Response.error(404, "not found")
+        val ext = MediaNameCore.extension(f.name)
+        val text = SubtitleText.decode(f.readBytes(), OrganizerCore.subtitleInfo(f.name, videoBase).lang)
+        val vtt = format == "vtt" && ext == "srt"
+        val type = when { vtt || ext == "vtt" -> "text/vtt"; ext == "srt" -> "application/x-subrip"; else -> "text/x-ssa" }
+        return Response(200, (if (vtt) SubtitleText.toVtt(text) else text).toByteArray(), "$type; charset=utf-8", LibraryAddon.CORS)
+    }
+
     private val RANGE = Regex("""bytes=(\d*)-(\d*)""")
 
     fun serve(r: Request, f: File): Response {

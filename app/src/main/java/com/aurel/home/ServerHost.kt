@@ -1,20 +1,17 @@
 package com.aurel.home
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.media.ThumbnailUtils
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
-import android.util.Size
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 /** The library server players connect to, on the phone: the two ports, the discovery, and what [JellyServer] asks of Android. */
 class ServerHost(private val ctx: Context, private val engine: MediaEngine) : ServerDeck, AurelBackend {
@@ -38,6 +35,8 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
             Jobs.line("Library server: port $port is in use")
         }
         announce()
+        // The first list a player asks for finds the files already read.
+        runCatching { warmer.execute { runCatching { items() } } }
         return problem
     }
 
@@ -49,6 +48,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         nsd?.let { l -> runCatching { ctx.getSystemService(NsdManager::class.java).unregisterService(l) } }
         nsd = null
         fetching.shutdownNow()
+        warmer.shutdownNow()
     }
 
     /** How Aurel Player finds the server without an address being typed. */
@@ -78,6 +78,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         // The same list object while nothing changed, so the catalog is built once.
         val kept = listed?.second?.takeIf { it == found } ?: found
         listed = now to kept
+        warm(kept)
         return kept
     }
 
@@ -97,16 +98,16 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     override fun info(item: LibraryIndex.Item): TitleInfo? {
         val id = item.imdb ?: return null
-        infos[id]?.let { return it }
         val saved = File(infoDir, "$id.json")
-        if (saved.isFile) runCatching { read(JSONObject(saved.readText())) }.getOrNull()?.let { infos[id] = it; return it }
-        later("info:$id") {
+        val known = infos[id] ?: if (saved.isFile) runCatching { read(JSONObject(saved.readText())) }.getOrNull()?.also { infos[id] = it } else null
+        // A show gets new episodes: its details are read again now and then, and the old ones serve meanwhile.
+        if (known == null || (item.type == "series" && System.currentTimeMillis() - saved.lastModified() > INFO_MS)) later("info:$id") {
             val meta = engine.stremio.meta(item.type, id) ?: return@later
             infoDir.mkdirs()
             saved.writeText(meta.json().toString())
             infos[id] = read(meta.json())
         }
-        return null
+        return known
     }
 
     private fun read(m: JSONObject) = TitleInfo(
@@ -117,10 +118,36 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     private val probes = ConcurrentHashMap<String, Probe>()
 
-    override fun probe(file: File): Probe = probes.getOrPut("${file.path}|${file.length()}|${file.lastModified()}") {
-        if (probes.size > 5000) probes.clear()
+    private val probeStore = JsonFile.of(File(ctx.filesDir, "server/probes.json").also { it.parentFile?.mkdirs() })
+    private val warmed = AtomicReference<List<LibraryIndex.Item>>()
+    private val warmer = Executors.newSingleThreadExecutor { r -> Thread(r, "probes").apply { priority = Thread.MIN_PRIORITY } }
+
+    private fun probeKey(file: File) = "${file.path}|${file.length()}|${file.lastModified()}"
+
+    override fun known(file: File): Probe? = probes[probeKey(file)]
+
+    override fun probe(file: File): Probe = probes.getOrPut(probeKey(file)) { readProbe(file) }
+
+    /** Opens each new file of the library once, in the background, and remembers what is in it across restarts. */
+    private fun warm(items: List<LibraryIndex.Item>) {
+        if (warmed.getAndSet(items) === items) return
+        runCatching {
+            warmer.execute {
+                runCatching {
+                    if (probes.isEmpty()) probeStore.peek().let { s -> for (k in s.keys()) probes.putIfAbsent(k, Probe.of(s.getJSONObject(k))) }
+                    val files = items.flatMap { it.videos.values }.distinct()
+                    for (f in files) { if (warmed.get() !== items || Thread.currentThread().isInterrupted) return@execute; probe(f) }
+                    val keep = files.map(::probeKey).toSet()
+                    probes.keys.retainAll(keep)
+                    probeStore.save(JSONObject().apply { for ((k, p) in probes) if (p.tracks.isNotEmpty()) put(k, p.json()) })
+                }
+            }
+        }
+    }
+
+    private fun readProbe(file: File): Probe {
         val x = MediaExtractor()
-        try {
+        return try {
             x.setDataSource(file.path)
             var runtime = 0L
             val tracks = (0 until x.trackCount).mapNotNull { i ->
@@ -156,14 +183,16 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         val file = File(pictures, "$id-$type.jpg")
         if (file.isFile) return file
         val kind = if (type == "Backdrop") "background/medium" else "poster/medium"
-        // Asked for by the player that is waiting for it, so it is fetched now.
+        // Asked for by the player that is waiting for it, so it is fetched now; one that failed is left alone for a while.
+        val now = System.currentTimeMillis()
+        if (now - (asked["picture:${file.name}"] ?: 0) < 10 * 60_000) return null
         runCatching {
             val bytes = Stremio.get("https://images.metahub.space/$kind/$id/img", 8_000, 2 shl 20)
             pictures.mkdirs()
             val part = File.createTempFile(id, ".part", pictures)
             part.writeBytes(bytes)
             part.renameTo(file)
-        }
+        }.onFailure { asked["picture:${file.name}"] = now }
         return file.takeIf { it.isFile }
     }
 
@@ -186,9 +215,11 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     override fun seen() { if (!cfg.playerSeen) cfg.playerSeen = true }
 
-    override fun wake() { engine.online() }
+    override fun wake() { asked.clear(); engine.online() }
 
     companion object {
+        private const val INFO_MS = 24 * 3_600_000L
+
         fun accounts(ctx: Context) = ServerAccounts(JsonFile.of(File(ctx.filesDir, "server.json")))
     }
 }

@@ -14,6 +14,8 @@ object LibraryIndex {
         val videos: Map<String, File>,
         /** The title's own folder, directly inside Movies or Shows. */
         val folder: File,
+        /** More folders of the same show ("Show S01", "Show S02"), see [merge]. */
+        val more: List<File> = emptyList(),
     )
 
     fun scan(root: File): List<Item> = scan(File(root, OrganizerCore.MOVIES), File(root, OrganizerCore.SHOWS))
@@ -55,6 +57,24 @@ object LibraryIndex {
         return out.sortedByDescending { it.added }
     }
 
+    /**
+     * Folders that turned out to be the same show become one. It keeps the id of its oldest folder, the one
+     * that was watched from; an episode in two folders is taken from the first.
+     */
+    fun merge(items: List<Item>): List<Item> {
+        val shows = items.filter { it.type == "series" && it.imdb != null }.groupBy { it.imdb }.filterValues { it.size > 1 }
+        if (shows.isEmpty()) return items
+        val done = HashSet<String?>()
+        return items.mapNotNull { i ->
+            val all = shows[i.imdb]?.takeIf { i.type == "series" } ?: return@mapNotNull i
+            if (!done.add(i.imdb)) return@mapNotNull null
+            val old = all.sortedWith(compareBy({ s -> s.videos.values.minOf { it.lastModified() } }, { it.folder.name }))
+            val videos = LinkedHashMap<String, File>()
+            for (s in old) for ((k, f) in s.videos) videos.putIfAbsent(k, f)
+            old.first().copy(added = all.maxOf { it.added }, videos = videos, more = old.drop(1).map { it.folder })
+        }
+    }
+
     private fun localId(kind: String, folder: String): String {
         val h = MessageDigest.getInstance("SHA-1").digest(folder.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
         return "aurel:$kind:$h"
@@ -65,7 +85,7 @@ object LibraryIndex {
 
     /** The title [id] (or, for a folder without an IMDb id, the one with the same name and year). */
     fun find(items: List<Item>, type: String, id: String, name: String, year: Int?): Item? {
-        items.firstOrNull { it.type == type && it.id == id }?.let { return it }
+        items.firstOrNull { it.type == type && (it.id == id || it.imdb == id) }?.let { return it }
         val want = MediaNameCore.normalize(name)
         return items.firstOrNull { it.type == type && it.imdb == null && want.isNotEmpty() && MediaNameCore.normalize(it.name) == want && (it.year == null || year == null || it.year == year) }
     }
@@ -140,7 +160,7 @@ object LibraryIndex {
 
     fun subtitles(video: File): List<File> {
         val base = video.name.substringBeforeLast('.')
-        return video.parentFile?.listFiles { f -> f.isFile && MediaNameCore.extension(f.name) in setOf("srt", "vtt") && f.name.startsWith(base) }?.sortedBy { it.name }.orEmpty()
+        return video.parentFile?.listFiles { f -> f.isFile && MediaNameCore.extension(f.name) in setOf("srt", "vtt", "ass", "ssa") && OrganizerCore.namedAfter(f.name, base) }?.sortedBy { it.name }.orEmpty()
     }
 
     /** "tt123", "tt123:1:2", "aurel:s:abc:1:2" → the file. */

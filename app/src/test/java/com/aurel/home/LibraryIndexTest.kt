@@ -48,4 +48,25 @@ class LibraryIndexTest {
         assertEquals(0, (LibraryIndex.answer(listOf("stream", "movie", "tt0000001.json"), items, base) as org.json.JSONObject).getJSONArray("streams").length())
         assertNull(LibraryIndex.answer(listOf("nothing"), items, base))
     }
+
+    @Test fun twoFoldersOfOneShowAreOneShow() {
+        val root = java.nio.file.Files.createTempDirectory("merge").toFile()
+        fun video(path: String, at: Long) = java.io.File(root, path).apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(at) }
+        video("Shows/Show S01/Show S01E01.mkv", 1_000_000); video("Shows/Show S02/Show S02E01.mkv", 2_000_000)
+        val apart = LibraryIndex.scan(root).map { it.copy(imdb = "tt1000001") }
+        val old = apart.first { it.folder.name == "Show S01" }
+        val one = LibraryIndex.merge(apart).single()
+        assertEquals(setOf("1:1", "2:1"), one.videos.keys)
+        assertEquals(old.id, one.id)
+        assertEquals(listOf("Show S02"), one.more.map { it.name })
+        // The trackers ask by IMDb id, whatever id the folder has.
+        assertEquals(one, LibraryIndex.find(listOf(one), "series", "tt1000001", "", null))
+        root.deleteRecursively()
+    }
+
+    @Test fun aSubtitleBelongsToItsOwnEpisode() {
+        assertTrue(OrganizerCore.namedAfter("Show 1.ar.srt", "Show 1"))
+        assertTrue(OrganizerCore.namedAfter("Show 1_English.srt", "Show 1"))
+        assertFalse(OrganizerCore.namedAfter("Show 10.srt", "Show 1"))
+    }
 }

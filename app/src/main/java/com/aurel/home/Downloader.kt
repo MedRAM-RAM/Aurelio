@@ -95,6 +95,8 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         var speed = 0L
         var last = 0L
         var selectionApplied = false
+        /** When it last received something, or was last not running. */
+        var movedAt = System.currentTimeMillis()
 
         fun selected(): Set<Int>? = o.optJSONArray("selected")?.let { a -> (0 until a.length()).map(a::getInt).toSet() }
     }
@@ -250,10 +252,11 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
     }
 
     private fun fetch(link: String, o: DownloadsCore.AddOptions): ByteArray {
-        val c = java.net.URL(link).openConnection() as java.net.HttpURLConnection
-        c.connectTimeout = 15_000; c.readTimeout = 30_000
-        c.setRequestProperty("User-Agent", o.userAgent.ifBlank { "YtsTor" })
-        if (o.cookie.isNotBlank()) c.setRequestProperty("Cookie", o.cookie.trim())
+        val headers = HashMap<String, String>()
+        if (o.userAgent.isNotBlank()) headers["User-Agent"] = o.userAgent.trim()
+        if (o.referer.isNotBlank()) headers["Referer"] = o.referer.trim()
+        if (o.cookie.isNotBlank()) headers["Cookie"] = o.cookie.trim()
+        val c = HttpDownload(link, headers, 1, Throttle()).open(link, null)
         try {
             if (c.responseCode != 200) throw IOException("The server answered ${c.responseCode}")
             val bytes = c.inputStream.use { input ->
@@ -304,6 +307,7 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
             if (ec.isError || !handle.isValid) throw IOException(ec.message)
             job.handle = handle
             job.selectionApplied = false
+            job.movedAt = System.currentTimeMillis()
             val info = handle.torrentFile()
             if (info == null || !info.isPrivate) for (tracker in TrackersCore.all()) handle.addTracker(AnnounceEntry(tracker))
             if (job.o.optLong("limit") > 0) handle.downloadLimit = job.o.optLong("limit").coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -364,6 +368,7 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         var seeds = 0
         var httpActive = false
         var torrentActive = false
+        val now = System.currentTimeMillis()
         for (job in jobs.toList()) {
             if (job.torrent) {
                 if (job.handle == null && job.error == null) attach(job)
@@ -381,17 +386,20 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
                 val run = !job.paused && job.error == null && when {
                     job.done -> !enough && seeds++ < MAX_SEEDS
                     job.o.optBoolean("force") -> true
+                    // One without peers keeps trying, but does not keep the rest of the queue waiting.
+                    now - job.movedAt > STUCK_MS -> true
                     else -> slots-- > 0
                 }
+                if (!run || job.done || job.speed > 0) job.movedAt = now
                 val isPaused = status.flags().and_(TorrentFlags.PAUSED).non_zero()
                 if (run && isPaused) handle.resume() else if (!run && !isPaused) handle.pause()
                 if (run && !job.done) torrentActive = true
             } else {
                 val download = job.http
                 if (download != null) {
-                    val now = download.received
-                    job.speed = (now - job.last).coerceAtLeast(0); job.last = now
-                    job.o.put("received", now)
+                    val got = download.received
+                    job.speed = (got - job.last).coerceAtLeast(0); job.last = got
+                    job.o.put("received", got)
                     if (download.total >= 0) job.o.put("size", download.total)
                 }
                 val wanted = !job.done && !job.paused && job.error == null && (job.o.optBoolean("force") || slots-- > 0)
@@ -649,6 +657,7 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
     companion object {
         const val ID = "builtin"
         private const val MAX_SEEDS = 5
+        private const val STUCK_MS = 5 * 60_000L
     }
 }
 
