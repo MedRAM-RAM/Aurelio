@@ -17,7 +17,7 @@ import com.aurel.home.DownloadsCore.Item
 import com.aurel.home.DownloadsCore.Kind
 import com.aurel.home.DownloadsCore.State
 
-/** The download manager: every torrent and direct download from aria2 and qBittorrent, live, with the controls to add and manage them. */
+/** The download manager: every torrent and direct download live, with the controls to add and manage them. */
 class DownloadsActivity : MobileActivity() {
     private val p get() = design.p
     private val handler = Handler(Looper.getMainLooper())
@@ -31,7 +31,7 @@ class DownloadsActivity : MobileActivity() {
     private val rows = LinkedHashMap<String, Row>()
 
     private var all: List<Item> = emptyList()
-    private var clients: List<DownloadHub.ClientInfo> = emptyList()
+    private var engineRunning = true
     private var loaded = false
     private var busy = false
     private var running = false
@@ -108,7 +108,7 @@ class DownloadsActivity : MobileActivity() {
         busy = true
         background({ hub.snapshot() }) { r ->
             busy = false
-            r.onSuccess { s -> all = s.items; clients = s.clients; down = s.down; up = s.up; loaded = true; render() }
+            r.onSuccess { s -> all = s.items; engineRunning = s.running; down = s.down; up = s.up; loaded = true; render() }
             r.onFailure { loaded = true; render() }
             if (running) handler.postDelayed({ poll() }, if (all.any { it.running }) 1500 else 3500)
         }
@@ -139,8 +139,7 @@ class DownloadsActivity : MobileActivity() {
     }
 
     private fun drawNotes() {
-        val engines = clients.filter { it.installed }
-        val signature = clients.joinToString { "${it.id}${it.installed}${it.running}" } + loaded + MediaHost.instance?.engine?.holdReason
+        val signature = "$engineRunning$loaded" + MediaHost.instance?.engine?.holdReason
         if (notes.tag == signature) return
         notes.tag = signature
         notes.removeAllViews()
@@ -150,30 +149,22 @@ class DownloadsActivity : MobileActivity() {
                 startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.DOWNLOADS))
             }.view, design.lp(top = Space.XS))
         }
-        for (c in engines.filter { !it.running }) {
-            notes.addView(design.banner(Tone.Warning, Icon.Plug, getString(R.string.dl_engine_down, c.name)).view, design.lp(top = Space.XS))
-        }
+        if (!engineRunning) notes.addView(design.banner(Tone.Warning, Icon.Plug, getString(R.string.err_server_off), null, getString(R.string.home_start_server)) {
+            ServerService.start(this)
+        }.view, design.lp(top = Space.XS))
     }
 
     private fun drawEmpty(isEmpty: Boolean) {
-        val noEngine = loaded && clients.isNotEmpty() && clients.none { it.installed }
-        val signature = "$isEmpty$noEngine$loaded${all.isEmpty()}"
+        val signature = "$isEmpty$loaded${all.isEmpty()}"
         if (empty.tag == signature) return
         empty.tag = signature
         empty.removeAllViews()
         if (!isEmpty) return
         when {
             !loaded -> empty.addView(design.loading(getString(R.string.dl_connecting)), design.lp(top = Space.LG))
-            noEngine -> empty.addView(design.state(Icon.Download, getString(R.string.dl_no_engine), getString(R.string.dl_no_engine_body), getString(R.string.dl_install)) { installAria() }, design.lp(top = Space.LG))
             all.isEmpty() -> empty.addView(design.state(Icon.Download, getString(R.string.dl_empty), getString(R.string.dl_empty_body), getString(R.string.dl_add)) { addSheet() }, design.lp(top = Space.LG))
             else -> empty.addView(design.state(Icon.Search, getString(R.string.dl_empty_filter), "") , design.lp(top = Space.LG))
         }
-    }
-
-    private fun installAria() {
-        val app = Apps(this, Paths(this)).catalog.firstOrNull { it.id == "aria2" } ?: return
-        ServerService.install(this, app)
-        design.snackbar(getString(R.string.dl_installing))
     }
 
     private fun newRow(i: Item): Row {
@@ -290,7 +281,7 @@ class DownloadsActivity : MobileActivity() {
 
     private fun limitsSheet() {
         background({ hub.limits() }) { r ->
-            val cur = r.getOrNull() ?: DownloadHub.Limits(0, 0, 3)
+            val cur = r.getOrNull() ?: Downloader.Limits(0, 0, 3)
             val s = design.sheet(getString(R.string.dl_limits))
             val d = design.field(s.body, getString(R.string.dl_limit_down), rateText(cur.down), supporting = getString(R.string.dl_speed_limit_hint))
             val u = design.field(s.body, getString(R.string.dl_limit_up), rateText(cur.up))
@@ -299,7 +290,7 @@ class DownloadsActivity : MobileActivity() {
                 val dr = DownloadsCore.parseRate(d.value); val ur = DownloadsCore.parseRate(u.value)
                 if (dr == null) { d.error(getString(R.string.dl_bad_rate)); return@actions false }
                 if (ur == null) { u.error(getString(R.string.dl_bad_rate)); return@actions false }
-                val limits = DownloadHub.Limits(dr, ur, c.value.toIntOrNull()?.coerceIn(1, 20) ?: 3)
+                val limits = Downloader.Limits(dr, ur, c.value.toIntOrNull()?.coerceIn(1, 20) ?: 3)
                 act { hub.setLimits(limits) }
                 design.snackbar(getString(R.string.dl_saved))
                 true

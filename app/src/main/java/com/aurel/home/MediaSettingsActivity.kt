@@ -121,7 +121,6 @@ class MediaSettingsActivity : MobileActivity() {
         wait.switch(Icon.Thermometer, R.string.set_heat, R.string.set_heat_body, cfg.downloadsPauseHot) { cfg.downloadsPauseHot = it }
 
         val torrents = design.group(content, getString(R.string.set_torrents))
-        torrents.pick(Icon.Download, R.string.lib_client, null, listOf("auto" to getString(R.string.lib_client_auto), "qbittorrent" to "qBittorrent", "aria2" to "aria2"), cfg.torrentClient) { cfg.torrentClient = it }
         torrents.switch(Icon.Network, R.string.lib_trackers_auto, R.string.lib_trackers_auto_body, cfg.trackersAuto) { cfg.trackersAuto = it }
         torrents.pick(Icon.Clock, R.string.series_set_stall, R.string.series_set_stall_body, listOf(2, 6, 12, 24, 48).map { it to getString(R.string.series_hours, it) }, cfg.seriesStallHours) { cfg.seriesStallHours = it }
         // Moving a file already takes its torrent away.
@@ -161,7 +160,7 @@ class MediaSettingsActivity : MobileActivity() {
 
     // A folder picked before file access was granted, applied once it is.
     private var pendingFolder: Pair<MediaFolders.Kind, File>? = null
-    private val folders by lazy { MediaFolders(this, cfg, Alpine(this, Paths(this))) }
+    private val folders by lazy { MediaFolders(this, cfg) }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         if (requestCode == Storage.REQUEST_CODE) applyPendingFolder()

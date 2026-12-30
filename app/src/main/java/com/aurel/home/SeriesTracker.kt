@@ -88,12 +88,12 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             .sortedWith(compareByDescending<Job> { it.pack }.thenByDescending { it.fresh }.thenBy { it.next })
             .take(MAX_SEARCHES)
         if (jobs.isEmpty()) return
-        val client = client()
+        val ready = canDownload()
         for (job in jobs) {
             // A season pack grabbed a moment ago covers the episodes queued behind it.
             if (!job.pack && job.episode != null && coverage(job.id).covers(job.season, job.episode)) continue
-            if (client == null) { note(job, "noclient", now, count = false); continue }
-            runCatching { execute(job, client, now) }.onFailure { e -> log("Search for ${job.name} failed: ${e.message}"); note(job, "error", now) }
+            if (!ready) { note(job, "noclient", now, count = false); continue }
+            runCatching { execute(job, now) }.onFailure { e -> log("Search for ${job.name} failed: ${e.message}"); note(job, "error", now) }
         }
     }
 
@@ -132,11 +132,11 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         return jobs
     }
 
-    private fun execute(job: Job, client: TorrentClient, now: Long) {
+    private fun execute(job: Job, now: Long) {
         val s = title(job.id) ?: return
         val body = JSONObject().put("season", job.season)
         job.episode?.let { body.put("episode", it) }
-        val r = grab(s, StremioCore.videoId(job.id, job.season, job.episode ?: 1), client, body, job.haveScore, job.pack)
+        val r = grab(s, StremioCore.videoId(job.id, job.season, job.episode ?: 1), body, job.haveScore, job.pack)
         if (r.release != null) log("${if (job.haveScore != null) "Upgrading" else "Grabbed"} ${s.optString("name")} ${label(job)}: ${r.release}")
         note(job, r.last, now, r.counted)
     }

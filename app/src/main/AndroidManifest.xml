@@ -23,7 +23,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
-    <!-- Cleartext HTTP is allowed: every service (the library server, the torrent clients,
+    <!-- Cleartext HTTP is allowed: every service (the library server,
          the Stremio library addon) answer plain HTTP on the home network and on 127.0.0.1. -->
     <queries>
         <package android:name="com.medram.aurelplayer" />
@@ -47,12 +47,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name=".AppsActivity"
-            android:exported="false"
-            android:label="@string/label_apps"
-            android:parentActivityName=".MainActivity" />
 
         <activity android:name=".DiscoverActivity" android:exported="false"
             android:label="@string/nav_discover" android:parentActivityName=".MainActivity" />
@@ -154,7 +148,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs the home media server: the library server for players, torrent clients and the Stremio library addon" />
+                android:value="Runs the home media server: the library server for players, the download engine and the Stremio library addon" />
         </service>
 
         <receiver

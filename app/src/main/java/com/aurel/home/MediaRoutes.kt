@@ -93,15 +93,14 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val type = kind(r.query["type"]); val id = r.query["id"].orEmpty()
         val packs = r.query["packs"] == "1"
         val videoId = if (type == "series") StremioCore.videoId(id, r.query["season"]?.toIntOrNull() ?: 1, if (packs) 1 else r.query["episode"]?.toIntOrNull() ?: 1) else id
-        val clientId = engine.pickClient()?.id
         val rules = engine.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
         val found = stremio.streams(type, videoId)
         val ranked = StremioCore.rank(found.streams, rules.prefs).filter { !packs || it.seasonPack }
-        fun usable(s: StremioCore.Stream) = clientId != null && (s.torrent || clientId == "aria2")
+        fun usable(s: StremioCore.Stream) = s.torrent || s.url != null
         val fitting = SeriesCore.acceptable(found.streams, rules, emptySet(), packOnly = packs).toSet()
         return Response.json(JSONObject()
             .put("streams", JSONArray(ranked.take(80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", s in fitting) }))
-            .put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", clientId ?: JSONObject.NULL)
+            .put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)
             .put("best", ranked.indexOfFirst { it.seeders != 0 && usable(it) && it in fitting }))
     }
 
@@ -194,13 +193,12 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 else put("torrentState", if (req.optString("state") == "downloading") "missing" else JSONObject.NULL)
             }
         }
-        val installed = engine.apps.installed().map { it.id }
         return JSONObject()
             .put("requests", JSONArray(reqs))
             .put("organizer", organizer.stateJson())
             .put("counts", organizer.libraryCounts())
-            .put("clients", engine.clientStates)
-            .put("hasClient", installed.any { it == "qbittorrent" || it == "aria2" })
+            .put("clients", JSONArray().put(JSONObject().put("id", Downloader.ID).put("running", engine.downloader.running())))
+            .put("hasClient", true)
             .put("hold", engine.holdReason ?: JSONObject.NULL)
     }
 

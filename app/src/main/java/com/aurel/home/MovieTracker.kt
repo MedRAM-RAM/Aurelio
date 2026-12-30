@@ -58,10 +58,10 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
             if (at > now || (!t.isOut(now) && !t.optBoolean("force")) || running(t.optString("id")).isNotEmpty()) null else Due(t, have, at)
         }.sortedWith(compareBy({ it.have.present }, { it.at })).take(MAX_SEARCHES)
         if (due.isEmpty()) return
-        val client = client()
+        val ready = canDownload()
         for (d in due) {
-            if (client == null) { note(d.t, "noclient", d.have, now, count = false); continue }
-            val r = runCatching { grab(d.t, d.t.optString("id"), client, JSONObject(), if (d.have.present) d.have.score else null, pack = false) }
+            if (!ready) { note(d.t, "noclient", d.have, now, count = false); continue }
+            val r = runCatching { grab(d.t, d.t.optString("id"), JSONObject(), if (d.have.present) d.have.score else null, pack = false) }
                 .getOrElse { e -> log("Search for ${d.t.optString("name")} failed: ${e.message}"); Outcome("error", true) }
             if (r.release != null) log("${if (d.have.present) "Upgrading" else "Grabbed"} ${d.t.optString("name")}: ${r.release}")
             note(d.t, r.last, d.have, now, r.counted)

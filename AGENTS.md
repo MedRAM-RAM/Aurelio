@@ -5,12 +5,13 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 
 ## Architecture
 - The app (`app/src/main/java/com/aurel/home/`) uses only the Android SDK and the Kotlin standard
-  library. JVM tests use `junit` and `org.json`; add nothing else.
+  library, plus one library the owner chose: `libtorrent4j` (libtorrent) for torrents. JVM tests use `junit` and
+  `org.json` (and libtorrent4j's Linux build). Add nothing else.
 - Pure logic lives in `*Core.kt` files with no Android imports and JVM tests in `app/src/test`
-  (`MediaNameCore`, `StremioCore`, `OrganizerCore`, `LibraryIndex`, `AppUpdatesCore`, …).
-- Services (qBittorrent, aria2) are Alpine processes under PRoot, declared in
-  `app/src/main/assets/apps.json`. Every app needs an `update` driver (see `AppUpdatesCore`).
-  Sonarr, Radarr and Prowlarr were removed on purpose: Discover, the organizer and the series tracker replace them.
+  (`MediaNameCore`, `StremioCore`, `OrganizerCore`, `LibraryIndex`, …).
+- There are no other programs: no Alpine, PRoot or external torrent client. `Downloader` (inside the app) does all
+  downloading: torrents through libtorrent, plain web files through `HttpDownload`. Sonarr, Radarr and Prowlarr were
+  removed on purpose: Discover, the organizer and the series tracker replace them.
 - There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8096, 8097) and the optional Stremio library addon (7070).
 - Look: Aurel Player's (`Palette.create` in `UiTokens.kt`): dark only, white is primary and selected, violet for small marks, Inter and IBM Plex Sans Arabic.
 - No telemetry; only contact services the user installed or addons the user added.
@@ -26,13 +27,13 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 
 ## Media
 - `MediaEngine` owns Discover (`discover/*`) and the library (`library/*`), the request list
-  and the 10 s ticker that watches the torrent clients (`TorrentClients`: qBittorrent Web API on
-  127.0.0.1:8081, aria2 JSON-RPC on 6800).
+  and the 10 s ticker that watches `Downloader`. `DownloaderTest` runs a real torrent against a local seeder.
 - Folders (`MediaFoldersCore`/`MediaDirs`, `MediaFolders`): four, each settable on its own: `Downloads/Movies`,
-  `Downloads/Shows`, `Movies`, `Shows` (default under `AurelMedia`); Alpine sees them under `/media` through proot binds.
+  `Downloads/Shows`, `Movies`, `Shows` (default under `AurelMedia`); the API names them under `/media`.
   A download's kind is decided before it starts (Discover: the title's type; Downloads tab: from the name).
-- `Organizer` + `OrganizerCore` file finished downloads into `Movies` and `Shows` with Jellyfin names, only after
-  qBittorrent rechecked every piece (`MediaEngine.verify`); copies are size-checked before the download is deleted.
+- `Organizer` + `OrganizerCore` file finished downloads into `Movies` and `Shows` with Jellyfin names; loose video files in
+  `Movies` and `Shows` get their own title folder too. `Library` looks up folders without an IMDb id and keeps what it
+  found (`identified.json`); the title keeps its id, so watch history stays. Copies are size-checked before the download is deleted.
   Every run is journaled for undo; replaced files go to `.aurel-trash/<run>/` for 7 days.
 - `SeriesTracker` + `SeriesCore` (series.json): monitored shows, Sonarr style. Every 30 min a show's episodes are read again (an
   aired, monitored, missing episode becomes wanted); a wanted episode is searched through the stream addons every 15 min until a
@@ -42,7 +43,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - `Updater` updates the app itself from this repository's releases; `UpdateJobService` (JobScheduler, every 6 h on the network the user chose)
   runs `Updater.autoDownload`: it stages the verified APK in `files/updates/` and notifies; installing always needs the user's confirmation.
 - `DownloadsCore` (links, states, rates, filters; pure) and `DownloadHub` (`MediaEngine.downloads`): the download manager
-  over aria2 (one batched `system.multicall` per poll) and qBittorrent. Screens: `DownloadsActivity` (list, add, limits),
+  over `Downloader`. Screens: `DownloadsActivity` (list, add, limits),
   `DownloadActivity` (one download). All hub calls block: run them off the UI thread.
 - `MediaNameCore` is checked against `ParserCorpusTest` (about 1,000 names from Sonarr's and GuessIt's tests, in
   `src/test/resources/corpus`); keep its pass rate from dropping.
@@ -50,4 +51,3 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 
 ## Checks
 - `./gradlew testDebugUnitTest lintDebug`.
-- Memory and CPU figures live in `app/src/main/assets/resources.json`; the README repeats them.

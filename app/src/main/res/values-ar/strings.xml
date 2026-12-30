@@ -25,11 +25,9 @@
 
     <!-- Bottom navigation. -->
     <string name="nav_overview">نظرة عامة</string>
-    <string name="nav_apps">التطبيقات</string>
     <string name="nav_settings">الإعدادات</string>
 
     <!-- Activity labels in the launcher, recents and the share sheet. -->
-    <string name="label_apps">التطبيقات</string>
     <string name="label_settings">الإعدادات</string>
     <string name="label_lock">Aurel</string>
 
@@ -44,8 +42,6 @@
     <string name="home_storage">التخزين</string>
     <string name="home_network">الشبكة</string>
     <string name="home_services">الخدمات</string>
-    <string name="home_no_services">لا توجد خدمات تعمل</string>
-    <string name="home_no_services_body">سيظهر هنا عميل التنزيل بعد تشغيل الخادم.</string>
     <string name="home_service_logs">سجلات الخدمات</string>
     <string name="home_service_logs_body">آخر نشاط لكل خدمة</string>
     <string name="home_offline">غير متصل</string>
@@ -56,12 +52,7 @@
     <string name="home_connect_wifi">اتصل بالواي فاي للحصول على العنوان.</string>
     <string name="home_stop_title">إيقاف الخادم؟</string>
     <string name="home_stop_body">ستتوقف تطبيقاتك حتى تشغّله من جديد.</string>
-    <string name="home_logs_all">كل الخدمات</string>
-    <string name="home_logs_choose">اختر خدمة لعرض آخر مخرجاتها.</string>
     <string name="home_no_activity">لا يوجد نشاط بعد. شغّل الخادم لعرض سجلات الخدمات.</string>
-    <string name="home_no_output">لا توجد مخرجات بعد.</string>
-    <string name="home_recent_output">آخر المخرجات</string>
-    <string name="home_restarting">جارٍ إعادة تشغيل %1$s…</string>
     <string name="home_too_warm">حرارة مرتفعة</string>
     <string name="home_on_battery">على البطارية</string>
     <string name="home_charging">جارٍ الشحن</string>
@@ -72,34 +63,13 @@
     <string name="home_load_spoken">%1$s بالمئة</string>
     <string name="home_free_of">متاح من %1$s</string>
     <string name="home_network_spoken">تنزيل %1$s، رفع %2$s</string>
-    <string name="home_summary_running">تعمل %1$d من %2$d</string>
-    <string name="home_summary_retrying">إعادة المحاولة: %1$d</string>
-    <string name="home_summary_none">لا توجد خدمات مفعّلة</string>
     <string name="home_summary_preparing">جارٍ تجهيز الخدمات…</string>
+    <string name="home_summary_on">الخادم يعمل</string>
     <string name="home_summary_off">التطبيقات والاتصالات متوقفة</string>
-    <plurals name="home_restarts_short">
-        <item quantity="zero">%1$d إعادة تشغيل</item>
-        <item quantity="one">%1$d إعادة تشغيل</item>
-        <item quantity="two">%1$d إعادة تشغيل</item>
-        <item quantity="few">%1$d إعادات تشغيل</item>
-        <item quantity="many">%1$d إعادة تشغيل</item>
-        <item quantity="other">%1$d إعادة تشغيل</item>
-    </plurals>
 
-    <plurals name="home_restarted_since">
-        <item quantity="zero">أُعيد تشغيلها %1$d مرة منذ بدء الخادم.</item>
-        <item quantity="one">أُعيد تشغيلها %1$d مرة منذ بدء الخادم.</item>
-        <item quantity="two">أُعيد تشغيلها %1$d مرة منذ بدء الخادم.</item>
-        <item quantity="few">أُعيد تشغيلها %1$d مرات منذ بدء الخادم.</item>
-        <item quantity="many">أُعيد تشغيلها %1$d مرة منذ بدء الخادم.</item>
-        <item quantity="other">أُعيد تشغيلها %1$d مرة منذ بدء الخادم.</item>
-    </plurals>
 
     <!-- Service states and names shared by Overview and Settings. -->
-    <string name="state_running">يعمل</string>
     <string name="state_starting">قيد البدء</string>
-    <string name="state_stopped">متوقف</string>
-    <string name="state_retrying">يعيد المحاولة</string>
     <!-- \u200F (right-to-left mark) makes the pair read "SSH and SFTP" from the right. -->
 
     <!-- App lock screen. -->
@@ -124,8 +94,6 @@
     <string name="settings_start_on_boot">التشغيل عند إقلاع الهاتف</string>
     <string name="settings_start_on_boot_body">إعادة تشغيل الخادم عند إعادة تشغيل هذا الهاتف</string>
     <string name="settings_services">الاتصالات</string>
-    <string name="settings_dns">خوادم DNS للتطبيقات</string>
-    <string name="settings_dns_body">يحل مشكلة فشل تثبيت التطبيقات بسبب أخطاء DNS</string>
     <string name="settings_app_lock">قفل التطبيق</string>
     <string name="settings_app_lock_body">طلب رمز PIN قبل أن يتمكن أي شخص من فتح Aurel على هذا الهاتف.</string>
     <string name="settings_pin_lock">القفل برمز PIN</string>
@@ -163,12 +131,6 @@
     <string name="settings_battery_action">اسمح به ليستمر خادمك في العمل والشاشة مطفأة</string>
     <string name="settings_allowed">مسموح</string>
     <string name="settings_action_needed">مطلوب إجراء</string>
-    <string name="settings_dns_sheet_body">إذا فشل تثبيت التطبيقات بأخطاء DNS (\"could not resolve host\" أو \"temporary error\")، فقد لا يعمل DNS شبكتك داخل التطبيقات. اضبط خوادم عامة هنا.</string>
-    <string name="settings_dns_servers">خوادم DNS</string>
-    <string name="settings_dns_support">حتى ثلاثة عناوين IP تفصل بينها فاصلة إنجليزية (,). اتركه فارغًا للإعداد التلقائي.</string>
-    <string name="settings_dns_error">أدخل حتى ثلاثة عناوين IP، مثل 1.1.1.1, 9.9.9.9</string>
-    <string name="settings_dns_auto_saved">تُستخدم خوادم DNS الخاصة بشبكتك</string>
-    <string name="settings_dns_saved">التطبيقات تستخدم الآن %1$s</string>
     <string name="settings_set_pin">تعيين رمز PIN</string>
     <string name="settings_pin_sheet_body">استخدم من 4 إلى 8 أرقام. ستحتاج إليه لفتح Aurel على هذا الهاتف.</string>
     <string name="settings_current_pin">رمز PIN الحالي</string>
@@ -227,7 +189,7 @@
     <string name="title_streams_from">%1$d مصدراً من %2$d إضافات</string>
     <string name="title_best">الأنسب</string>
     <string name="title_not_downloadable">لا يمكن تنزيله</string>
-    <string name="title_not_downloadable_body">هذا المصدر ليس تورنت يقبله عميلك. ثبّت aria2 أو اختر تورنت.</string>
+    <string name="title_not_downloadable_body">هذا المصدر ليس تورنت ولا رابط ملف مباشر. اختر غيره.</string>
     <string name="title_no_addons">لا توجد إضافة مصادر. أضف واحدة من الإعدادات ثم الإضافات</string>
     <string name="title_no_streams">لم يُعثر على مصادر لهذا العنوان.</string>
     <string name="lib_log">سجل المنظّم</string>
@@ -236,8 +198,6 @@
     <string name="lib_server_off">الخادم متوقف</string>
     <string name="lib_server_off_body">شغّله للتنزيل والتنظيم.</string>
     <string name="lib_counts">الأفلام: %1$d · المسلسلات: %2$d · المتاح %3$s</string>
-    <string name="lib_no_client">ثبّت qBittorrent أو aria2 من التطبيقات للتنزيل من اكتشف.</string>
-    <string name="lib_client_down">%1$s لا يستجيب. شغّل الخادم أو راجع سجله.</string>
     <string name="lib_last_error">فشلت آخر عملية: %1$s</string>
     <string name="lib_whole_show">المسلسل كاملاً</string>
     <string name="lib_state_downloading">جارٍ التنزيل</string>
@@ -337,8 +297,6 @@
     <string name="lib_max_size_sheet">0 لعدم وجود حد.</string>
     <string name="lib_gb">غ.ب</string>
     <string name="lib_size_error">استخدم من 0 إلى 500</string>
-    <string name="lib_client">عميل التورنت</string>
-    <string name="lib_client_auto">تلقائي</string>
     <string name="lib_stremio">إضافة مكتبة Stremio</string>
     <string name="lib_stremio_body">شغّل المكتبة المنظّمة في Stremio على أي جهاز بالمنزل مع ترجماتها.</string>
     <string name="lib_stremio_on">تفعيل</string>
@@ -360,7 +318,6 @@
     <string name="settings_media">مكتبة الوسائط</string>
     <string name="org_title">الاستيراد</string>
     <string name="settings_addons_body">إضافات Stremio وNuvio: المصادر والترجمة والقوائم</string>
-    <string name="settings_apps_body">qBittorrent وaria2</string>
     <string name="addons_title">الإضافات</string>
     <string name="addons_body">أضف إضافات Stremio أو Nuvio برابطها. تُصنَّف حسب ما تقدمه.</string>
     <string name="addons_add">إضافة إضافة</string>
@@ -400,9 +357,9 @@
     <string name="dl_add">إضافة تنزيل</string>
     <string name="dl_more">الطابور والحدود</string>
     <string name="dl_links">الروابط</string>
-    <string name="dl_links_help">رابط في كل سطر: روابط الويب (http وhttps وftp وsftp) أو روابط magnet أو روابط .torrent و.metalink أو بصمة التورنت (info hash).</string>
+    <string name="dl_links_help">رابط في كل سطر: روابط الويب (http وhttps) أو روابط magnet أو روابط .torrent أو بصمة التورنت (info hash).</string>
     <string name="dl_paste">لصق من الحافظة</string>
-    <string name="dl_file">اختيار ملف .torrent أو .metalink</string>
+    <string name="dl_file">اختيار ملف .torrent</string>
     <string name="dl_folder">حفظ في</string>
     <string name="dl_folder_auto">تلقائي (فلم أو مسلسل حسب الاسم)</string>
     <string name="dl_folder_downloads">التنزيلات (ملفات أخرى)</string>
@@ -440,11 +397,6 @@
     <string name="dl_empty">لا توجد تنزيلات بعد</string>
     <string name="dl_empty_body">الصق رابطاً أو magnet لتبدأ. الملفات المباشرة والتورنت تُدار من المكان نفسه.</string>
     <string name="dl_empty_filter">لا شيء هنا</string>
-    <string name="dl_no_engine">لا يوجد محرك تنزيل مثبّت</string>
-    <string name="dl_no_engine_body">يحمّل aria2 ملفات التورنت والملفات العادية عبر http وhttps وftp وsftp. ثبّته لتبدأ.</string>
-    <string name="dl_install">تثبيت aria2</string>
-    <string name="dl_installing">جارٍ تثبيت aria2 في الخلفية.</string>
-    <string name="dl_engine_down">%1$s غير شغّال. شغّل الخادم لتستخدمه.</string>
     <string name="dl_connecting">جارٍ الاتصال بمحرك التنزيل…</string>
     <string name="dl_st_active">جارٍ التنزيل</string>
     <string name="dl_st_waiting">في الطابور</string>
@@ -718,10 +670,7 @@
     <string name="backup_bad_file">تعذّرت قراءة النسخة الاحتياطية. الحد الأقصى 16 ميغابايت.</string>
     <string name="dl_confirm_file">هل تريد إضافة الملف المرسل من تطبيق آخر إلى قائمة التنزيلات؟</string>
     <string name="lib_state_partial">أُضيف جزئيًا</string>
-    <string name="err_no_client">ثبّت qBittorrent أو aria2 أولاً من صفحة التطبيقات</string>
-    <string name="err_client_off">%1$s لا يعمل. شغّل الخادم ثم أعد المحاولة</string>
     <string name="err_nothing_to_download">لا يوجد في هذا المصدر ما يمكن تنزيله</string>
-    <string name="err_direct_needs_aria2">الروابط المباشرة تحتاج aria2: ثبّته أو اختر تورنت</string>
     <string name="err_already_downloading">قيد التنزيل بالفعل: %1$s</string>
     <string name="err_addons_offline">تعذر الوصول إلى أي إضافة مصادر. تحقق من اتصال الإنترنت</string>
     <string name="err_no_pack">لا توجد حزمة موسم تناسب إعدادات الجودة</string>
@@ -737,8 +686,6 @@
     <string name="reason_sample">لا يحتوي إلا على عينة</string>
     <string name="reason_lower">في المكتبة نسخة أفضل</string>
     <string name="reason_duplicate">هذه النسخة موجودة في المكتبة</string>
-    <string name="app_qbittorrent">ينزّل التورنت إلى مجلد المكتبة ويواصل مشاركته.</string>
-    <string name="app_aria2">ينزّل التورنت والملفات العادية بعدة اتصالات، وبذاكرة نحو 10 م.ب.</string>
     <string name="addons_configure">فتح صفحة إعدادات الإضافة</string>
     <string name="addons_configure_body">اختر ما تريد هناك ثم اضغط Install: يفتح Aurel ويضيف العنوان الجديد.</string>
     <string name="addons_failing">لا تستجيب: %1$s</string>
@@ -862,51 +809,9 @@
         <item quantity="many">جارٍ البحث عن %1$d عنواناً</item>
         <item quantity="other">جارٍ البحث عن %1$d عنوان</item>
     </plurals>
-    <string name="apps_check">البحث عن تحديثات</string>
-    <string name="apps_checking">جارٍ البحث عن تحديثات…</string>
-    <string name="apps_check_failed">تعذّر البحث عن تحديثات: %1$s</string>
-    <string name="apps_activity">سجل التثبيت</string>
-    <string name="apps_update_all">تحديث الكل</string>
-    <string name="apps_update">تحديث</string>
-    <string name="apps_update_ask">تحديث %1$s؟</string>
-    <string name="apps_update_body">تبقى الإعدادات والبيانات، ويُعاد التشغيل بعد انتهاء التحديث.</string>
-    <string name="apps_updates_ready">تحديثات التطبيقات جاهزة</string>
-    <string name="apps_memory">الذاكرة %1$s</string>
-    <string name="apps_port">المنفذ %1$d</string>
-    <string name="apps_install">تثبيت</string>
-    <string name="apps_installing">جارٍ تثبيت %1$s. يمكنك مغادرة هذه الشاشة.</string>
-    <string name="apps_open">فتح</string>
-    <string name="apps_no_browser">ثبّت متصفحاً لفتحه</string>
-    <string name="apps_manage">إدارة</string>
-    <string name="apps_working">قيد التنفيذ…</string>
-    <string name="apps_not_installed">غير مثبّت</string>
-    <string name="apps_installed">مثبّت</string>
-    <string name="apps_count">%1$d من %2$d مثبّتة</string>
-    <string name="apps_job_failed">%1$s: لم يكتمل</string>
-    <string name="apps_turned_off">أُوقف %1$s، ويبقى مثبّتاً.</string>
-    <string name="apps_turned_on">جارٍ تشغيل %1$s…</string>
-    <string name="apps_wait">انتظر انتهاء العملية الجارية</string>
-    <string name="apps_install_first">ثبّت تطبيقاً أولاً</string>
-    <string name="apps_run">تشغيل هذا التطبيق</string>
-    <string name="apps_run_body">عند الإيقاف يبقى مثبّتاً دون أن يعمل</string>
-    <string name="apps_current">%1$s، أحدث إصدار</string>
-    <string name="apps_reset">إعادة الضبط</string>
-    <string name="apps_reset_body">البدء من جديد كأنه مثبّت للتو</string>
-    <string name="apps_reset_ask">إعادة ضبط %1$s؟</string>
-    <string name="apps_reset_confirm">تُحذف إعداداته وحساباته وقاعدة بياناته، وتبقى ملفات الوسائط.</string>
-    <string name="apps_remove_body">تبقى ملفات الوسائط.</string>
-    <string name="apps_remove_data">حذف إعداداته وقاعدة بياناته أيضاً</string>
-    <string name="apps_qbit_login">دخول صفحة الويب: admin / %1$s. تتغيّر كلمة المرور مع كل تشغيل حتى تضع واحدة خاصة بك من خياراته.</string>
-    <string name="job_installing">تثبيت %1$s</string>
-    <string name="job_updating">تحديث %1$s</string>
-    <string name="job_resetting">إعادة ضبط %1$s</string>
-    <string name="job_removing">إزالة %1$s</string>
-    <string name="notice_trouble">%1$s يتوقف باستمرار</string>
     <string name="state_channel">الخادم</string>
     <string name="steps_title">البداية</string>
     <string name="steps_body">خطوات قليلة، ثم يبحث Aurel وينزّل وينظّم بدلاً عنك.</string>
-    <string name="steps_client">تثبيت عميل تنزيل</string>
-    <string name="steps_client_body">aria2 هو الأخف، وqBittorrent أغنى بالخيارات</string>
     <string name="steps_addon">إضافة مصدر</string>
     <string name="steps_addon_body">إضافة Stremio تسرد النسخ المتاحة ويبحث فيها Aurel بدلاً عنك</string>
     <string name="steps_files">السماح بالوصول إلى الملفات</string>

@@ -59,8 +59,6 @@ class OrganizerActivity : MobileActivity() {
             ServerService.start(this); ui.postDelayed({ refresh() }, 1500)
         }.view, design.lp(bottom = Space.SM))
         val notes = mutableListOf<String>()
-        if (!o.optBoolean("hasClient")) notes += getString(R.string.lib_no_client)
-        for (client in o.objects("clients")) if (!client.optBoolean("running")) notes += getString(R.string.lib_client_down, if (client.optString("id") == "aria2") "aria2" else "qBittorrent")
         o.getJSONObject("organizer").optString("lastError").takeIf { it.isNotEmpty() && it != "null" }?.let { notes += getString(R.string.lib_last_error, it) }
         for (n in notes) live.addView(design.banner(Tone.Warning, Icon.Alert, n).view, design.lp(bottom = Space.SM))
 

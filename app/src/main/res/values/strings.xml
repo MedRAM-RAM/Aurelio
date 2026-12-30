@@ -25,11 +25,9 @@
 
     <!-- Bottom navigation. -->
     <string name="nav_overview">Overview</string>
-    <string name="nav_apps">Apps</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Activity labels in the launcher, recents and the share sheet. -->
-    <string name="label_apps">Apps</string>
     <string name="label_settings">Settings</string>
     <string name="label_lock">Aurel</string>
 
@@ -44,8 +42,6 @@
     <string name="home_storage">Storage</string>
     <string name="home_network">Network</string>
     <string name="home_services">Services</string>
-    <string name="home_no_services">No services running</string>
-    <string name="home_no_services_body">Your download client appears here once the server starts.</string>
     <string name="home_service_logs">Service logs</string>
     <string name="home_service_logs_body">Recent activity from every service</string>
     <string name="home_offline">Offline</string>
@@ -56,12 +52,7 @@
     <string name="home_connect_wifi">Connect to Wi-Fi to get the address.</string>
     <string name="home_stop_title">Stop your server?</string>
     <string name="home_stop_body">Your apps stop until you start it again.</string>
-    <string name="home_logs_all">All services</string>
-    <string name="home_logs_choose">Choose a service to see its recent output.</string>
     <string name="home_no_activity">No activity yet. Start the server to see service logs.</string>
-    <string name="home_no_output">No output yet.</string>
-    <string name="home_recent_output">Recent output</string>
-    <string name="home_restarting">Restarting %1$s…</string>
     <string name="home_too_warm">Too warm</string>
     <string name="home_on_battery">On battery</string>
     <string name="home_charging">Charging</string>
@@ -72,26 +63,13 @@
     <string name="home_load_spoken">%1$s percent</string>
     <string name="home_free_of">free of %1$s</string>
     <string name="home_network_spoken">download %1$s, upload %2$s</string>
-    <string name="home_summary_running">%1$d of %2$d services</string>
-    <string name="home_summary_retrying">%1$d retrying</string>
-    <string name="home_summary_none">No services enabled</string>
     <string name="home_summary_preparing">Preparing services…</string>
+    <string name="home_summary_on">The server is running</string>
     <string name="home_summary_off">Apps and connections are off</string>
-    <plurals name="home_restarts_short">
-        <item quantity="one">%1$d restart</item>
-        <item quantity="other">%1$d restarts</item>
-    </plurals>
 
-    <plurals name="home_restarted_since">
-        <item quantity="one">Restarted %1$d time since the server started.</item>
-        <item quantity="other">Restarted %1$d times since the server started.</item>
-    </plurals>
 
     <!-- Service states and names shared by Overview and Settings. -->
-    <string name="state_running">Running</string>
     <string name="state_starting">Starting</string>
-    <string name="state_stopped">Stopped</string>
-    <string name="state_retrying">Retrying</string>
 
     <!-- App lock screen. -->
     <string name="lock_title">Aurel is locked</string>
@@ -115,8 +93,6 @@
     <string name="settings_start_on_boot">Start on boot</string>
     <string name="settings_start_on_boot_body">Bring the server back when this phone restarts</string>
     <string name="settings_services">Connections</string>
-    <string name="settings_dns">App DNS servers</string>
-    <string name="settings_dns_body">Fixes app installs that fail with DNS errors</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_body">Ask for a PIN before anyone can open Aurel on this phone.</string>
     <string name="settings_pin_lock">PIN lock</string>
@@ -150,12 +126,6 @@
     <string name="settings_battery_action">Allow it so your server keeps running with the screen off</string>
     <string name="settings_allowed">Allowed</string>
     <string name="settings_action_needed">Action needed</string>
-    <string name="settings_dns_sheet_body">If installing apps fails with DNS errors (\"could not resolve host\", \"temporary error\"), your network\'s DNS may not work inside apps. Set public servers here.</string>
-    <string name="settings_dns_servers">DNS servers</string>
-    <string name="settings_dns_support">Up to three IP addresses, separated by commas. Leave empty for automatic.</string>
-    <string name="settings_dns_error">Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9</string>
-    <string name="settings_dns_auto_saved">Using your network\'s DNS servers</string>
-    <string name="settings_dns_saved">Apps now use %1$s</string>
     <string name="settings_set_pin">Set a PIN</string>
     <string name="settings_pin_sheet_body">Use 4 to 8 digits. You\'ll need it to open Aurel on this phone.</string>
     <string name="settings_current_pin">Current PIN</string>
@@ -214,7 +184,7 @@
     <string name="title_streams_from">%1$d streams from %2$d addons</string>
     <string name="title_best">Best match</string>
     <string name="title_not_downloadable">can\'t download</string>
-    <string name="title_not_downloadable_body">This stream isn\'t a torrent your client can take. Install aria2 or pick a torrent.</string>
+    <string name="title_not_downloadable_body">This stream is neither a torrent nor a direct file link. Pick another one.</string>
     <string name="title_no_addons">No stream addon is installed. Add one in Settings, under Addons</string>
     <string name="title_no_streams">No streams found for this title.</string>
     <string name="lib_log">Organizer log</string>
@@ -223,8 +193,6 @@
     <string name="lib_server_off">The server is off</string>
     <string name="lib_server_off_body">Start it to download and organize.</string>
     <string name="lib_counts">Movies: %1$d · Shows: %2$d · %3$s free</string>
-    <string name="lib_no_client">Install qBittorrent or aria2 in Apps to download from Discover.</string>
-    <string name="lib_client_down">%1$s isn\'t answering. Start the server, or check its log.</string>
     <string name="lib_last_error">The last run failed: %1$s</string>
     <string name="lib_whole_show">Whole show</string>
     <string name="lib_state_downloading">Downloading</string>
@@ -316,8 +284,6 @@
     <string name="lib_max_size_sheet">0 for no limit.</string>
     <string name="lib_gb">GB</string>
     <string name="lib_size_error">Use 0 to 500</string>
-    <string name="lib_client">Torrent client</string>
-    <string name="lib_client_auto">Automatic</string>
     <string name="lib_stremio">Stremio library addon</string>
     <string name="lib_stremio_body">Play the organized library in Stremio on any device at home, with its own subtitles.</string>
     <string name="lib_stremio_on">Turn on</string>
@@ -339,7 +305,6 @@
     <string name="settings_media">Media library</string>
     <string name="org_title">Imports</string>
     <string name="settings_addons_body">Stremio and Nuvio addons: sources, subtitles, catalogs</string>
-    <string name="settings_apps_body">qBittorrent, aria2</string>
     <string name="addons_title">Addons</string>
     <string name="addons_body">Add Stremio or Nuvio addons by their link. They are sorted by what they give.</string>
     <string name="addons_add">Add addon</string>
@@ -379,9 +344,9 @@
     <string name="dl_add">Add download</string>
     <string name="dl_more">Queue and limits</string>
     <string name="dl_links">Links</string>
-    <string name="dl_links_help">One per line: web links (http, https, ftp, sftp), magnet links, .torrent and .metalink links, or a torrent\'s info hash.</string>
+    <string name="dl_links_help">One per line: web links (http, https), magnet links, .torrent links, or a torrent\'s info hash.</string>
     <string name="dl_paste">Paste from clipboard</string>
-    <string name="dl_file">Choose a .torrent or .metalink file</string>
+    <string name="dl_file">Choose a .torrent file</string>
     <string name="dl_folder">Save to</string>
     <string name="dl_folder_auto">Automatic (movie or show, from the name)</string>
     <string name="dl_folder_downloads">Downloads (other files)</string>
@@ -419,11 +384,6 @@
     <string name="dl_empty">No downloads yet</string>
     <string name="dl_empty_body">Paste a link or a magnet to start. Direct files and torrents go through the same manager.</string>
     <string name="dl_empty_filter">Nothing here</string>
-    <string name="dl_no_engine">No download engine installed</string>
-    <string name="dl_no_engine_body">aria2 downloads torrents and ordinary files over http, https, ftp and sftp. Install it to start.</string>
-    <string name="dl_install">Install aria2</string>
-    <string name="dl_installing">Installing aria2 in the background.</string>
-    <string name="dl_engine_down">%1$s is not running. Start the server to use it.</string>
     <string name="dl_connecting">Connecting to the download engine…</string>
     <string name="dl_st_active">Downloading</string>
     <string name="dl_st_waiting">Queued</string>
@@ -697,10 +657,7 @@
     <string name="backup_bad_file">Could not read the backup. The maximum size is 16 MB.</string>
     <string name="dl_confirm_file">Add the file opened from another app to your downloads?</string>
     <string name="lib_state_partial">Partly filed</string>
-    <string name="err_no_client">Install qBittorrent or aria2 first, under Apps</string>
-    <string name="err_client_off">%1$s isn\'t running. Start the server, then try again</string>
     <string name="err_nothing_to_download">This stream has nothing to download</string>
-    <string name="err_direct_needs_aria2">Direct links need aria2: install it, or pick a torrent</string>
     <string name="err_already_downloading">Already downloading: %1$s</string>
     <string name="err_addons_offline">No stream addon could be reached. Check your internet connection</string>
     <string name="err_no_pack">No season pack fits your quality settings</string>
@@ -716,8 +673,6 @@
     <string name="reason_sample">It holds only a sample</string>
     <string name="reason_lower">The library already had a better copy</string>
     <string name="reason_duplicate">The library already had this copy</string>
-    <string name="app_qbittorrent">Downloads torrents into the library folder and keeps seeding them.</string>
-    <string name="app_aria2">Downloads torrents and ordinary files over several connections, with about 10 MB of memory.</string>
     <string name="addons_configure">Open its settings page</string>
     <string name="addons_configure_body">Choose there, then tap Install: Aurel opens and adds the new address.</string>
     <string name="addons_failing">Not answering: %1$s</string>
@@ -829,51 +784,9 @@
         <item quantity="one">Looking for %1$d title</item>
         <item quantity="other">Looking for %1$d titles</item>
     </plurals>
-    <string name="apps_check">Check for updates</string>
-    <string name="apps_checking">Checking for updates…</string>
-    <string name="apps_check_failed">Couldn\'t check for updates: %1$s</string>
-    <string name="apps_activity">Installation activity</string>
-    <string name="apps_update_all">Update all</string>
-    <string name="apps_update">Update</string>
-    <string name="apps_update_ask">Update %1$s?</string>
-    <string name="apps_update_body">Settings and data are kept. It restarts when the update is done.</string>
-    <string name="apps_updates_ready">App updates are ready</string>
-    <string name="apps_memory">memory %1$s</string>
-    <string name="apps_port">port %1$d</string>
-    <string name="apps_install">Install</string>
-    <string name="apps_installing">Installing %1$s. You can leave this screen.</string>
-    <string name="apps_open">Open</string>
-    <string name="apps_no_browser">Install a browser to open it</string>
-    <string name="apps_manage">Manage</string>
-    <string name="apps_working">Working…</string>
-    <string name="apps_not_installed">Not installed</string>
-    <string name="apps_installed">Installed</string>
-    <string name="apps_count">%1$d of %2$d installed</string>
-    <string name="apps_job_failed">%1$s: not finished</string>
-    <string name="apps_turned_off">%1$s is off. It stays installed.</string>
-    <string name="apps_turned_on">Turning %1$s on…</string>
-    <string name="apps_wait">Wait for the current job to finish</string>
-    <string name="apps_install_first">Install an app first</string>
-    <string name="apps_run">Run this app</string>
-    <string name="apps_run_body">Off: it stays installed but doesn\'t start</string>
-    <string name="apps_current">%1$s, the newest version</string>
-    <string name="apps_reset">Reset</string>
-    <string name="apps_reset_body">Start over like a fresh install</string>
-    <string name="apps_reset_ask">Reset %1$s?</string>
-    <string name="apps_reset_confirm">Its settings, accounts and database are deleted. Your media files stay.</string>
-    <string name="apps_remove_body">Your media files stay.</string>
-    <string name="apps_remove_data">Also delete its settings and database</string>
-    <string name="apps_qbit_login">Web page login: admin / %1$s. It changes at every start until you set your own in its options.</string>
-    <string name="job_installing">Installing %1$s</string>
-    <string name="job_updating">Updating %1$s</string>
-    <string name="job_resetting">Resetting %1$s</string>
-    <string name="job_removing">Removing %1$s</string>
-    <string name="notice_trouble">%1$s keeps stopping</string>
     <string name="state_channel">Server</string>
     <string name="steps_title">Get started</string>
     <string name="steps_body">A few steps, and Aurel finds, downloads and organizes for you.</string>
-    <string name="steps_client">Install a download client</string>
-    <string name="steps_client_body">aria2 is the lightest; qBittorrent does more</string>
     <string name="steps_addon">Add a source addon</string>
     <string name="steps_addon_body">A Stremio addon that lists releases; Aurel searches it for you</string>
     <string name="steps_files">Allow file access</string>

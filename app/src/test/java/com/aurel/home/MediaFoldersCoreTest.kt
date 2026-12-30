@@ -15,12 +15,10 @@ class MediaFoldersCoreTest {
         assertEquals("/sdcard/AurelMedia/Shows", d.shows.path)
         assertNull(d.conflict())
         // Everything sits where its parent puts it: one bind is enough.
-        assertEquals(listOf("/sdcard/AurelMedia" to "/media"), d.binds())
     }
 
     @Test fun pickedFoldersAreBoundAndMapped() {
         val d = MediaFoldersCore.layout(base, shows = File("/storage/USB/AurelMedia/Shows"), dlShows = File("/storage/SD/AurelMedia/Downloads/Shows"))
-        assertEquals(listOf("/sdcard/AurelMedia" to "/media", "/storage/SD/AurelMedia/Downloads/Shows" to "/media/Downloads/Shows", "/storage/USB/AurelMedia/Shows" to "/media/Shows"), d.binds())
         assertEquals("/storage/SD/AurelMedia/Downloads/Shows/X.S01/X.S01E01.mkv", d.hostPath("/media/Downloads/Shows/X.S01/X.S01E01.mkv"))
         assertEquals("/sdcard/AurelMedia/Downloads/Movies/Dune.mkv", d.hostPath("/media/Downloads/Movies/Dune.mkv"))
         assertEquals("/sdcard/AurelMedia/Downloads/Files/a.zip", d.hostPath("/media/Downloads/Files/a.zip"))

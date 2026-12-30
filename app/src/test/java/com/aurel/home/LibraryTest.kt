@@ -10,7 +10,7 @@ import java.io.IOException
 
 class LibraryTest {
     @get:Rule val tmp = TemporaryFolder()
-    private val library by lazy { Library { tmp.root.let { d -> MediaDirs(d, d, d, d, File(d, "Movies"), File(d, "Shows")) } } }
+    private val library by lazy { Library({ tmp.root.let { d -> MediaDirs(d, d, d, d, File(d, "Movies"), File(d, "Shows")) } }) }
     private fun file(path: String, bytes: Int = 10) = File(tmp.root, path).apply { parentFile!!.mkdirs(); writeBytes(ByteArray(bytes)) }
 
     @Test fun deletesAnEpisodeWithItsSubtitlesOnly() {

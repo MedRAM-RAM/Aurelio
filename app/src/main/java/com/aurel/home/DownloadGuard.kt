@@ -43,21 +43,20 @@ class DownloadGuard(private val ctx: Context, private val cfg: Config, paths: Pa
     fun freeAt(f: File): Long = generateSequence(f) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace ?: Long.MAX_VALUE
 
     /** One round over the torrents of the clients that answered ([online]). */
-    fun run(all: List<Torrent>, clients: List<TorrentClient>, online: Set<String>, now: Long) {
+    fun run(all: List<Torrent>, engine: Downloader, now: Long) {
         check(now)
         val wait = reason
-        val byId = clients.associateBy { it.id }
         val kept = held.peek()
         val changes = HashMap<String, String?>()
         for (t in all) {
-            val k = t.id; val client = byId[t.client] ?: continue
+            val k = t.id
             val was = kept.optString(k).ifEmpty { null }
             val file = t.files.firstOrNull { it.selected }?.path?.let { File(host(it)) }
             val free = if (file == null || t.complete) Long.MAX_VALUE else freeAt(file)
             val why = wait ?: SPACE.takeIf { free < LOW }
             val busy = !t.unavailable && !t.checking && !t.stopped && !t.waiting && (!t.complete || (wait != null && t.seeding))
             when {
-                was == null && why != null && busy -> if (runCatching { client.pause(t) }.isSuccess) {
+                was == null && why != null && busy -> if (runCatching { engine.pause(t.key) }.isSuccess) {
                     changes[k] = why
                     if (why == SPACE) {
                         log("Paused ${t.name}: only ${DownloadsCore.sizeText(free)} free")
@@ -66,11 +65,11 @@ class DownloadGuard(private val ctx: Context, private val cfg: Config, paths: Pa
                 }
                 was == USER -> if (wait == null) changes[k] = null
                 was != null && !t.stopped && !t.checking -> changes[k] = if (wait != null) USER else null
-                was != null && t.stopped && wait == null && free > ENOUGH -> if (runCatching { client.resume(t) }.isSuccess) changes[k] = null
+                was != null && t.stopped && wait == null && free > ENOUGH -> if (runCatching { engine.resume(t.key) }.isSuccess) changes[k] = null
             }
         }
         val present = all.map { it.id }.toSet()
-        for (k in kept.keys()) if (k.substringBefore(':') in online && k !in present) changes[k] = null
+        for (k in kept.keys()) if (k !in present) changes[k] = null
         if (changes.isNotEmpty()) held.edit { h: JSONObject -> changes.forEach { (k, v) -> if (v == null) h.remove(k) else h.put(k, v) } }
         if (held.peek().keys().asSequence().none { held.peek().optString(it) == SPACE }) spaceNoticed = false
     }

@@ -5,6 +5,11 @@ plugins {
 }
 
 dependencies {
+    // The torrent engine (libtorrent, BSD) with its ARM64 library; see Downloader.kt.
+    implementation("org.libtorrent4j:libtorrent4j:2.1.0-39")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")
+    // The same library for the computer the tests run on.
+    testImplementation("org.libtorrent4j:libtorrent4j-linux:2.1.0-39")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
@@ -41,7 +46,7 @@ android {
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 114
+        versionCode = 115
         versionName = "1.1.01"
     }
 
@@ -71,7 +76,7 @@ android {
         }
     }
 
-    // ARM64 phones only: one APK, and only arm64 binaries are built (native/build-all.sh arm64-v8a).
+    // ARM64 phones only: one APK, with libtorrent's ARM64 library.
     splits {
         abi {
             isEnable = !project.hasProperty("screenCheck")
@@ -81,17 +86,26 @@ android {
         }
     }
 
-    packaging {
-        jniLibs {
-            // The daemons are executables disguised as lib*.so. They must be extracted to
-            // nativeLibraryDir (the only exec-allowed location for targetSdk >= 29) and left unstripped.
-            useLegacyPackaging = true
-            keepDebugSymbols += "**/*.so"
-        }
-    }
+    // Compressed in the APK: a smaller download.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// libtorrent4j loads its desktop library from a path: unpack it from the test dependency.
+val torrentNative by tasks.registering(Copy::class) {
+    from({ configurations["debugUnitTestRuntimeClasspath"].filter { it.name.startsWith("libtorrent4j-linux") }.map(::zipTree) })
+    include("lib/x86_64/*.so")
+    into(layout.buildDirectory.dir("torrent-native"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(torrentNative)
+    // libtorrent4j installs its own SIGSEGV handler; a desktop JVM needs libjsig to keep its own working
+    // (Android chains signal handlers by itself).
+    val java = javaLauncher.get().metadata.installationPath.file("lib/libjsig.so").asFile
+    if (java.exists()) environment("LD_PRELOAD", java.path)
+    systemProperty("libtorrent4j.jni.path", layout.buildDirectory.file("torrent-native/lib/x86_64/libtorrent4j.so").get().asFile.path)
 }

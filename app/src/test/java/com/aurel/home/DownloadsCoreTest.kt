@@ -32,13 +32,10 @@ class DownloadsCoreTest {
         assertEquals(LinkType.MAGNET, DownloadsCore.linkType("magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=Ubuntu"))
         assertEquals(LinkType.INFO_HASH, DownloadsCore.linkType("c12fe1c06bba254a9dc9f519b335aa7c1367a88a"))
         assertEquals(LinkType.TORRENT_URL, DownloadsCore.linkType("https://example.org/files/a.torrent?token=1"))
-        assertEquals(LinkType.METALINK_URL, DownloadsCore.linkType("http://example.org/x.meta4"))
         assertEquals(LinkType.HTTP, DownloadsCore.linkType("https://example.org/movie.mkv"))
-        assertEquals(LinkType.FTP, DownloadsCore.linkType("ftp://example.org/pub/a.iso"))
-        assertEquals(LinkType.SFTP, DownloadsCore.linkType("sftp://example.org/a.iso"))
         assertEquals(LinkType.INVALID, DownloadsCore.linkType("hello world"))
         assertEquals(LinkType.INVALID, DownloadsCore.linkType("magnet:?dn=NoHash"))
-        assertEquals(Kind.TORRENT, DownloadsCore.kindOf(LinkType.MAGNET)); assertEquals(Kind.HTTP, DownloadsCore.kindOf(LinkType.FTP))
+        assertEquals(Kind.TORRENT, DownloadsCore.kindOf(LinkType.MAGNET)); assertEquals(Kind.HTTP, DownloadsCore.kindOf(LinkType.HTTP))
     }
 
     @Test fun pastedTextBecomesLinks() {
@@ -61,18 +58,6 @@ class DownloadsCoreTest {
         assertNull(DownloadsCore.safeFileName(" .. "))
     }
 
-    @Test fun statesOfBothClients() {
-        assertEquals(State.ACTIVE, DownloadsCore.ariaState("active", false))
-        assertEquals(State.SEEDING, DownloadsCore.ariaState("active", true))
-        assertEquals(State.METADATA, DownloadsCore.ariaState("active", false, hasMetadata = false))
-        assertEquals(State.CHECKING, DownloadsCore.ariaState("active", false, verifying = true))
-        assertEquals(State.ERROR, DownloadsCore.ariaState("error", false))
-        assertEquals(State.PAUSED, DownloadsCore.qbitState("stoppedDL"))
-        assertEquals(State.COMPLETE, DownloadsCore.qbitState("pausedUP"))
-        assertEquals(State.SEEDING, DownloadsCore.qbitState("stalledUP"))
-        assertEquals(State.ACTIVE, DownloadsCore.qbitState("stalledDL"))
-        assertEquals(State.ERROR, DownloadsCore.qbitState("missingFiles"))
-    }
 
     @Test fun foldersStayUnderMedia() {
         assertEquals("/media/Downloads/Movies", DownloadsCore.cleanDir("/media/Downloads/Movies/"))

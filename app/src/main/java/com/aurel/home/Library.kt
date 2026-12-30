@@ -1,15 +1,26 @@
 package com.aurel.home
 
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * The library on disk, read once and shared by the trackers, the screens and the Stremio addon. It is read
  * again after Aurel changes something ([changed]) and every few minutes for what was changed elsewhere;
  * what a file name means is remembered, so reading again only lists folders.
+ *
+ * A folder without an IMDb id is looked up by its name ([identify], in the background) and then has its
+ * pictures and details like any other. Nothing is renamed, and the title keeps its id, so what was
+ * watched stays.
+ *
+ * @param found where what was looked up is remembered; misses are tried again after a week.
  */
-class Library(private val dirs: () -> MediaDirs) {
+class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = null,
+              private val identify: ((type: String, name: String, year: Int?) -> Triple<String, String, Int?>?)? = null) {
+    private val lookups = Executors.newSingleThreadExecutor { r -> Thread(r, "identify").apply { isDaemon = true } }
+    private val asked = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var cache: Triple<Long, MediaDirs, List<LibraryIndex.Item>>? = null
     private val names = ConcurrentHashMap<String, List<String>>()
 
@@ -21,9 +32,38 @@ class Library(private val dirs: () -> MediaDirs) {
         return synchronized(this) {
             cache?.takeIf { System.currentTimeMillis() - it.first < maxAgeMs && it.second == d }?.third ?: run {
                 val at = System.currentTimeMillis()
-                LibraryIndex.scan(d.movies, d.shows) { f -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }.also { cache = Triple(at, d, it) }
+                LibraryIndex.scan(d.movies, d.shows) { f -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }.let(::named).also { cache = Triple(at, d, it) }
             }
         }
+    }
+
+    private fun named(items: List<LibraryIndex.Item>): List<LibraryIndex.Item> {
+        val store = found ?: return items
+        val known = store.peek()
+        val missing = mutableListOf<Pair<String, LibraryIndex.Item>>()
+        val out = items.map { item ->
+            if (item.imdb != null) return@map item
+            val key = item.type + ":" + MediaNameCore.normalize(item.name) + ":" + (item.year ?: "")
+            val hit = known.optJSONObject(key)
+            if (hit == null || (!hit.has("id") && System.currentTimeMillis() - hit.optLong("at") > RETRY)) missing += key to item
+            val id = hit?.optString("id").orEmpty()
+            if (id.isEmpty()) item else item.copy(imdb = id, name = hit!!.optString("name"), year = hit.optInt("year").takeIf { it > 0 } ?: item.year)
+        }
+        val ask = identify ?: return out
+        for ((key, item) in missing) if (asked.add(key)) lookups.execute {
+            // Offline: nothing is written, and it is asked again at the next reading.
+            runCatching {
+                val match = ask(item.type, item.name, item.year)
+                store.edit { s ->
+                    s.put(key, JSONObject().put("at", System.currentTimeMillis()).apply {
+                        if (match != null) put("id", match.first).put("name", match.second).put("year", match.third ?: 0)
+                    })
+                }
+                if (match != null) changed()
+            }
+            asked.remove(key)
+        }
+        return out
     }
 
     fun find(type: String, id: String, name: String = "", year: Int? = null): LibraryIndex.Item? = LibraryIndex.find(items(), type, id, name, year)
@@ -59,4 +99,6 @@ class Library(private val dirs: () -> MediaDirs) {
         changed()
         return to
     }
+
+    private companion object { const val RETRY = 7L * 86_400_000 }
 }
