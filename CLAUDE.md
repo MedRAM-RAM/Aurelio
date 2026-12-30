@@ -3,16 +3,36 @@
 Read AGENTS.md first.
 
 ## Releases
-- `.github/workflows/build.yml` runs the unit tests and lint, builds the signed arm64 APK and publishes a pre-release
-  `v<versionName>` (asset `aurel-<version>-arm64-v8a.apk` + `.sha256`) on pushes to `main`, `ccr-*`,
-  `claude/**` and `feature/**`. The in-app updater only looks at `v*` tags and that asset name.
-- Always bump `versionCode` and `versionName` in `app/build.gradle.kts` before a build, and replace
-  `RELEASE_NOTES.md` with `What's new in <version>` and only that version's changes.
+- `.github/workflows/build.yml` runs the unit tests and lint on every push. A signed release `v<versionName>`
+  (asset `aurel-<version>-arm64-v8a.apk` + `.sha256`) is published from `main` only. The in-app updater only looks
+  at `v*` tags and that asset name. `[debug]` in the commit message publishes `debug-<version>`.
+- Signing: secrets `AUREL_KEYSTORE_BASE64`, `AUREL_KEYSTORE_PASSWORD`, `AUREL_KEY_ALIAS`, `AUREL_KEY_PASSWORD`.
+  Without them `main` only makes a draft with an unsigned APK, and nothing is published until it is signed with the
+  owner's key. Never commit a real key (the repository is public).
+- Always bump `versionCode` and `versionName` in `app/build.gradle.kts` before a build.
+- **Release notes = only this release's app changes**, in English only, in `RELEASE_NOTES.md` as
+  `What's new in <version>`; add the same to `CHANGELOG.md`. Never include site, deployment or admin changes.
 - After pushing, wait for the run, check it succeeded and give the user
-  https://github.com/MedRAM-RAM/YtsTor/releases and the APK size.
-- Signing: secrets `AUREL_KEYSTORE_BASE64`, `AUREL_KEYSTORE_PASSWORD`, `AUREL_KEY_ALIAS`,
-  `AUREL_KEY_PASSWORD`; without them the public `app/debug.keystore` signs the build. Never commit a
-  real key (the repository is public).
+  https://github.com/MedRAM-RAM/YtsTor/releases and the APK size. Never offer a CI artifact as the way to get the app.
+- While an update downloads, the app shows that it is downloading.
+
+## Security and CI
+- Third-party GitHub Actions are pinned to a commit SHA with the tag as a comment; never `@v4`-style tags.
+- Keys, tokens and passwords never appear in a URL the app logs, or in a log line.
+- Never skip or disable a test to get a build through.
+
+## Skills
+- On every code, Gradle, test, UI or CI task, load `.claude/skills/android-dev-standards` first. It routes to the
+  right skill and lists the checks to run.
+- Sources and pins: `docs/CLAUDE_SKILLS.md`. Do not edit vendored skills in place.
+- Design: `impeccable` leads any UI change; `genjutsu` (`cast`, `paint`) adds craft. The `unprompted*` skills apply to
+  any UI or copy change (mode `during`, `.unpromptedrc.json`). The app's own look wins over every skill, and no new
+  library or download comes in without the owner's yes.
+
+## "Merge and publish as stable" (owner's standing order)
+When the owner says "ادمج وانشر كمستقر" / "merge and publish as stable", merge **every branch** worked on since the
+last stable build into `main` (check all remote branches with `git cherry` / `git log main..<branch>`; port the content
+when a branch is too old to merge), then publish the stable release from `main`. Never leave earlier branch work out.
 
 ## Working here
 - Kotlin only. Compile and test: `./gradlew :app:testDebugUnitTest` (set `sdk.dir` in `local.properties`).
