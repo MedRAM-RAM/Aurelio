@@ -24,7 +24,8 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
     @Volatile private var cache: Triple<Long, MediaDirs, List<LibraryIndex.Item>>? = null
     private val names = ConcurrentHashMap<String, List<String>>()
 
-    fun changed() { cache = null }
+    /** Waits for a reading in progress, so that what it read before the change is not kept. */
+    @Synchronized fun changed() { cache = null }
 
     fun items(maxAgeMs: Long = 5 * 60_000): List<LibraryIndex.Item> {
         val d = dirs()
