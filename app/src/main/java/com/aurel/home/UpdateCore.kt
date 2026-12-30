@@ -9,13 +9,15 @@ import org.json.JSONObject
 internal object UpdateCore {
     private val tagPattern = Regex("""v[0-9]+(?:\.[0-9]+){1,3}(?:-[A-Za-z0-9.-]+)?""")
 
+    private val beta = Regex("""^v[1-9]\d*\.\d+\.\d{2,}$""")
+
     fun allowed(mode: String, wifi: Boolean, metered: Boolean) =
         mode == "any" || (mode == "wifi" && wifi && !metered)
 
     fun asset(release: JSONObject, abi: String, stableOnly: Boolean): JSONObject? {
         val tag = release.optString("tag_name")
         if (!tagPattern.matches(tag) || release.optBoolean("draft")) return null
-        if (stableOnly && (release.optBoolean("prerelease") || '-' in tag)) return null
+        if (stableOnly && (release.optBoolean("prerelease") || '-' in tag || beta.containsMatchIn(tag))) return null
         val assets = release.optJSONArray("assets") ?: return null
         val name = "aurel-${tag.removePrefix("v")}"
         for (variant in listOf(abi, "universal")) {
