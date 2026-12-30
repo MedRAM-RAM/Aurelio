@@ -26,21 +26,9 @@ class Request(
     /** Request body, read on demand so uploads can stream it with [bodyTo] instead. */
     private val input: InputStream,
     val length: Long,
-    val remote: String,
-    /** On the cluster port: the SHA-256 fingerprint of the certificate the other phone presented. */
-    val peer: String? = null,
+    /** Who connected; null for calls made inside the app. */
+    val remote: java.net.InetAddress? = null,
 ) {
-    /**
-     * Who to rate-limit and log: the socket's address, unless that is loopback and the request
-     * came through the Cloudflare tunnel, which names the real visitor in Cf-Connecting-Ip.
-     * Otherwise everyone arriving through the tunnel would share one lockout.
-     */
-    val client: String by lazy {
-        val local = remote == "127.0.0.1" || remote == "::1" || remote == "0:0:0:0:0:0:0:1" || remote.startsWith("::ffff:127.")
-        val forwarded = headers["cf-connecting-ip"]?.trim().orEmpty()
-        if (local && forwarded.length in 2..45 && forwarded.all { it.isLetterOrDigit() || it == '.' || it == ':' }) forwarded else remote
-    }
-
     private var consumed = false
 
     val body: ByteArray by lazy {
@@ -91,15 +79,6 @@ class Response(
     /** Streams the body instead of [body]: [length] bytes, or until the connection closes if null. */
     val stream: ((OutputStream) -> Unit)? = null,
     val length: Long? = null,
-    /** For status 101: takes over the connection (a WebSocket) once the headers are sent. */
-    val upgrade: ((InputStream, OutputStream) -> Unit)? = null,
-    /** Rechecked while a terminal is open, including while the connection is idle. */
-    val upgradeAuthorized: (() -> Boolean)? = null,
-    /** Desktop streams use chunked framing and a revocable socket lease. */
-    val chunked: Boolean = false,
-    val streamAuthorized: (() -> Boolean)? = null,
-    /** Runs even when sending headers fails, releasing pre-reserved stream slots. */
-    val onClose: (() -> Unit)? = null,
 ) {
     companion object {
         fun json(o: Any, status: Int = 200, headers: Map<String, String> = emptyMap()) =
@@ -117,8 +96,6 @@ class Response(
  */
 class Http(
     private val port: Int,
-    /** With TLS (the cluster port), clients must present a certificate; see [ClusterTls]. */
-    private val tls: javax.net.ssl.SSLContext? = null,
     threads: Int = 16,
     /** The address to listen on; every interface when null. */
     private val bindAddress: java.net.InetAddress? = null,
@@ -126,14 +103,13 @@ class Http(
 ) {
     private val pool = ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(32))
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
-    private val leases = Executors.newSingleThreadScheduledExecutor()
     private var socket: ServerSocket? = null
 
     /** The port actually bound, e.g. when started on port 0. */
     val localPort get() = socket?.localPort ?: port
 
     fun start() {
-        val server = (tls?.serverSocketFactory?.createServerSocket() ?: ServerSocket()).apply {
+        val server = ServerSocket().apply {
             reuseAddress = true
             bind(InetSocketAddress(bindAddress, port))
         }
@@ -159,19 +135,19 @@ class Http(
     fun stop() {
         socket?.close()
         pool.shutdownNow()
-        leases.shutdownNow()
         clients.forEach { try { it.close() } catch (_: IOException) {} }
         clients.clear()
     }
 
     private fun serve(client: Socket) = client.use {
         client.soTimeout = 8_000
-        val peer: String? = null
         val input = BufferedInputStream(client.getInputStream())
+        var headOnly = false
         val response = try {
-            val request = read(input, client.inetAddress.hostAddress.orEmpty(), peer)
+            val request = read(input, client.inetAddress)
                 ?: return@use
             client.soTimeout = 30_000
+            headOnly = request.method == "HEAD"
             try {
                 handler(request)
             } catch (_: org.json.JSONException) {
@@ -186,28 +162,13 @@ class Http(
         }
         // An uncaught exception on any thread would take down the whole app.
         try {
-            if (response.upgrade != null) {
-                val out = client.getOutputStream()
-                val head = StringBuilder("HTTP/1.1 101 Switching Protocols\r\n")
-                for ((k, v) in response.headers) head.append(k).append(": ").append(v).append("\r\n")
-                out.write(head.append("\r\n").toString().toByteArray())
-                out.flush()
-                client.soTimeout = 0 // a terminal can sit idle for hours
-                val lease = response.upgradeAuthorized?.let { valid ->
-                    leases.scheduleWithFixedDelay({ if (!runCatching(valid).getOrDefault(false)) runCatching { client.close() } }, 1, 1, TimeUnit.SECONDS)
-                }
-                try { response.upgrade.invoke(input, out) } finally { lease?.cancel(false) }
-            } else {
-                write(client, response)
-            }
+            write(client, response, headOnly)
         } catch (_: Exception) {
             // The client went away mid-download.
-        } finally {
-            runCatching { response.onClose?.invoke() }
         }
     }
 
-    internal fun read(input: InputStream, remote: String, peer: String? = null): Request? {
+    internal fun read(input: InputStream, remote: java.net.InetAddress? = null): Request? {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8)
         val requestLine = readLine(input, deadline) ?: return null
         val parts = requestLine.split(' ')
@@ -234,10 +195,11 @@ class Http(
         } ?: 0
         val target = parts[1]
         val path = decode(target.substringBefore('?'))
-        val query = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
-            decode(it.substringBefore('=')) to decode(it.substringAfter('=', ""))
-        }
-        return Request(parts[0], path, query, headers, input, length, remote, peer)
+        // A list is written as the same name again and again: kept as one value with commas.
+        val query = HashMap<String, String>()
+        for (pair in target.substringAfter('?', "").split('&').filter { it.isNotEmpty() })
+            query.merge(decode(pair.substringBefore('=')), decode(pair.substringAfter('=', ""))) { a, b -> "$a,$b" }
+        return Request(parts[0], path, query, headers, input, length, remote)
     }
 
     private fun readLine(input: InputStream, deadline: Long): String? {
@@ -252,56 +214,22 @@ class Http(
         }
     }
 
-    private fun write(client: Socket, r: Response) {
+    private fun write(client: Socket, r: Response, headOnly: Boolean) {
         val out = client.getOutputStream()
         val head = StringBuilder()
             .append("HTTP/1.1 ").append(r.status).append(' ').append(reason(r.status)).append("\r\n")
             .append("Content-Type: ").append(r.contentType).append("\r\n")
         val length = if (r.stream != null) r.length else r.body.size.toLong()
-        if (r.chunked) head.append("Transfer-Encoding: chunked\r\n")
-        if (length != null && !r.chunked) head.append("Content-Length: ").append(length).append("\r\n")
+        if (length != null) head.append("Content-Length: ").append(length).append("\r\n")
         head.append("Connection: close\r\n")
             .append("X-Content-Type-Options: nosniff\r\n")
         if ("Cache-Control" !in r.headers) head.append("Cache-Control: no-store\r\n")
         for ((k, v) in r.headers) head.append(k).append(": ").append(v).append("\r\n")
         head.append("\r\n")
         val buffered = BufferedOutputStream(out, 1 shl 16)
-        // Preserve buffering for ordinary downloads and existing dashboard streams.
-        if (r.streamAuthorized == null && !r.chunked) {
-            buffered.write(head.toString().toByteArray())
-            if (r.stream != null) r.stream.invoke(buffered) else buffered.write(r.body)
-            buffered.flush()
-            return
-        }
-        // A socket write has no SO_TIMEOUT. Close stalled desktop writers from the lease thread.
-        val writingSince = java.util.concurrent.atomic.AtomicLong(0)
-        val lease = if (r.streamAuthorized != null) leases.scheduleWithFixedDelay({
-            val since = writingSince.get()
-            if (!runCatching { r.streamAuthorized.invoke() }.getOrDefault(false) ||
-                since != 0L && System.nanoTime() - since > TimeUnit.SECONDS.toNanos(30)) runCatching { client.close() }
-        }, 1, 1, TimeUnit.SECONDS) else null
-        val sink = object : OutputStream() {
-            override fun write(b: Int) = write(byteArrayOf(b.toByte()))
-            override fun write(b: ByteArray, off: Int, len: Int) {
-                if (len == 0) return
-                writingSince.set(System.nanoTime())
-                try {
-                    if (r.chunked) buffered.write((len.toString(16) + "\r\n").toByteArray())
-                    buffered.write(b, off, len)
-                    if (r.chunked) buffered.write(byteArrayOf(13, 10))
-                    buffered.flush()
-                } finally { writingSince.set(0) }
-            }
-            override fun flush() = buffered.flush()
-        }
-        try {
-            writingSince.set(System.nanoTime())
-            buffered.write(head.toString().toByteArray()); buffered.flush()
-            writingSince.set(0)
-            if (r.stream != null) r.stream.invoke(sink) else sink.write(r.body)
-            if (r.chunked) buffered.write("0\r\n\r\n".toByteArray())
-            buffered.flush()
-        } finally { lease?.cancel(false) }
+        buffered.write(head.toString().toByteArray())
+        if (!headOnly) if (r.stream != null) r.stream.invoke(buffered) else buffered.write(r.body)
+        buffered.flush()
     }
 
     private fun decode(s: String) = URLDecoder.decode(s, "UTF-8")

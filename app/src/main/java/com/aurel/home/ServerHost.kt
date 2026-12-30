@@ -1,0 +1,195 @@
+package com.aurel.home
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.ThumbnailUtils
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
+import android.util.Size
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+
+/** The library server players connect to, on the phone: the two ports, the discovery, and what [JellyServer] asks of Android. */
+class ServerHost(private val ctx: Context, private val engine: MediaEngine) : ServerDeck, AurelBackend {
+    val accounts = accounts(ctx)
+    private val server = JellyServer(this, accounts, AurelApi(this, accounts, version) { imdb ->
+        Catalog(items()).titles().firstOrNull { it.item?.imdb == imdb }?.id.orEmpty()
+    })
+    private val ports = ArrayList<Http>()
+    private var nsd: NsdManager.RegistrationListener? = null
+    private val cfg = Config(ctx)
+
+    /** Null when both ports answer; otherwise the one that is taken (Jellyfin or Aurel Server on the same phone). */
+    fun start(): String? {
+        stop()
+        accounts.ensureOwner(Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
+        var problem: String? = null
+        for (port in listOf(JellyServer.JELLYFIN_PORT, JellyServer.GATEWAY_PORT)) try {
+            ports += Http(port, threads = 32, bindAddress = null) { server.handle(it) }.also { it.start() }
+        } catch (e: IOException) {
+            problem = "Port $port is in use"
+            Jobs.line("Library server: port $port is in use")
+        }
+        announce()
+        return problem
+    }
+
+    val running get() = ports.isNotEmpty()
+
+    fun stop() {
+        ports.forEach { it.stop() }
+        ports.clear()
+        nsd?.let { l -> runCatching { ctx.getSystemService(NsdManager::class.java).unregisterService(l) } }
+        nsd = null
+        fetching.shutdownNow()
+    }
+
+    /** How Aurel Player finds the server without an address being typed. */
+    private fun announce() {
+        if (ports.isEmpty()) return
+        val info = NsdServiceInfo().apply { serviceName = name; serviceType = "_aurel._tcp"; port = JellyServer.GATEWAY_PORT }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: NsdServiceInfo) {}
+            override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) { nsd = null }
+            override fun onServiceUnregistered(info: NsdServiceInfo) {}
+            override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {}
+        }
+        runCatching { ctx.getSystemService(NsdManager::class.java).registerService(info, NsdManager.PROTOCOL_DNS_SD, listener); nsd = listener }
+    }
+
+    // --- ServerDeck --------------------------------------------------------------------------------
+
+    override val name: String get() = Build.MODEL.orEmpty().ifBlank { "Aurel" }
+    override val version: String get() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
+
+    @Volatile private var listed: Pair<Long, List<LibraryIndex.Item>>? = null
+
+    override fun items(): List<LibraryIndex.Item> {
+        val now = System.currentTimeMillis()
+        listed?.takeIf { now - it.first < 30_000 }?.let { return it.second }
+        val found = engine.library.items()
+        // The same list object while nothing changed, so the catalog is built once.
+        val kept = listed?.second?.takeIf { it == found } ?: found
+        listed = now to kept
+        return kept
+    }
+
+    private var fetching = Executors.newFixedThreadPool(3)
+    private val infos = ConcurrentHashMap<String, TitleInfo>()
+    private val asked = ConcurrentHashMap<String, Long>()
+
+    private fun later(key: String, block: () -> Unit) {
+        val now = System.currentTimeMillis()
+        if (now - (asked[key] ?: 0) < 10 * 60_000) return
+        asked[key] = now
+        if (fetching.isShutdown) fetching = Executors.newFixedThreadPool(3)
+        fetching.execute { runCatching(block) }
+    }
+
+    private val infoDir = File(ctx.filesDir, "server/info")
+
+    override fun info(item: LibraryIndex.Item): TitleInfo? {
+        val id = item.imdb ?: return null
+        infos[id]?.let { return it }
+        val saved = File(infoDir, "$id.json")
+        if (saved.isFile) runCatching { read(JSONObject(saved.readText())) }.getOrNull()?.let { infos[id] = it; return it }
+        later("info:$id") {
+            val meta = engine.stremio.meta(item.type, id) ?: return@later
+            infoDir.mkdirs()
+            saved.writeText(meta.json().toString())
+            infos[id] = read(meta.json())
+        }
+        return null
+    }
+
+    private fun read(m: JSONObject) = TitleInfo(
+        m.text("description"), m.strings("genres"), m.text("rating")?.toDoubleOrNull(), m.optInt("year").takeIf { it > 0 },
+        m.objects("videos").associate { "${it.optInt("season")}:${it.optInt("episode")}" to it.optString("title") },
+        m.strings("cast").take(12), m.strings("directors"),
+    )
+
+    private val probes = ConcurrentHashMap<String, Probe>()
+
+    override fun probe(file: File): Probe = probes.getOrPut("${file.path}|${file.length()}|${file.lastModified()}") {
+        if (probes.size > 5000) probes.clear()
+        val x = MediaExtractor()
+        try {
+            x.setDataSource(file.path)
+            var runtime = 0L
+            val tracks = (0 until x.trackCount).mapNotNull { i ->
+                val f = x.getTrackFormat(i)
+                val mime = f.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (f.containsKey(MediaFormat.KEY_DURATION)) runtime = maxOf(runtime, f.getLong(MediaFormat.KEY_DURATION) / 1000)
+                val language = if (f.containsKey(MediaFormat.KEY_LANGUAGE)) f.getString(MediaFormat.KEY_LANGUAGE)?.takeIf { it != "und" } else null
+                fun int(key: String) = if (f.containsKey(key)) f.getInteger(key) else 0
+                when {
+                    mime.startsWith("video/") -> Track(i, "Video", codec(mime), language, int(MediaFormat.KEY_WIDTH), int(MediaFormat.KEY_HEIGHT))
+                    mime.startsWith("audio/") -> Track(i, "Audio", codec(mime), language, channels = int(MediaFormat.KEY_CHANNEL_COUNT))
+                    else -> null
+                }
+            }
+            Probe(runtime, tracks)
+        } catch (_: Exception) {
+            // A container the phone cannot read still plays in a player that can.
+            Probe()
+        } finally {
+            x.release()
+        }
+    }
+
+    private fun codec(mime: String) = when (val c = mime.substringAfter('/')) {
+        "avc" -> "h264"; "x-vnd.on2.vp9" -> "vp9"; "x-vnd.on2.vp8" -> "vp8"; "av01" -> "av1"; "mp4a-latm" -> "aac"
+        "mpeg" -> "mp3"; "vnd.dts" -> "dts"; "vnd.dts.hd" -> "dts"; "true-hd" -> "truehd"; "eac3-joc" -> "eac3"; else -> c
+    }
+
+    private val pictures = File(ctx.filesDir, "server/pictures")
+
+    override fun picture(item: LibraryIndex.Item, type: String): File? {
+        val id = item.imdb ?: return null
+        val file = File(pictures, "$id-$type.jpg")
+        if (file.isFile) return file
+        val kind = if (type == "Backdrop") "background/medium" else "poster/medium"
+        // Asked for by the player that is waiting for it, so it is fetched now.
+        runCatching {
+            val bytes = Stremio.get("https://images.metahub.space/$kind/$id/img", 8_000, 2 shl 20)
+            pictures.mkdirs()
+            val part = File.createTempFile(id, ".part", pictures)
+            part.writeBytes(bytes)
+            part.renameTo(file)
+        }
+        return file.takeIf { it.isFile }
+    }
+
+    override fun delete(item: LibraryIndex.Item) {
+        engine.deleteFromLibrary(item.type, item.id, null, null)
+        listed = null
+    }
+
+    // --- AurelBackend ------------------------------------------------------------------------------
+
+    override fun call(method: String, path: String, query: Map<String, String>, body: JSONObject?) = MediaHost.call(ctx, method, path, query, body)
+
+    override fun drop(id: String, again: Boolean) = engine.dropRequest(id, again)
+
+    override fun status(): Triple<List<Pair<String, Boolean>>, Long, Long> {
+        val states = engine.clientStates
+        val clients = (0 until states.length()).map { states.getJSONObject(it) }.map { it.optString("id") to it.optBoolean("running") }
+        val dir = engine.mediaDirs().downloadsMovies.let { generateSequence(it) { f -> f.parentFile }.first { f -> f.exists() } }
+        return Triple(clients, dir.usableSpace, dir.totalSpace)
+    }
+
+    override fun seen() { if (!cfg.playerSeen) cfg.playerSeen = true }
+
+    override fun wake() { engine.online() }
+
+    companion object {
+        fun accounts(ctx: Context) = ServerAccounts(JsonFile.of(File(ctx.filesDir, "server.json")))
+    }
+}

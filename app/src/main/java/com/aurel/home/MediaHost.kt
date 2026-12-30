@@ -5,29 +5,34 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
 /**
- * What runs inside [ServerService] for the media features: the [MediaEngine] (Discover, downloads,
- * organizer) and the Stremio library addon. The app's screens call the engine in-process through
- * [call]; there is no web dashboard and no port besides the library addon's.
+ * What runs inside [ServerService]: the [MediaEngine] (Discover, downloads, organizer), the library
+ * server players connect to ([ServerHost]) and the Stremio library addon. The app's screens call the
+ * engine in-process through [call]; there is no web dashboard.
  */
 class MediaHost(private val ctx: Context) {
     private val cfg = Config(ctx)
     private val paths = Paths(ctx)
     val engine = MediaEngine(ctx, paths, Apps(ctx, paths), Alpine(ctx, paths))
-    private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }, engine::mediaDirs)
+    private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }, engine.library)
+    val server = ServerHost(ctx.applicationContext, engine)
+
+    /** Why players can't reach the library server, or null. */
+    @Volatile var serverProblem: String? = null
+        private set
 
     fun start() {
         instance = this
         engine.start()
+        serverProblem = server.start()
         if (cfg.libraryAddon) startLibraryAddon()
     }
 
     fun stop() {
         if (instance === this) instance = null
         libraryAddon.stop()
+        server.stop()
         engine.stop()
     }
-
-    val addonRunning get() = libraryAddon.running
 
     /** Null when it started; otherwise why not (usually the port is taken). */
     fun startLibraryAddon(): String? = try {
@@ -60,7 +65,7 @@ class MediaHost(private val ctx: Context) {
         fun call(ctx: Context, method: String, path: String, query: Map<String, String> = emptyMap(), body: JSONObject? = null): JSONObject {
             val engine = engine(ctx)
             val bytes = (body ?: JSONObject()).toString().toByteArray()
-            val r = Request(method, "/api/$path", query, emptyMap(), ByteArrayInputStream(bytes), bytes.size.toLong(), "127.0.0.1")
+            val r = Request(method, "/api/$path", query, emptyMap(), ByteArrayInputStream(bytes), bytes.size.toLong())
             val out = engine.handle(r, path.split('/').filter { it.isNotEmpty() })
             val json = runCatching { JSONObject(String(out.body)) }.getOrElse { JSONObject() }
             if (out.status >= 400) throw MediaEngine.ApiError(out.status, json.optString("error", "failed"))

@@ -30,7 +30,7 @@ class LockActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(if (MobileUi.dark(this)) R.style.AppThemeDark else R.style.AppTheme)
+        setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
         // The locked app shouldn't show in screenshots or the recents preview.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)

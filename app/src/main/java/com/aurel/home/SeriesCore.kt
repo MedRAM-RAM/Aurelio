@@ -8,12 +8,13 @@ import java.time.ZoneOffset
  * for them, which release is acceptable and when a download counts as failed. Pure Kotlin, unit tested;
  * [SeriesTracker] keeps the state in series.json and does the network calls.
  *
- * The clock has two steps. Every [CHECK_MS] a series' episode list is read again; an episode that has
+ * The clock has two steps. Every [checkDelay] a series' episode list is read again; an episode that has
  * aired, is monitored and is not in the library becomes *wanted* ("confirmed"). From then on it is
  * searched every [SEARCH_MS] until an acceptable release is found.
  */
 object SeriesCore {
     const val CHECK_MS = 30 * 60_000L
+    const val QUIET_CHECK_MS = 6 * 3_600_000L
     const val SEARCH_MS = 15 * 60_000L
     const val UPGRADE_MS = 6 * 3_600_000L
     /** A season pack that was not found or not good enough is looked for again after this; episodes are searched meanwhile. */
@@ -132,8 +133,9 @@ object SeriesCore {
         val packs: Boolean = true,
         /** A pack is taken only with at least this many seeders (and a known count): most seasons have no well-seeded pack, and then episodes are fetched one by one. */
         val packMinSeeders: Int = 10,
+        val taste: StremioCore.Taste = StremioCore.Taste(),
     ) {
-        val prefs get() = StremioCore.Prefs(maxResolution, maxSizeGb, torrentOnly)
+        val prefs get() = StremioCore.Prefs(maxResolution, maxSizeGb, torrentOnly, taste)
     }
 
     /** Per-series overrides of [Rules]; null follows the settings. */
@@ -150,9 +152,7 @@ object SeriesCore {
      */
     fun acceptable(streams: List<StremioCore.Stream>, rules: Rules, blocked: Set<String>, haveScore: Int? = null, packOnly: Boolean = false): List<StremioCore.Stream> =
         StremioCore.rank(streams, rules.prefs).filter { s ->
-            s.quality.source != "CAM" &&
-                (rules.maxResolution <= 0 || s.quality.resolution <= rules.maxResolution) &&
-                (rules.maxSizeGb <= 0 || s.sizeBytes == null || s.sizeBytes <= rules.maxSizeGb * (1L shl 30)) &&
+            rules.prefs.fits(s) &&
                 (if (packOnly) s.seeders != null && s.seeders >= rules.packMinSeeders else s.seeders == null || s.seeders >= rules.minSeeders) &&
                 (s.infoHash == null || s.infoHash.lowercase() !in blocked) &&
                 (!packOnly || s.seasonPack) &&
@@ -171,17 +171,21 @@ object SeriesCore {
     /** Upgrades are only worth searching soon after an episode aired: that is when better releases appear. */
     fun upgradeWindow(e: Episode, now: Long) = e.released != null && now - e.released < 14 * DAY
 
+    /** How long an episode list stays good, given when its episodes came out: short around an episode's day, long for a show with nothing near. */
+    fun checkDelay(released: List<Long>, now: Long): Long = if (released.any { it > now - 2 * DAY && it < now + DAY }) CHECK_MS else QUIET_CHECK_MS
+
     // --- downloads that go wrong -------------------------------------------------------------------
 
-    enum class Verdict { OK, MISSING, STALLED }
+    enum class Verdict { OK, MISSING, STALLED, ERROR }
 
     /**
      * Whether a download started by the tracker has failed: its torrent is gone from a client that is
-     * answering, or nothing has moved for [stallMs].
+     * answering, its client gave up on it ([broken], with a disk that is fine), or nothing has moved for [stallMs].
      */
-    fun verdict(now: Long, added: Long, progressAt: Long, torrentFound: Boolean, clientAnswering: Boolean, stallMs: Long): Verdict = when {
+    fun verdict(now: Long, added: Long, progressAt: Long, torrentFound: Boolean, clientAnswering: Boolean, stallMs: Long, broken: Boolean = false): Verdict = when {
         !clientAnswering -> Verdict.OK
         !torrentFound -> if (now - added > 10 * 60_000L) Verdict.MISSING else Verdict.OK
+        broken && now - progressAt > 10 * 60_000L -> Verdict.ERROR
         now - progressAt > stallMs -> Verdict.STALLED
         else -> Verdict.OK
     }
