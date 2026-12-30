@@ -22,9 +22,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 
 /**
- * Updates the app: downloads the APK for this phone's CPU from the
- * latest GitHub release, checks it is Aurel
- * signed with the same key, and hands it to PackageInstaller.
+ * Updates the app from its GitHub releases: looks for a newer one, downloads the APK for this phone, checks it is this
+ * app signed with the same key, and hands it to PackageInstaller. [UpdateUi] shows [look] on every main screen.
  *
  * Installing always requires confirmation on the phone.
  */
@@ -32,77 +31,117 @@ object Updater {
     private const val REPO = "MedRAM-RAM/YtsTor"
     private const val CHANNEL = "updates"
     private const val NOTIFICATION_ID = 2
-    private const val CHECK_EVERY_MS = 6 * 3600_000L
+    private const val CHECK_EVERY_MS = 3600_000L
 
-    /** idle, downloading, installing (handed to Android), confirm (waiting on the phone), failed. */
-    @Volatile var state = "idle"; private set
+    enum class Phase { NONE, AVAILABLE, DOWNLOADING, VERIFYING, READY, INSTALLING, CONFIRM, FAILED }
+
+    /** What there is to show about [version]; [percent] is how much of it is here. */
+    data class Look(val phase: Phase, val version: String = "", val notes: String = "", val size: Long = 0, val percent: Int = 0, val error: String? = null)
+
+    /** What is being done now; NONE while nothing is. */
+    @Volatile private var phase = Phase.NONE
     @Volatile private var cancelled = false
-    @Volatile private var confirmSince = 0L
-    @Volatile var error: String? = null; private set
+    @Volatile private var error: String? = null
     @Volatile private var done = 0L
-    @Volatile private var total = 0L
     @Volatile private var latest: JSONObject? = null
-    @Volatile private var checkedAt = 0L
-    @Volatile private var checkError: String? = null
+    @Volatile var checking = false; private set
+    @Volatile var checkFailed = false; private set
+    @Volatile private var restored = false
 
-    fun json(ctx: Context, refresh: Boolean): JSONObject {
-        if (refresh || System.currentTimeMillis() - checkedAt > CHECK_EVERY_MS) check(ctx)
-        // Dismissing Android's prompt doesn't always report back; don't wait on it forever.
-        if (state == "confirm" && System.currentTimeMillis() - confirmSince > 10 * 60_000L) state = "idle"
-        val current = installed(ctx)
-        val l = latest
-        return JSONObject()
-            .put("version", current.versionName)
-            .put("versionCode", current.longVersionCode)
-            .put("latest", l ?: JSONObject.NULL)
-            .put("available", l != null && newer(l.getString("version"), current.versionName ?: ""))
-            .put("checkError", checkError ?: JSONObject.NULL)
-            .put("staged", staged(ctx) ?: JSONObject.NULL)
-            .put("autoUpdate", Config(ctx).autoUpdate)
-            .put("checkedAt", checkedAt / 1000)
-            .put("state", if (staging) "staging" else state)
-            .put("error", error ?: JSONObject.NULL)
-            .put("done", done)
-            .put("total", total)
-            // Without "Install unknown apps", Android shows a settings shortcut in the prompt instead.
-            .put("allowed", ctx.packageManager.canRequestPackageInstalls())
-    }
+    /** Kept apart from the settings, which go into a backup. */
+    private fun kept(ctx: Context) = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
-    /** Reads the newest release from GitHub and picks the APK for this phone. */
-    @Synchronized private fun check(ctx: Context) {
-        checkedAt = System.currentTimeMillis()
-        try {
-            val abi = "arm64-v8a"
-            val stableOnly = !UpdateCore.isBeta(installed(ctx).versionName.orEmpty())
-            val conn = open("https://api.github.com/repos/$REPO/releases?per_page=50", ctx)
-            val releases = conn.inputStream.bufferedReader().use { JSONArray(it.readText()) }
-            val rel = newest(releases, stableOnly, abi) ?: throw IOException("No compatible release for $abi")
-            val apk = requireNotNull(UpdateCore.asset(rel, abi, stableOnly))
-            val assets = rel.getJSONArray("assets")
-            val checksum = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
-                .firstOrNull { it.optString("name") == apk.getString("name") + ".sha256" }
-            val url = apk.getString("browser_download_url")
-            if (!url.startsWith("https://")) throw IOException("Invalid update URL")
-            latest = JSONObject()
-                .put("version", rel.getString("tag_name").removePrefix("v"))
-                .put("name", rel.optString("name"))
-                .put("notes", if (rel.isNull("body")) "" else rel.optString("body").trim())
-                .put("url", rel.optString("html_url"))
-                .put("published", rel.optString("published_at"))
-                .put("apk", url)
-                .put("apkName", apk.getString("name"))
-                .put("sha", checksum?.optString("browser_download_url") ?: JSONObject.NULL)
-                .put("digest", apk.optString("digest"))
-                .put("size", apk.getLong("size"))
-            checkError = null
-            if (state == "failed") { state = "idle"; error = null }
-        } catch (e: Exception) {
-            latest = null
-            checkError = "Couldn't check GitHub for updates: ${e.message ?: e.javaClass.simpleName}"
+    fun look(ctx: Context): Look {
+        restore(ctx)
+        val l = latest ?: return Look(Phase.NONE)
+        val version = l.getString("version")
+        if (Config(ctx).updateStopped || !newer(version, installed(ctx).versionName.orEmpty())) return Look(Phase.NONE)
+        val size = l.getLong("size")
+        fun look(phase: Phase, bytes: Long, error: String? = null) =
+            Look(phase, version, l.optString("notes"), size, if (size > 0) (bytes * 100 / size).toInt().coerceIn(0, 100) else 0, error)
+        val now = phase
+        return when {
+            now == Phase.DOWNLOADING -> look(now, done)
+            now != Phase.NONE && now != Phase.FAILED -> look(now, size)
+            // An install that failed can be tried again with the same file.
+            stagedFile(ctx, version).isFile -> look(Phase.READY, size, error)
+            now == Phase.FAILED -> look(now, 0, error)
+            else -> look(Phase.AVAILABLE, UpdateCore.saved(partFile(ctx, version)))
         }
     }
 
-    private val busy get() = state == "downloading" || state == "installing" || state == "confirm"
+    /** The release found last time, so an update that is ready or was interrupted shows at once and without a network. */
+    @Synchronized private fun restore(ctx: Context) {
+        if (restored) return
+        restored = true
+        latest = kept(ctx).getString("latest", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    }
+
+    /** The app was opened: looks for an update at most once an hour, and goes on with a download. */
+    fun opened(ctx: Context) {
+        if (Config(ctx).updateStopped) return
+        restore(ctx)
+        Thread({ if (System.currentTimeMillis() - kept(ctx).getLong("checked", 0) > CHECK_EVERY_MS) check(ctx); autoDownload(ctx, check = false) }, "update-check")
+            .apply { isDaemon = true; start() }
+    }
+
+    /** Looks now, and downloads what it finds when that is allowed. */
+    fun checkNow(ctx: Context) {
+        if (checking) return
+        checking = true
+        Thread({ check(ctx); autoDownload(ctx, check = false) }, "update-check").apply { isDaemon = true; start() }
+    }
+
+    fun barClosed(ctx: Context, version: String) = kept(ctx).getString("bar_closed", null) == version
+    fun closeBar(ctx: Context, version: String) = kept(ctx).edit().putString("bar_closed", version).apply()
+
+    /** True once after each update, never on the first start after installing. */
+    fun takeWhatsNew(ctx: Context): Boolean {
+        val me = installed(ctx)
+        val seen = kept(ctx).getLong("seen", 0)
+        if (seen == me.longVersionCode) return false
+        kept(ctx).edit().putLong("seen", me.longVersionCode).apply()
+        return seen != 0L || me.lastUpdateTime != me.firstInstallTime
+    }
+
+    /** The notes of the version that is installed. */
+    fun ownNotes(ctx: Context) = runCatching { UpdateCore.notes(ctx.assets.open("release_notes.txt").use { it.readBytes().decodeToString() }) }.getOrDefault("")
+
+    /** Reads the newest release from GitHub and picks the APK for this phone. */
+    @Synchronized private fun check(ctx: Context) {
+        checking = true
+        try {
+            val abi = "arm64-v8a"
+            val stableOnly = !Config(ctx).updateBeta(installed(ctx).versionName.orEmpty())
+            val debug = ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            val conn = open("https://api.github.com/repos/$REPO/releases?per_page=50", ctx)
+            val releases = conn.inputStream.bufferedReader().use { JSONArray(it.readText()) }
+            val rel = newest(releases, stableOnly, abi, debug)
+            // Nothing for this channel yet is not an error: what is installed is the newest.
+            latest = rel?.let {
+                val apk = requireNotNull(UpdateCore.asset(rel, abi, stableOnly, debug))
+                val assets = rel.getJSONArray("assets")
+                val checksum = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+                    .firstOrNull { it.optString("name") == apk.getString("name") + ".sha256" }
+                val url = apk.getString("browser_download_url")
+                if (!url.startsWith("https://")) throw IOException("Invalid update URL")
+                JSONObject()
+                    .put("version", UpdateCore.version(rel))
+                    .put("notes", if (rel.isNull("body")) "" else UpdateCore.notes(rel.optString("body")))
+                    .put("apk", url)
+                    .put("sha", checksum?.optString("browser_download_url") ?: JSONObject.NULL)
+                    .put("digest", apk.optString("digest"))
+                    .put("size", apk.getLong("size"))
+            }
+            kept(ctx).edit().putString("latest", latest?.toString()).putLong("checked", System.currentTimeMillis()).apply()
+            checkFailed = false
+            if (phase == Phase.FAILED) { phase = Phase.NONE; error = null }
+        } catch (_: Exception) {
+            checkFailed = true
+        } finally { checking = false }
+    }
+
+    private val busy get() = phase != Phase.NONE && phase != Phase.FAILED
 
     private fun allowedNetwork(ctx: Context): Boolean {
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -131,17 +170,15 @@ object Updater {
         val size = release.getLong("size")
         val dir = File(ctx.filesDir, "updates").also { it.mkdirs() }
         val target = stagedFile(ctx, version)
-        val part = File(dir, target.name + ".part")
+        val part = partFile(ctx, version)
         // Left by another version.
         dir.listFiles()?.filter { !it.name.startsWith(target.name) }?.forEach { it.delete() }
         if (!target.isFile) {
             checkNetwork()
-            if (!background) total = size
-            download(ctx, release.getString("apk"), part, size, background) { got ->
-                if (!background) done = got
-            }
+            download(ctx, release.getString("apk"), part, size, background) { got -> done = got }
             if (!part.renameTo(target)) throw IOException("Could not keep the downloaded update")
         }
+        phase = Phase.VERIFYING
         try {
             UpdateCore.verify(target, size, expected)
             verify(ctx, target, version)
@@ -194,34 +231,51 @@ object Updater {
         }
     }
 
-    /** Stops the download the user started; what arrived is kept for the next try. */
+    /** Stops the download; what arrived is kept for the next try. */
     fun cancel() {
-        if (state == "downloading") cancelled = true
+        if (phase == Phase.DOWNLOADING) cancelled = true
     }
 
-    fun installLatest(ctx: Context): String? {
-        val release = latest ?: return "Check for updates first"
-        synchronized(this) {
-            if (busy || staging) return "An update is already in progress"
-            state = "downloading"; error = null; done = 0; total = 0; cancelled = false
+    /** One thing at a time: false when an update is already on its way. */
+    @Synchronized private fun begin(next: Phase): Boolean {
+        // Dismissing Android's prompt doesn't always report back, so asking again is always possible.
+        if (busy && phase != Phase.CONFIRM) return false
+        error = null; cancelled = false; phase = next
+        return true
+    }
+
+    /** Downloads the newest release and keeps it until the user installs it. */
+    fun download(ctx: Context) {
+        val release = latest ?: return
+        if (!begin(Phase.DOWNLOADING)) return
+        done = UpdateCore.saved(partFile(ctx, release.getString("version")))
+        Thread({
+            try { fetch(ctx, release); phase = Phase.NONE } catch (_: CancellationException) { phase = Phase.NONE } catch (e: Exception) { fail(e) }
+        }, "updater").apply { isDaemon = true; start() }
+    }
+
+    /** Hands the downloaded update to Android, after the setting that lets this app install one. */
+    fun install(activity: android.app.Activity) {
+        if (!activity.packageManager.canRequestPackageInstalls()) {
+            runCatching { activity.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${activity.packageName}"))) }
+            return
         }
+        val ctx = activity.applicationContext
+        val release = latest ?: return
+        if (!begin(Phase.VERIFYING)) return
         Thread({
             try {
                 val apk = fetch(ctx, release)
-                state = "installing"
+                phase = Phase.INSTALLING
                 install(ctx, apk)
-            } catch (_: CancellationException) {
-                state = "idle"
-            } catch (e: Exception) {
-                fail(e.message ?: e.toString())
-            }
+            } catch (_: CancellationException) { phase = Phase.NONE } catch (e: Exception) { fail(e) }
         }, "updater").apply { isDaemon = true; start() }
-        return null
     }
 
+    private fun fail(e: Exception) = fail(e.message ?: e.toString())
     private fun fail(message: String) {
         error = message
-        state = "failed"
+        phase = Phase.FAILED
     }
 
     /** Checks that [apk] is this app, not older, and signed with the same key; throws with the reason otherwise. */
@@ -274,12 +328,8 @@ object Updater {
 
     // --- background download -------------------------------------------------------------------
 
-    @Volatile private var staging = false
-
     private fun stagedFile(ctx: Context, version: String) = File(File(ctx.filesDir, "updates"), "aurel-$version.apk")
-
-    /** The version of the newest release if its APK is already downloaded and checked. */
-    private fun staged(ctx: Context): String? = latest?.optString("version")?.takeIf { it.isNotEmpty() && stagedFile(ctx, it).isFile }
+    private fun partFile(ctx: Context, version: String) = File(stagedFile(ctx, version).path + ".part")
 
     /** "<64 hex>  name" (sha256sum's format) -> the hash. */
     fun parseSha(text: String): String? = Regex("""^\s*([0-9a-fA-F]{64})\b""").find(text)?.groupValues?.get(1)?.lowercase()
@@ -287,29 +337,23 @@ object Updater {
     /**
      * Run by [UpdateJobService] on the network the user allowed: looks for a newer release and, if there is
      * one, downloads its APK, checks it (checksum, app, version, signing key) and keeps it for the install,
-     * which Android still asks the user to confirm. Returns an error message, or null.
+     * which Android still asks the user to confirm.
      */
-    fun autoDownload(ctx: Context): String? {
-        if (!allowedNetwork(ctx)) return null
-        synchronized(this) { if (busy || staging) return null; staging = true }
+    fun autoDownload(ctx: Context, check: Boolean = true) {
+        if (Config(ctx).updateStopped || busy || !allowedNetwork(ctx)) return
+        if (check) check(ctx)
+        val l = latest ?: return
+        val version = l.getString("version")
+        if (!newer(version, installed(ctx).versionName.orEmpty())) { File(ctx.filesDir, "updates").listFiles()?.forEach { it.delete() }; return }
+        if (stagedFile(ctx, version).let { it.isFile && it.length() == l.getLong("size") }) return
+        if (!begin(Phase.DOWNLOADING)) return
+        done = UpdateCore.saved(partFile(ctx, version))
         try {
-            check(ctx)
-            val l = latest ?: return checkError
-            val version = l.getString("version")
-            val dir = File(ctx.filesDir, "updates").also { it.mkdirs() }
-            if (!newer(version, installed(ctx).versionName ?: "")) { dir.listFiles()?.forEach { it.delete() }; return null }
-            val target = stagedFile(ctx, version)
-            if (!target.isFile || target.length() != l.getLong("size")) {
-                target.delete()
-                cancelled = false
-                fetch(ctx, l, background = true)
-            }
-            dir.listFiles()?.filter { it != target }?.forEach { it.delete() }
+            fetch(ctx, l, background = true)
             notifyReady(ctx, version)
-            return null
-        } catch (e: Exception) {
-            return e.message ?: "Waiting for an allowed network"
-        } finally { staging = false }
+        } catch (_: Exception) {
+            // What arrived is kept, and the bar offers to go on.
+        } finally { phase = Phase.NONE }
     }
 
     private fun notifyReady(ctx: Context, version: String) {
@@ -346,11 +390,11 @@ object Updater {
     }
 
     /** A stable installation ignores preview builds even when they have a higher version. */
-    fun newest(releases: JSONArray, stableOnly: Boolean = false, abi: String = "arm64-v8a"): JSONObject? =
+    fun newest(releases: JSONArray, stableOnly: Boolean = false, abi: String = "arm64-v8a", debug: Boolean = false): JSONObject? =
         (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
-            .filter { UpdateCore.asset(it, abi, stableOnly) != null }
+            .filter { UpdateCore.asset(it, abi, stableOnly, debug) != null }
             .fold(null as JSONObject?) { best, r ->
-                if (best == null || newer(r.getString("tag_name").removePrefix("v"), best.getString("tag_name").removePrefix("v"))) r else best
+                if (best == null || newer(UpdateCore.version(r), UpdateCore.version(best))) r else best
             }
 
     /**
@@ -377,15 +421,16 @@ object Updater {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                    state = "confirm"
-                    confirmSince = System.currentTimeMillis()
+                    phase = Phase.CONFIRM
                     askOnPhone(ctx, confirm)
                 }
-                PackageInstaller.STATUS_SUCCESS -> state = "idle"
+                PackageInstaller.STATUS_SUCCESS -> phase = Phase.NONE
                 else -> {
                     Config(ctx).resumeAfterUpdate = false
                     ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
-                    fail(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android didn't install the update")
+                    // The user said no: the update stays ready.
+                    if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_FAILURE_ABORTED) phase = Phase.NONE
+                    else fail(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android didn't install the update")
                 }
             }
         }

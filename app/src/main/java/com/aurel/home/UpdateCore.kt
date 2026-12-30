@@ -17,19 +17,45 @@ internal object UpdateCore {
     fun allowed(mode: String, wifi: Boolean, metered: Boolean) =
         mode == "any" || (mode == "wifi" && wifi && !metered)
 
-    fun asset(release: JSONObject, abi: String, stableOnly: Boolean): JSONObject? {
+    private val debugPattern = Regex("""debug-[0-9]+\.[0-9]+\.[0-9]+""")
+
+    /** "v1.1.1" and "debug-1.1.1" are both 1.1.1. */
+    fun version(release: JSONObject) = release.getString("tag_name").removePrefix("debug-").removePrefix("v")
+
+    /**
+     * The APK of [release] for this phone, or null when it is not for this app. Android updates an app only with one of
+     * the same key, so an app signed with the [debug] key follows the "debug-" releases and any other the "v" ones.
+     */
+    fun asset(release: JSONObject, abi: String, stableOnly: Boolean, debug: Boolean = false): JSONObject? {
         val tag = release.optString("tag_name")
-        if (!tagPattern.matches(tag) || release.optBoolean("draft")) return null
-        if (stableOnly && (release.optBoolean("prerelease") || '-' in tag || beta.containsMatchIn(tag))) return null
+        if (!(if (debug) debugPattern else tagPattern).matches(tag) || release.optBoolean("draft")) return null
+        val version = version(release)
+        // The first debug releases were all marked as pre-releases, so there only the number tells.
+        if (stableOnly && (isBeta(version) || !debug && release.optBoolean("prerelease"))) return null
         val assets = release.optJSONArray("assets") ?: return null
-        val name = "aurel-${tag.removePrefix("v")}"
+        val name = "aurel-$version"
         for (variant in listOf(abi, "universal")) {
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
-                if (asset.optString("name") == "$name-$variant.apk" && asset.optString("state", "uploaded") == "uploaded") return asset
+                if (asset.optString("name") == "$name-$variant${if (debug) "-debug" else ""}.apk" && asset.optString("state", "uploaded") == "uploaded") return asset
             }
         }
         return null
+    }
+
+    /** What is new, without the heading and without the remarks for the download page around it. */
+    fun notes(body: String): String {
+        val lines = body.replace("\r", "").lines()
+        val from = lines.indexOfFirst { it.trimStart('#', ' ').startsWith("What's new", ignoreCase = true) }
+        return lines.drop(from + 1).takeWhile { it.trim() != "---" }.joinToString("\n") { it.trimStart('#', ' ') }.trim()
+    }
+
+    /** How much of [part] arrived: the segments' own count, or its length when it came in one piece. */
+    fun saved(part: java.io.File): Long {
+        if (!part.exists()) return 0
+        val seg = ParallelDownloader.segFile(part)
+        if (!seg.exists()) return part.length()
+        return runCatching { seg.readText().lines()[1].trim().split(' ').sumOf { it.toLong() } }.getOrDefault(0)
     }
 
     /** [file] is exactly the published one. */

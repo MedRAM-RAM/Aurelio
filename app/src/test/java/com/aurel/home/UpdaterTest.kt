@@ -77,6 +77,21 @@ class UpdaterTest {
         assertNull(Updater.parseSha("ab".repeat(31)))
     }
 
+    @Test fun anAppSignedWithTheDebugKeyFollowsTheDebugReleases() {
+        fun debug(version: String) = JSONObject().put("tag_name", "debug-$version").put("prerelease", true)
+            .put("assets", JSONArray().put(JSONObject().put("name", "aurel-$version-arm64-v8a-debug.apk.sha256")).put(JSONObject().put("name", "aurel-$version-arm64-v8a-debug.apk")))
+        val list = JSONArray().put(debug("1.1.2")).put(debug("1.1.11")).put(debug("1.1.21")).put(release("v1.1.3", pre = false))
+        assertEquals("1.1.21", UpdateCore.version(Updater.newest(list, debug = true)!!))
+        assertEquals("1.1.2", UpdateCore.version(Updater.newest(list, stableOnly = true, debug = true)!!))
+        assertEquals("v1.1.3", Updater.newest(list)?.getString("tag_name"))
+    }
+
+    @Test fun onlyWhatIsNewIsShownOfAReleaseText() {
+        assertEquals("- One\n- Two", UpdateCore.notes("**Debug build**\r\n\r\n## What's new in 1.1.12\r\n\r\n- One\r\n- Two\r\n\r\n---\r\nSigned with the debug key."))
+        assertEquals("- One", UpdateCore.notes("- One"))
+        assertEquals("", UpdateCore.notes(""))
+    }
+
     @Test fun aBetaIsOfferedTheNextBeta() {
         assertTrue(UpdateCore.isBeta("1.1.01"))
         assertTrue(UpdateCore.isBeta("1.0.0-beta"))

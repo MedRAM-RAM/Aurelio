@@ -238,6 +238,20 @@ class Config(ctx: Context) {
         get() = prefs.getString("auto_update", "wifi")!!.takeIf { it in setOf("off", "wifi", "any") } ?: "wifi"
         set(v) = prefs.edit().putString("auto_update", v).apply()
 
+    /** Betas are offered too. Who installed one gets the next one until they say otherwise. */
+    fun updateBeta(installed: String) = prefs.getBoolean("update_beta", UpdateCore.isBeta(installed))
+    fun setUpdateBeta(on: Boolean) = prefs.edit().putBoolean("update_beta", on).apply()
+
+    /** No checks, downloads, notifications or update bar. */
+    var updateStopped: Boolean
+        get() = prefs.getBoolean("update_stopped", false)
+        set(v) = prefs.edit().putBoolean("update_stopped", v).apply()
+
+    /** Hours between checks in the background: 6, 12 or 24. */
+    var updateHours: Int
+        get() = prefs.getInt("update_hours", 6).takeIf { it in setOf(6, 12, 24) } ?: 6
+        set(v) = prefs.edit().putInt("update_hours", v).apply()
+
     /** The version the "update ready" notification was last shown for, so it is shown once. */
     var updateNotified: String
         get() = prefs.getString("update_notified", "")!!
