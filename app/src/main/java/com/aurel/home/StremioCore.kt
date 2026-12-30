@@ -33,6 +33,8 @@ object StremioCore {
         val idPrefixes: List<String>?,
         val resources: List<Resource>,
         val catalogs: List<Catalog>,
+        /** The addon has a page for its own settings, at <address>/configure. */
+        val configurable: Boolean = false,
     ) {
         /** Whether this addon answers [resource] requests for [type] and [id]. */
         fun supports(resource: String, type: String, id: String? = null): Boolean {
@@ -103,12 +105,13 @@ object StremioCore {
             }
         }.orEmpty()
         val id = o.optString("id")
-        require(!(o.has("scrapers") && !o.has("resources"))) { "This is a Nuvio plugin repository (JavaScript scrapers), which can't run here. Stremio addons, including the ones Nuvio uses, work." }
-        require(id.isNotEmpty() && o.has("name")) { "This is not a Stremio addon manifest" }
+        if (o.has("scrapers") && !o.has("resources")) throw Told(R.string.err_nuvio_plugin)
+        if (id.isEmpty() || !o.has("name")) throw Told(R.string.err_not_addon)
         return Manifest(
             id, o.optString("name"), o.optString("version"), o.optString("description"),
             o.optString("logo").takeIf { it.startsWith("https://") || it.startsWith("http://") },
             types, o.optJSONArray("idPrefixes")?.strings(), resources, catalogs,
+            o.optJSONObject("behaviorHints")?.let { it.optBoolean("configurable") || it.optBoolean("configurationRequired") } == true,
         )
     }
 
@@ -120,12 +123,9 @@ object StremioCore {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    data class MetaPreview(val id: String, val type: String, val name: String, val year: Int?, val poster: String?, val description: String?,
-        val background: String? = null, val logo: String? = null, val rating: String? = null, val genres: List<String> = emptyList()
-    ) {
+    data class MetaPreview(val id: String, val type: String, val name: String, val year: Int?, val poster: String?, val description: String?) {
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("description", description ?: JSONObject.NULL)
-            .put("background", background).put("logo", logo).put("imdbRating", rating).put("genres", JSONArray(genres))
     }
 
     data class Video(val id: String, val season: Int, val episode: Int, val title: String, val released: String?)
@@ -134,13 +134,13 @@ object StremioCore {
         val id: String, val type: String, val name: String, val year: Int?, val poster: String?, val background: String?,
         val description: String?, val genres: List<String>, val runtime: String?, val videos: List<Video>,
         val rating: String? = null, val released: String? = null, val cast: List<String> = emptyList(),
-        val directors: List<String> = emptyList(), val country: String? = null, val trailer: String? = null, val logo: String? = null,
+        val directors: List<String> = emptyList(), val country: String? = null, val trailer: String? = null,
     ) {
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("background", background ?: JSONObject.NULL)
             .put("description", description ?: JSONObject.NULL).put("genres", JSONArray(genres)).put("runtime", runtime ?: JSONObject.NULL)
             .put("rating", rating ?: JSONObject.NULL).put("released", released ?: JSONObject.NULL).put("cast", JSONArray(cast))
-            .put("directors", JSONArray(directors)).put("country", country ?: JSONObject.NULL).put("trailer", trailer ?: JSONObject.NULL).put("logo", logo)
+            .put("directors", JSONArray(directors)).put("country", country ?: JSONObject.NULL).put("trailer", trailer ?: JSONObject.NULL)
             .put("seasons", JSONArray(videos.map { it.season }.filter { it > 0 }.distinct().sorted().let { s -> if (s.isEmpty()) videos.map { it.season }.distinct() else s }))
             .put("videos", JSONArray(videos.map {
                 JSONObject().put("id", it.id).put("season", it.season).put("episode", it.episode).put("title", it.title).put("released", it.released ?: JSONObject.NULL)
@@ -159,10 +159,7 @@ object StremioCore {
             val m = arr.optJSONObject(i) ?: return@mapNotNull null
             val id = m.optString("id").ifEmpty { m.optString("imdb_id") }
             if (id.isEmpty() || m.optString("name").isEmpty()) return@mapNotNull null
-            MetaPreview(id, m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")), m.optString("description").takeUnless { it.isBlank() || it == "null" },
-                httpsOrNull(m.optString("background")), httpsOrNull(m.optString("logo")),
-                m.optString("imdbRating").takeIf { it.toDoubleOrNull()?.let { n -> n > 0 && n <= 10 } == true },
-                (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty().filter { it.isNotBlank() }.take(3))
+            MetaPreview(id, m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")), m.optString("description").ifEmpty { null })
         }
     }.orEmpty()
 
@@ -182,7 +179,7 @@ object StremioCore {
             (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty(), m.optString("runtime").ifEmpty { null }, videos,
             m.optString("imdbRating").ifEmpty { null }, m.optString("released").ifEmpty { null }?.take(10),
             (m.optJSONArray("cast") ?: m.optJSONObject("app_extras")?.optJSONArray("cast"))?.strings().orEmpty(),
-            (m.optJSONArray("director") ?: m.optJSONArray("directors"))?.strings().orEmpty(), m.optString("country").ifEmpty { null }, DiscoverCore.trailerUrl(m), httpsOrNull(m.optString("logo")),
+            (m.optJSONArray("director") ?: m.optJSONArray("directors"))?.strings().orEmpty(), m.optString("country").ifEmpty { null }, DiscoverCore.trailerUrl(m),
         )
     }
 
@@ -266,24 +263,62 @@ object StremioCore {
         )
     }
 
-    data class Prefs(val maxResolution: Int = 1080, val maxSizeGb: Double = 0.0, val torrentOnly: Boolean = false)
+    /** What the user wants in, or out of, a release besides its resolution and size. */
+    data class Taste(
+        /** Words that rule a release out, and words that put it first; matched as whole words, case ignored. */
+        val blocked: List<String> = emptyList(), val preferred: List<String> = emptyList(),
+        /** "any", "hevc" (first when there is one: smaller files) or "avc" (never HEVC or AV1: older players). */
+        val codec: String = "any",
+        val noHdr: Boolean = false,
+        /** No releases that name a dubbing language, unless they also carry the original one ("MULTI"). */
+        val originalOnly: Boolean = false,
+    ) {
+        private fun words(s: Stream) = " " + MediaNameCore.spaced("${s.release} ${s.name} ${s.title}").lowercase(Locale.ROOT).replace(NOT_WORD, " ") + " "
+        private fun String.has(word: String) = contains(" " + word.lowercase(Locale.ROOT).replace(NOT_WORD, " ").trim() + " ")
+
+        fun allows(s: Stream): Boolean {
+            if (noHdr && s.quality.hdr) return false
+            if (codec == "avc" && s.quality.codec in setOf("x265", "AV1")) return false
+            if (originalOnly) MediaNameCore.parse(s.release).languages.let { l -> if ("multi" !in l && l.any { it in DUBS }) return false }
+            if (blocked.isEmpty()) return true
+            val w = words(s)
+            return blocked.none { w.has(it) }
+        }
+
+        fun bonus(s: Stream): Int {
+            val w = if (preferred.isEmpty()) "" else words(s)
+            return (if (codec == "hevc" && s.quality.codec == "x265") 45 else 0) + minOf(2, preferred.count { w.has(it) }) * 60
+        }
+
+        companion object {
+            private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
+            private val DUBS = setOf("french", "truefrench", "vff", "vfq", "german", "spanish", "latino", "castellano", "italian", "russian", "hindi", "arabic")
+
+            /** "cam, 3d,  hindi " → its words. */
+            fun parse(s: String): List<String> = s.split(',', '،', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase(Locale.ROOT) }.take(40)
+        }
+    }
+
+    data class Prefs(val maxResolution: Int = 1080, val maxSizeGb: Double = 0.0, val torrentOnly: Boolean = false, val taste: Taste = Taste()) {
+        /** Whether the user's settings allow [s]: never a camera recording, nothing over a limit. */
+        fun fits(s: Stream) = s.quality.source != "CAM" &&
+            (maxResolution <= 0 || s.quality.resolution <= maxResolution) &&
+            (maxSizeGb <= 0 || s.sizeBytes == null || s.sizeBytes <= maxSizeGb * (1L shl 30)) && taste.allows(s)
+    }
 
     /**
-     * Best first: no camera recordings, nothing above the preferred resolution or size limit while
-     * something fits, then by quality, with seeders as the tie-breaker (a dead torrent never finishes).
+     * Best first: what the settings do not allow goes last (a screen still shows it), dead torrents after
+     * live ones, then by quality and the user's preferences, with seeders as the tie-breaker.
      */
     fun rank(streams: List<Stream>, prefs: Prefs): List<Stream> {
-        val usable = streams.filter { !prefs.torrentOnly || it.torrent }.distinctBy { it.infoHash?.let { h -> "$h:${it.fileIdx}" } ?: it.url }
-        fun fits(s: Stream) = s.quality.source != "CAM" &&
-            (prefs.maxResolution <= 0 || s.quality.resolution <= prefs.maxResolution) &&
-            (prefs.maxSizeGb <= 0 || s.sizeBytes == null || s.sizeBytes <= prefs.maxSizeGb * (1L shl 30))
+        class Ranked(val s: Stream, val fits: Boolean, val score: Int)
         fun seedScore(s: Stream) = when (val n = s.seeders) { null -> 0; 0 -> -400; else -> minOf(60, (Math.log10(n.toDouble() + 1) * 25).toInt()) }
-        return usable.sortedWith(
-            compareByDescending<Stream> { fits(it) }
-                .thenByDescending { if (it.seeders == 0) 0 else 1 }
-                .thenByDescending { it.quality.score + seedScore(it) }
-                .thenByDescending { it.seeders ?: 0 }
-        )
+        return streams.asSequence().filter { !prefs.torrentOnly || it.torrent }.distinctBy { it.infoHash?.let { h -> "$h:${it.fileIdx}" } ?: it.url }
+            .map { Ranked(it, prefs.fits(it), it.quality.score + seedScore(it) + prefs.taste.bonus(it)) }
+            .sortedWith(
+                compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
+                    .thenByDescending { it.score }.thenByDescending { it.s.seeders ?: 0 }
+            ).map { it.s }.toList()
     }
 
     /** "tt0944947:1:2" for an episode, "tt0133093" for a movie. */

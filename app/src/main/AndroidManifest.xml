@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -22,8 +23,12 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
-    <!-- Cleartext HTTP is allowed: every service (the torrent clients,
+    <!-- Cleartext HTTP is allowed: every service (the library server, the torrent clients,
          the Stremio library addon) answer plain HTTP on the home network and on 127.0.0.1. -->
+    <queries>
+        <package android:name="com.medram.aurelplayer" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:supportsRtl="true"
@@ -32,10 +37,8 @@
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/AppThemeDark">
+        android:theme="@style/AppTheme">
 
-        <activity
-            android:name=".CinemaActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -90,9 +93,19 @@
             android:label="@string/dl_details" android:parentActivityName=".DownloadsActivity" />
         <activity android:name=".OrganizerActivity" android:exported="false"
             android:label="@string/org_title" android:parentActivityName=".SettingsActivity" />
-        <activity android:name=".AddonsActivity" android:exported="false"
-            android:label="@string/addons_title" android:parentActivityName=".SettingsActivity" />
-        <activity android:name=".SeriesActivity" android:exported="false"
+        <activity android:name=".MediaSettingsActivity" android:exported="false" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".AddonsActivity" android:exported="true"
+            android:label="@string/addons_title" android:parentActivityName=".SettingsActivity" android:launchMode="singleTop">
+            <!-- "Install" links on addon pages. The address is only shown; the user adds it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stremio" />
+                <data android:scheme="nuvio" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".MonitoredActivity" android:exported="false"
             android:label="@string/series_title" android:parentActivityName=".LibraryActivity" />
         <activity android:name=".TitleActivity" android:exported="false"
             android:label="@string/nav_discover" android:parentActivityName=".DiscoverActivity" />
@@ -129,13 +142,19 @@
             android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true" />
 
+        <!-- Aurel Player on this phone signs in through it; callers are checked by signature. -->
+        <provider android:name=".PlayerProvider" android:authorities="com.medram.ytstor.player" android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <provider android:name=".VideoProvider" android:authorities="${applicationId}.video" android:exported="false" android:grantUriPermissions="true" />
+
         <service
             android:name=".ServerService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs user-installed home media servers (torrent clients, the Stremio library addon)" />
+                android:value="Runs the home media server: the library server for players, torrent clients and the Stremio library addon" />
         </service>
 
         <receiver

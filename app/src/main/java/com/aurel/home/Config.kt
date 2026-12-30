@@ -7,28 +7,15 @@ class Config(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("config", Context.MODE_PRIVATE)
     /** Tokens and passwords, encrypted with a keystore key (older plaintext values move over on read). */
     private val secrets = SecretStore(prefs)
-    var autoplayNext: Boolean
-        get() = prefs.getBoolean("autoplay_next", true)
-        set(value) = prefs.edit().putBoolean("autoplay_next", value).apply()
 
     /**
-     * App language: [LocaleCore.SYSTEM] follows the phone, [LocaleCore.ENGLISH] and
+     * App language: [LocaleCore.SYSTEM] follows the phone,
      * [LocaleCore.ENGLISH] and [LocaleCore.ARABIC] pin it. Read by [MobileActivity] before the screen is built.
      */
-    private val initialLanguage = if (ctx.resources.configuration.locales[0].language == "ar") LocaleCore.SYSTEM else LocaleCore.DEFAULT
     var language: String
-        get() = LocaleCore.normalize(prefs.getString("language", initialLanguage))
+        get() = LocaleCore.normalize(prefs.getString("language", LocaleCore.DEFAULT))
         set(v) = prefs.edit().putString("language", LocaleCore.normalize(v)).apply()
 
-    /** Native phone interface only: system, light, dark or oled (true black for OLED screens). */
-    var appearance: String
-        get() = prefs.getString("appearance", "dark")!!
-        set(v) = prefs.edit().putString("appearance", v).apply()
-
-    /** Native phone interface only: colours from the wallpaper on Android 12+. */
-    var dynamicColor: Boolean
-        get() = prefs.getBoolean("dynamic_color", false)
-        set(v) = prefs.edit().putBoolean("dynamic_color", v).apply()
 
     /** The Stremio addon that serves the library to Stremio on the home network (see [LibraryAddon]). */
     var libraryAddon: Boolean
@@ -40,6 +27,11 @@ class Config(ctx: Context) {
         get() = secrets.get("library_addon_key")
             ?: if (secrets.unreadable("library_addon_key")) "" else randomKey().also { secrets.put("library_addon_key", it) }
         set(v) = secrets.put("library_addon_key", v)
+
+    /** A player signed in at least once: the first step on the home screen is done. */
+    var playerSeen: Boolean
+        get() = prefs.getBoolean("player_seen", false)
+        set(v) = prefs.edit().putBoolean("player_seen", v).apply()
 
     fun randomKey(): String {
         val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
@@ -145,14 +137,10 @@ class Config(ctx: Context) {
         get() = prefs.getString("trakt_list_slug", "")!!
         set(v) = prefs.edit().putString("trakt_list_slug", v).apply()
 
-    /** IMDb ids of Download-list titles already started, and how many times each failed (JSON). */
+    /** IMDb ids of Download-list titles already handed to the trackers (a JSON array). */
     var traktHandled: String
         get() = prefs.getString("trakt_handled", "[]")!!
         set(v) = prefs.edit().putString("trakt_handled", v).apply()
-
-    var traktTries: String
-        get() = prefs.getString("trakt_tries", "{}")!!
-        set(v) = prefs.edit().putString("trakt_tries", v).apply()
 
     /** Tell Trakt about films and episodes watched in other players on this phone. */
     var traktScrobble: Boolean
@@ -184,6 +172,59 @@ class Config(ctx: Context) {
         get() = prefs.getInt("stream_max_gb", 0)
         set(v) = prefs.edit().putInt("stream_max_gb", v).apply()
 
+    /** The largest episode picked on its own, in GB (0: no limit); until it is set, the limit for movies counts. */
+    var episodeMaxSizeGb: Int
+        get() = prefs.getInt("episode_max_gb", streamMaxSizeGb)
+        set(v) = prefs.edit().putInt("episode_max_gb", v).apply()
+
+    /** Words that rule a release out, and words that put it first, comma-separated (see [StremioCore.Taste]). */
+    var releaseBlocked: String
+        get() = prefs.getString("release_blocked", "")!!
+        set(v) = prefs.edit().putString("release_blocked", v).apply()
+
+    var releasePreferred: String
+        get() = prefs.getString("release_preferred", "")!!
+        set(v) = prefs.edit().putString("release_preferred", v).apply()
+
+    /** "any", "hevc" (first when there is one) or "avc" (never HEVC or AV1). */
+    var releaseCodec: String
+        get() = prefs.getString("release_codec", "any")!!.takeIf { it in setOf("any", "hevc", "avc") } ?: "any"
+        set(v) = prefs.edit().putString("release_codec", v).apply()
+
+    var releaseNoHdr: Boolean
+        get() = prefs.getBoolean("release_no_hdr", false)
+        set(v) = prefs.edit().putBoolean("release_no_hdr", v).apply()
+
+    /** Skip releases that name a dubbing language and don't carry the original one. */
+    var releaseOriginal: Boolean
+        get() = prefs.getBoolean("release_original", false)
+        set(v) = prefs.edit().putBoolean("release_original", v).apply()
+
+    /** Downloads wait while the phone is on a metered network. */
+    var downloadsWifiOnly: Boolean
+        get() = prefs.getBoolean("downloads_wifi_only", false)
+        set(v) = prefs.edit().putBoolean("downloads_wifi_only", v).apply()
+
+    /** Downloads wait below this battery level while the phone is not charging (0: never). */
+    var downloadsMinBattery: Int
+        get() = prefs.getInt("downloads_min_battery", 0)
+        set(v) = prefs.edit().putInt("downloads_min_battery", v).apply()
+
+    /** The first steps on the Overview were hidden by the user, or are all done. */
+    var stepsDone: Boolean
+        get() = prefs.getBoolean("steps_done", false)
+        set(v) = prefs.edit().putBoolean("steps_done", v).apply()
+
+    /** How the Library is sorted: "added", "name" or "year". */
+    var librarySort: String
+        get() = prefs.getString("library_sort", "added")!!
+        set(v) = prefs.edit().putString("library_sort", v).apply()
+
+    /** Downloads wait while the battery is too hot. */
+    var downloadsPauseHot: Boolean
+        get() = prefs.getBoolean("downloads_pause_hot", true)
+        set(v) = prefs.edit().putBoolean("downloads_pause_hot", v).apply()
+
     /** Download new versions of Aurel in the background: "off", "wifi" (unmetered networks only) or "any". Installing still asks you. */
     var autoUpdate: String
         get() = prefs.getString("auto_update", "wifi")!!.takeIf { it in setOf("off", "wifi", "any") } ?: "wifi"
@@ -194,7 +235,7 @@ class Config(ctx: Context) {
         get() = prefs.getString("update_notified", "")!!
         set(v) = prefs.edit().putString("update_notified", v).apply()
 
-    /** Monitored series: search for wanted episodes and download them on their own. */
+    /** Monitored movies and shows: search for what is wanted and download it on its own. */
     var seriesAuto: Boolean
         get() = prefs.getBoolean("series_auto", true)
         set(v) = prefs.edit().putBoolean("series_auto", v).apply()
@@ -209,22 +250,22 @@ class Config(ctx: Context) {
         get() = prefs.getInt("series_pack_min_seeders", 10)
         set(v) = prefs.edit().putInt("series_pack_min_seeders", v).apply()
 
-    /** Monitored series: the resolution after which an episode is not upgraded any more (0: never upgrade). */
+    /** Monitored titles: the resolution after which a file is not upgraded any more (0: never upgrade). */
     var seriesCutoff: Int
         get() = prefs.getInt("series_cutoff", 1080)
         set(v) = prefs.edit().putInt("series_cutoff", v).apply()
 
-    /** Monitored series: releases with fewer seeders than this are skipped. */
+    /** Monitored titles: releases with fewer seeders than this are skipped. */
     var seriesMinSeeders: Int
         get() = prefs.getInt("series_min_seeders", 1)
         set(v) = prefs.edit().putInt("series_min_seeders", v).apply()
 
-    /** Monitored series: replace an episode below the cutoff when a better release appears. */
+    /** Monitored titles: replace a file below the cutoff when a better release appears. */
     var seriesUpgrade: Boolean
         get() = prefs.getBoolean("series_upgrade", true)
         set(v) = prefs.edit().putBoolean("series_upgrade", v).apply()
 
-    /** Monitored series: a download that moved nothing for this many hours failed. */
+    /** Monitored titles: a download that moved nothing for this many hours failed. */
     var seriesStallHours: Int
         get() = prefs.getInt("series_stall_hours", 6)
         set(v) = prefs.edit().putInt("series_stall_hours", v).apply()
@@ -244,27 +285,16 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("autostart", true)
         set(v) = prefs.edit().putBoolean("autostart", v).apply()
 
-    /** Host folder for an app's bulk data, or null to keep it inside Alpine. */
-    fun storageDir(app: AppDef): String? = prefs.getString("storage.${app.storageKey}", null)
-
-    fun setStorageDir(app: AppDef, dir: String?) =
-        prefs.edit().apply {
-            if (dir == null) remove("storage.${app.storageKey}") else putString("storage.${app.storageKey}", dir)
-        }.apply()
+    /** The media folder picked before 1.4.0, or null. */
+    val oldMediaFolder: String? get() = prefs.getString("storage.Media", null)
 
     /** Installed apps the user switched off; they stay installed but don't run. */
     fun isDisabled(id: String) = prefs.getBoolean("disabled.$id", false)
 
     fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
 
-
     /** DNS servers for Alpine and apps, comma-separated; empty uses the network's (see [DnsConfig]). */
     var appsDns: String
         get() = prefs.getString("apps_dns", "")!!
         set(v) = prefs.edit().putString("apps_dns", v).apply()
-
-    companion object {
-        /** Ports an app may listen on, minus the one Aurel itself uses. */
-        fun validPort(port: Int) = port in 1024..65535 && port != LibraryAddon.PORT
-    }
 }

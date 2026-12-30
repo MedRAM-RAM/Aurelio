@@ -39,7 +39,6 @@ class DownloadsActivity : MobileActivity() {
     private var sort = DownloadsCore.Sort.QUEUE
     private var query = ""
     private var down = 0L
-    private lateinit var trace: TransferTrace
     private var up = 0L
 
     private class Row(val id: String, val view: LinearLayout, val icon: IconView, val name: TextView, val meter: LinearMeter, val line: TextView,
@@ -52,25 +51,19 @@ class DownloadsActivity : MobileActivity() {
         design.topAction(Icon.Tune, getString(R.string.dl_more)) { menuSheet() }
 
         val card = design.card(CardKind.Filled, p.surfaceContainer)
-        card.background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            intArrayOf(p.secondaryContainer,p.surfaceContainer)).apply { cornerRadius=design.dpf(20f) }
         val top = design.row()
         val col = design.column()
         speeds = design.text("", TypeStyle.HeadlineSmall)
         summary = design.text("", TypeStyle.BodyMedium, p.onSurfaceVariant)
-        col.addView(design.text(getString(R.string.media_transfers),TypeStyle.LabelMedium,p.onSurfaceVariant))
-        speeds.textSize=20f
-        col.addView(speeds,design.lp(top=4)); col.addView(summary)
+        col.addView(speeds); col.addView(summary)
         top.addView(col, design.lp(0, -2, 1f))
-        top.addView(design.iconBadge(Icon.Download, p.alpha(p.secondary,.15f), p.secondary, 48))
+        top.addView(design.iconBadge(Icon.Download, p.primaryContainer, p.onPrimaryContainer, 48))
         card.addView(top)
-        trace=TransferTrace(this,p).apply { visibility=View.GONE }
-        card.addView(trace,design.lp(h=design.dp(42),top=10))
         page.addView(card, design.lp(top = Space.XS))
 
         notes = design.column(); page.addView(notes, design.lp(top = Space.SM))
 
-        val search = design.search(page, getString(R.string.dl_search))
+        val search = design.field(page, getString(R.string.dl_search), "")
         search.edit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -115,7 +108,7 @@ class DownloadsActivity : MobileActivity() {
         busy = true
         background({ hub.snapshot() }) { r ->
             busy = false
-            r.onSuccess { s -> all = s.items; clients = s.clients; down = s.down; up = s.up; trace.push(down,up); loaded = true; render() }
+            r.onSuccess { s -> all = s.items; clients = s.clients; down = s.down; up = s.up; loaded = true; render() }
             r.onFailure { loaded = true; render() }
             if (running) handler.postDelayed({ poll() }, if (all.any { it.running }) 1500 else 3500)
         }
@@ -125,11 +118,7 @@ class DownloadsActivity : MobileActivity() {
 
     private fun render() {
         val t = DownloadsCore.totals(all)
-        val downText="↓ ${DownloadsCore.speedText(down)}"
-        val speedLine=android.text.SpannableString("$downText   ↑ ${DownloadsCore.speedText(up)}")
-        speedLine.setSpan(android.text.style.ForegroundColorSpan(p.secondary),0,downText.length,0)
-        speedLine.setSpan(android.text.style.ForegroundColorSpan(p.success),downText.length,speedLine.length,0)
-        speeds.setTextIfChanged(speedLine)
+        speeds.setTextIfChanged("↓ ${DownloadsCore.speedText(down)}   ↑ ${DownloadsCore.speedText(up)}")
         summary.setTextIfChanged(getString(R.string.dl_summary, t.active, t.waiting, t.stopped))
         drawNotes()
         val shown = DownloadsCore.sort(DownloadsCore.filter(all, filter, query), sort)
@@ -151,11 +140,16 @@ class DownloadsActivity : MobileActivity() {
 
     private fun drawNotes() {
         val engines = clients.filter { it.installed }
-        val signature = clients.joinToString { "${it.id}${it.installed}${it.running}" } + loaded
+        val signature = clients.joinToString { "${it.id}${it.installed}${it.running}" } + loaded + MediaHost.instance?.engine?.holdReason
         if (notes.tag == signature) return
         notes.tag = signature
         notes.removeAllViews()
         if (!loaded) return
+        MediaHost.instance?.engine?.holdReason?.let { why ->
+            notes.addView(design.banner(Tone.Warning, Icon.Pause, getString(holdText(why)), null, getString(R.string.nav_settings)) {
+                startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.DOWNLOADS))
+            }.view, design.lp(top = Space.XS))
+        }
         for (c in engines.filter { !it.running }) {
             notes.addView(design.banner(Tone.Warning, Icon.Plug, getString(R.string.dl_engine_down, c.name)).view, design.lp(top = Space.XS))
         }
@@ -219,8 +213,8 @@ class DownloadsActivity : MobileActivity() {
         r.item = i
         r.name.setTextIfChanged(i.name.ifEmpty { i.key })
         r.icon.setIcon(if (i.kind == Kind.TORRENT) Icon.Nodes else Icon.Cloud)
-        r.icon.color = when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.onSurfaceVariant; else -> p.secondary }
-        r.meter.setColors(p.surfaceHighest, when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.outline; else -> p.secondary })
+        r.icon.color = when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.onSurfaceVariant; else -> p.primary }
+        r.meter.setColors(p.surfaceHighest, when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.outline; else -> p.primary })
         r.meter.setValue(i.fraction.toFloat())
         val sizeText = if (i.size > 0) getString(R.string.dl_of, DownloadsCore.sizeText(i.done), DownloadsCore.sizeText(i.size)) else DownloadsCore.sizeText(i.done)
         r.line.setTextIfChanged((if (i.state == State.ERROR && !i.error.isNullOrEmpty()) "${stateLabel(i.state)}: ${i.error}" else "${stateLabel(i.state)} · ${i.percent}%") + (if (i.state != State.ERROR) " · $sizeText" else ""))

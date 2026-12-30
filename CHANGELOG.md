@@ -1,3 +1,9 @@
+# YtsTor 1.1.01 | Android 9+ · ARM64
+
+- Server only: the player is removed; the media engine is Aurel2 1.11.0's (monitored movies and shows).
+- Built-in Jellyfin-compatible library server and Aurel link protocol. Jellyfin is no longer an installable app.
+- Aurel Player linking on the same phone, accounts, Aurel Player's look.
+
 ## Aurel 1.1.0 · Android 9+ · ARM64
 
 يمكنك تثبيت التحديث فوق الإصدار المستقر 1.0.0 من دون حذف التطبيق.

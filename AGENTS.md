@@ -1,19 +1,28 @@
-# Aurel agent standards
+# YtsTor agent standards
 
-Guidelines for contributors and coding agents working on Aurel (Kotlin, app id `com.aurel.home`).
+Guidelines for contributors and coding agents working on YtsTor (Kotlin, app id `com.medram.ytstor`,
+code in package `com.aurel.home`). It is a server only: never add a video player.
 
 ## Architecture
 - The app (`app/src/main/java/com/aurel/home/`) uses only the Android SDK and the Kotlin standard
   library. JVM tests use `junit` and `org.json`; add nothing else.
 - Pure logic lives in `*Core.kt` files with no Android imports and JVM tests in `app/src/test`
   (`MediaNameCore`, `StremioCore`, `OrganizerCore`, `LibraryIndex`, `AppUpdatesCore`, …).
-- Services (Jellyfin, qBittorrent, aria2) are Alpine processes under PRoot, declared in
+- Services (qBittorrent, aria2) are Alpine processes under PRoot, declared in
   `app/src/main/assets/apps.json`. Every app needs an `update` driver (see `AppUpdatesCore`).
   Sonarr, Radarr and Prowlarr were removed on purpose: Discover, the organizer and the series tracker replace them.
-- There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`); only the Stremio library addon listens on a port (7070).
+- There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8096, 8097) and the optional Stremio library addon (7070).
+- Look: Aurel Player's (`Palette.create` in `UiTokens.kt`): dark only, white is primary and selected, violet for small marks, Inter and IBM Plex Sans Arabic.
 - No telemetry; only contact services the user installed or addons the user added.
   Two opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`) and the weekly
   tracker list from GitHub (`TrackersCore.LIST_URL`).
+
+## Library server
+- `JellyServer` (+ `CatalogCore`, `ServerCore`) answers the part of the Jellyfin API Aurel Player uses, direct play only;
+  `AurelApi` answers `/aurel/api` as Aurel Server does, level 4 (`radarr`/`sonarr` there mean the movie and show trackers);
+  `ServerHost` is the Android side; `PlayerProvider` links Aurel Player on the same phone (checked by signature).
+- Only loopback and home network addresses are answered. Keys, tokens and passwords never go to a log. Keep `ServerTest` green
+  and test protocol changes with Aurel Player's real `JellyfinClient`.
 
 ## Media
 - `MediaEngine` owns Discover (`discover/*`) and the library (`library/*`), the request list
