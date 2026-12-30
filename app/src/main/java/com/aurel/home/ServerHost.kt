@@ -13,22 +13,23 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
-/** The library server players connect to, on the phone: the two ports, the discovery, and what [JellyServer] asks of Android. */
+/** The library server players connect to, on the phone: the port, the discovery, and what [LinkServer] asks of Android. */
 class ServerHost(private val ctx: Context, private val engine: MediaEngine) : ServerDeck, AurelBackend {
     val accounts = accounts(ctx)
-    private val server = JellyServer(this, accounts, AurelApi(this, accounts, version) { imdb ->
+    private val server = LinkServer(this, accounts, AurelApi(this, accounts, version) { imdb ->
         Catalog(items()).titles().firstOrNull { it.item?.imdb == imdb }?.id.orEmpty()
     })
     private val ports = ArrayList<Http>()
     private var nsd: NsdManager.RegistrationListener? = null
     private val cfg = Config(ctx)
 
-    /** Null when both ports answer; otherwise the one that is taken (Jellyfin or Aurel Server on the same phone). */
+    /** Null when the port answers; otherwise it is taken. */
     fun start(): String? {
         stop()
         accounts.ensureOwner(Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
         var problem: String? = null
-        for (port in listOf(JellyServer.JELLYFIN_PORT, JellyServer.GATEWAY_PORT)) try {
+        val port = LinkServer.PORT
+        try {
             ports += Http(port, threads = 32, bindAddress = null) { server.handle(it) }.also { it.start() }
         } catch (e: IOException) {
             problem = "Port $port is in use"
@@ -54,7 +55,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     /** How Aurel Player finds the server without an address being typed. */
     private fun announce() {
         if (ports.isEmpty()) return
-        val info = NsdServiceInfo().apply { serviceName = name; serviceType = "_aurel._tcp"; port = JellyServer.GATEWAY_PORT }
+        val info = NsdServiceInfo().apply { serviceName = name; serviceType = "_ytstor._tcp"; port = LinkServer.PORT }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {}
             override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) { nsd = null }

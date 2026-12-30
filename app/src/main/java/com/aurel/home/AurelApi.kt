@@ -248,7 +248,7 @@ class AurelApi(private val backend: AurelBackend, private val accounts: ServerAc
         val name = b.optString("name").trim()
         if (name.isEmpty()) throw Refused(400, "bad_name")
         val made = accounts.add(name, null) ?: throw Refused(400, "bad_name")
-        return JSONObject().put("key", made.key).put("user", made.name).put("port", JellyServer.GATEWAY_PORT)
+        return JSONObject().put("key", made.key).put("user", made.name).put("port", LinkServer.PORT)
     }
 
     companion object {

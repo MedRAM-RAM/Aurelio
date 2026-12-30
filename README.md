@@ -1,6 +1,6 @@
 # YtsTor
 
-A home media server that runs on an Android phone. It finds titles, downloads them, files them into a library and serves them to players. It does not play video itself: watch with [Aurel Player](https://github.com/MedRAM-RAM/AurelPlayer) or another Jellyfin app.
+A home media server that runs on an Android phone. It finds titles, downloads them, files them into a library and serves them to players. It does not play video itself: watch with [Aurel Player](https://github.com/MedRAM-RAM/AurelPlayer) or, through its Stremio addon, any app that takes Stremio addons.
 
 [Downloads](https://github.com/MedRAM-RAM/YtsTor/releases) · Android 9+, ARM64 · GPLv3
 
@@ -14,12 +14,13 @@ A home media server that runs on an Android phone. It finds titles, downloads th
 
 - **Find and download**: search titles through Stremio addons, monitor movies and shows, fetch new episodes, download torrents and web files with the engine built into the app (libtorrent). Nothing else to install.
 - **Organize**: finished downloads are filed into `Movies` and `Shows`, with subtitles. Videos you copy there yourself are identified too and get posters and details.
-- **Serve**: its own server answers the Jellyfin API on ports 8096 and 8097. No Jellyfin, Sonarr, Radarr or Prowlarr to install.
-- **Aurel Player**: finds the server on the home network, asks for new titles, follows downloads. On the same phone it signs in with one tap (Aurel Player 3.0.26 or newer).
+- **Serve**, in two ways only:
+  - **Aurel Player** (3.0.27 or newer), over YtsTor's own protocol on port 8097: found on the home network, one tap on the same phone, a link, or a name and password. It also asks for new titles and follows downloads.
+  - **Stremio addon** on port 7070: add its address to any app that takes Stremio addons. Switch it on in the media settings.
 
-Files are sent as they are. There is no transcoding: a player that cannot decode a file cannot play it. The server answers only this phone and the home network.
+Files are sent as they are. There is no transcoding: a player that cannot decode a file cannot play it. The server answers only this phone and the home network. No Jellyfin, Sonarr, Radarr or Prowlarr to install.
 
-Aurel Server and Jellyfin use the same ports: run only one of them on a phone.
+Aurel Server uses port 8097 too: run only one of them on a phone.
 
 ## Build
 

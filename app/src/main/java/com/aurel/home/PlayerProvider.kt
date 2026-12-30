@@ -36,7 +36,7 @@ class PlayerProvider : ContentProvider() {
                     Bundle().apply { putString("people", list.toString()); waits?.let { putString("error", it) } }
                 }
                 "link" -> wake(ctx)?.let(::failure) ?: accounts.people().firstOrNull { it.id == arg }?.let { p ->
-                    Bundle().apply { putString("key", p.key); putInt("port", JellyServer.GATEWAY_PORT); putString("serverId", accounts.serverId) }
+                    Bundle().apply { putString("key", p.key); putInt("port", LinkServer.PORT); putString("serverId", accounts.serverId) }
                 } ?: failure("no_user")
                 else -> null
             }

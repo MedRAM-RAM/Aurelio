@@ -24,7 +24,7 @@ class LibraryAddon(private val key: () -> String, private val library: Library) 
     @Synchronized fun stop() { http?.stop(); http = null }
 
     private fun handle(r: Request): Response {
-        if (r.remote != null && !JellyServer.local(r.remote)) return Response.error(403, "Only the home network is answered")
+        if (r.remote != null && !LinkServer.local(r.remote)) return Response.error(403, "Only the home network is answered")
         // Http has decoded the path: decoding again would break names like "100% Wolf".
         val seg = r.path.trim('/').split('/')
         val k = key()

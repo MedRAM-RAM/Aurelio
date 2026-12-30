@@ -48,16 +48,15 @@ class ServerAccounts(private val store: JsonFile) {
         // The owner stays: without them nobody could manage the server from a player.
         val keep = list.filter { it.optString("id") != id || list.indexOf(it) == 0 }
         r.put("people", JSONArray(keep))
-        r.put("tokens", JSONArray(r.objects("tokens").filter { it.optString("user") != id || keep.any { p -> p.optString("id") == id } }))
         if (keep.size != list.size) r.optJSONObject("watch")?.remove(id)
         keep.size != list.size
     }
 
-    /** A new password, or none. Every app signed in with the old one is signed out. */
+    /** A new password, or none. Changing an old one also makes a new link: every app signed in with it is signed out. */
     fun setPassword(id: String, password: String?) = store.edit { r ->
         val o = r.objects("people").firstOrNull { it.optString("id") == id } ?: return@edit
+        if (o.has("hash")) o.put("key", random(16))
         if (password.isNullOrEmpty()) o.drop("hash", "salt") else setHash(o, password)
-        r.put("tokens", JSONArray(r.objects("tokens").filter { it.optString("user") != id }))
     }
 
     /** A new link; the old one stops working. */
@@ -68,8 +67,8 @@ class ServerAccounts(private val store: JsonFile) {
         o.put("salt", salt).put("hash", hash(password, salt))
     }
 
-    /** A token for [device], or null. Five wrong passwords lock the name for a minute. */
-    @Synchronized fun signIn(name: String, password: String, device: String, now: Long = System.currentTimeMillis()): Pair<Person, String>? {
+    /** The person with this name and password, or null. Five wrong passwords lock the name for a minute. */
+    @Synchronized fun signIn(name: String, password: String, now: Long = System.currentTimeMillis()): Person? {
         val slot = name.trim().lowercase()
         failures[slot]?.let { (count, at) -> if (count >= 5 && now - at < 60_000) return null }
         val o = store.peek().objects("people").firstOrNull { it.optString("name").equals(name.trim(), true) }
@@ -82,23 +81,8 @@ class ServerAccounts(private val store: JsonFile) {
             return null
         }
         failures.remove(slot)
-        val user = person(o!!)
-        val token = random(16)
-        store.edit { r ->
-            val keep = r.objects("tokens").filter { it.optString("user") != user.id || it.optString("device") != device }.takeLast(MAX_TOKENS - 1)
-            r.put("tokens", JSONArray(keep + JSONObject().put("t", digest(token)).put("user", user.id).put("device", device)))
-        }
-        return user to token
+        return person(o!!)
     }
-
-    fun byToken(token: String): Person? {
-        if (token.isEmpty()) return null
-        val d = digest(token)
-        val o = store.peek().objects("tokens").firstOrNull { it.optString("t") == d } ?: return null
-        return byId(o.optString("user"))
-    }
-
-    fun signOut(token: String) = store.edit { r -> r.put("tokens", JSONArray(r.objects("tokens").filter { it.optString("t") != digest(token) })) }
 
     fun watch(user: String): Map<String, Watch> {
         val all = store.peek().optJSONObject("watch")?.optJSONObject(user) ?: return emptyMap()
@@ -132,11 +116,8 @@ class ServerAccounts(private val store: JsonFile) {
     companion object {
         const val TICKS = 10_000_000L
         private const val MAX_PEOPLE = 30
-        private const val MAX_TOKENS = 100
 
         fun random(bytes: Int): String = ByteArray(bytes).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-
-        private fun digest(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
         private fun hash(password: String, salt: String): String =
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), salt.toByteArray(), 60_000, 256))

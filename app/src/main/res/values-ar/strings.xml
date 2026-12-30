@@ -834,9 +834,9 @@
     <string name="series_reason_error">أبلغ عميل التورنت عن خطأ</string>
     <string name="steps_player">اربط Aurel Player</string>
     <string name="steps_player_body">شاهد المكتبة على التلفاز والهاتف والأجهزة الأخرى</string>
-    <string name="dev_player_body">يجد Aurel Player هذا الخادم وحده على شبكة المنزل. تطبيقات Jellyfin تعمل أيضًا: اكتب فيها هذا العنوان. تُشغَّل الملفات كما هي دون تحويل.</string>
+    <string name="dev_player_body">يجد Aurel Player هذا الخادم وحده على شبكة المنزل: اختره وسجّل الدخول باسم وكلمة سر. ويمكنك كتابة هذا العنوان فيه. تُشغَّل الملفات كما هي دون تحويل.</string>
     <string name="dev_player_address">عنوان الخادم. اضغط للنسخ</string>
-    <string name="dev_player_port">المنفذ 8096 أو 8097 يشغله تطبيق آخر. أوقف Jellyfin أو Aurel Server على هذا الهاتف.</string>
+    <string name="dev_player_port">المنفذ 8097 يشغله تطبيق آخر. أوقف Aurel Server على هذا الهاتف.</string>
     <string name="dev_people">الحسابات</string>
     <string name="dev_people_body">لكل حساب سجل مشاهدة خاص به. على هذا الهاتف يدخل Aurel Player بلمسة واحدة.</string>
     <string name="dev_person_password">يدخل بكلمة مرور أو برابطه</string>

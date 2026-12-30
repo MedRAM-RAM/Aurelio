@@ -227,13 +227,13 @@ class MediaSettingsActivity : MobileActivity() {
 
     // --- watching on other devices -------------------------------------------------------------------
 
-    /** Aurel Player and Jellyfin apps: where the server is, and who may watch. */
+    /** Aurel Player: where the server is, and who may watch. */
     private fun drawPlayers() {
         val accounts = ServerHost.accounts(this)
         accounts.ensureOwner(android.os.Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
         val ip = Device.localIps().firstOrNull()
         val g = design.group(content, "Aurel Player", getString(R.string.dev_player_body))
-        val url = ip?.let { "http://$it:${JellyServer.JELLYFIN_PORT}" }
+        val url = ip?.let { "http://$it:${LinkServer.PORT}" }
         g.item(design.listRow(Icon.Copy, url ?: getString(R.string.home_connect_wifi), getString(R.string.dev_player_address), Trailing.None) { url?.let { design.copy("Aurel", it) } }.view)
         val host = MediaHost.instance
         val trouble = if (host == null) getString(R.string.dev_server_off) else host.serverProblem?.let { getString(R.string.dev_player_port) }
@@ -254,7 +254,7 @@ class MediaSettingsActivity : MobileActivity() {
     }
 
     private fun person(accounts: ServerAccounts, p: ServerAccounts.Person) {
-        val link = Device.localIps().firstOrNull()?.let { "http://$it:${JellyServer.GATEWAY_PORT}/k/${p.key}" }
+        val link = Device.localIps().firstOrNull()?.let { "http://$it:${LinkServer.PORT}/${LinkServer.ROOT}/k/${p.key}" }
         val rows = buildList<Pair<String, () -> Unit>> {
             link?.let { add(getString(R.string.dev_link_copy) to { design.copy(getString(R.string.dev_link_copy), it, sensitive = true) }) }
             add(getString(R.string.dev_password_set) to {
