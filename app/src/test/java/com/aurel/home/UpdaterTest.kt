@@ -57,7 +57,10 @@ class UpdaterTest {
     @Test fun aFinalReleaseBeatsItsBeta() {
         assertTrue(Updater.newer("1.0.0", "1.0.0-beta"))
         assertFalse(Updater.newer("0.9.3-beta", "0.9.3-beta"))
-        assertTrue(Updater.newer("0.9.10-beta", "0.9.9-beta"))
+        assertTrue(Updater.newer("1.1.01", "1.1.0"))
+        assertTrue(Updater.newer("1.1.02", "1.1.01"))
+        assertTrue(Updater.newer("1.1.1", "1.1.02"))
+        assertFalse(Updater.newer("1.1.01", "1.1.1"))
     }
 
     @Test fun ignoresTheRetiredClientsBuildTags() {

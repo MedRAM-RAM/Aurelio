@@ -301,9 +301,15 @@ object Updater {
                 if (best == null || newer(r.getString("tag_name").removePrefix("v"), best.getString("tag_name").removePrefix("v"))) r else best
             }
 
-    /** "0.8.10" > "0.8.9"; a pre-release suffix only breaks ties. */
+    /**
+     * A third number with a second digit is a beta behind that stable: 1.1.0 < 1.1.01 < 1.1.02 < 1.1.1
+     * (from 1.0 on a stable number never passes 9). A suffix ("-beta") only breaks ties.
+     */
     fun newer(a: String, b: String): Boolean {
-        fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        fun parts(v: String) = v.substringBefore('-').split('.').flatMapIndexed { i, s ->
+            val beta = i == 2 && s.length > 1 && !v.startsWith("0.")
+            listOf(if (beta) s.take(1) else s, if (beta) s.drop(1) else "0").take(if (i == 2) 2 else 1).map { it.toIntOrNull() ?: 0 }
+        }
         val (x, y) = parts(a) to parts(b)
         for (i in 0 until maxOf(x.size, y.size)) {
             val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
