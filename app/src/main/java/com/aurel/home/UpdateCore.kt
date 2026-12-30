@@ -32,6 +32,15 @@ internal object UpdateCore {
         return null
     }
 
+    /** [file] is exactly the published one. */
+    fun verify(file: java.io.File, size: Long, hash: String) {
+        val nowhere = object : OutputStream() {
+            override fun write(b: Int) {}
+            override fun write(b: ByteArray, off: Int, len: Int) {}
+        }
+        file.inputStream().use { copyVerified(it, nowhere, size, hash) {} }
+    }
+
     fun copyVerified(input: InputStream, output: OutputStream, size: Long, hash: String, progress: (Long) -> Unit) {
         if (size <= 0 || !hash.matches(Regex("[a-fA-F0-9]{64}"))) throw IOException("Missing update size or checksum")
         val digest = MessageDigest.getInstance("SHA-256")

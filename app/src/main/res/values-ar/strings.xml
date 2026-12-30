@@ -312,7 +312,7 @@
     <string name="update_available">الإصدار %1$s متاح (لديك %2$s).</string>
     <string name="update_install">نزّل وثبّت</string>
     <string name="update_check">افحص مجدداً</string>
-    <string name="update_downloading">جارٍ التنزيل… %1$d م.ب</string>
+    <string name="update_downloading">جارٍ التنزيل… %1$d من %2$d م.ب</string>
     <string name="update_installing">تسليم التحديث إلى أندرويد…</string>
     <string name="update_confirm">أكّد التثبيت من الإشعار أو النافذة.</string>
     <string name="settings_media">مكتبة الوسائط</string>

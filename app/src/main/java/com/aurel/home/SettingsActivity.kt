@@ -256,7 +256,7 @@ class SettingsActivity : MobileActivity() {
         s.onClosed = { open = false; pollNow = {} }
         s.done(); s.show()
 
-        var previousActions: Triple<Boolean, Boolean, Boolean>? = null
+        var previousActions: Triple<String, Boolean, Boolean>? = null
         fun show(u: org.json.JSONObject) {
             val latest = u.optJSONObject("latest")
             val state = u.optString("state")
@@ -271,7 +271,7 @@ class SettingsActivity : MobileActivity() {
             if (state == "downloading" && u.optLong("total") > 0) progress.fraction = u.optLong("done").toFloat() / u.optLong("total")
             line.text = when {
                 state == "staging" -> getString(R.string.update_staging)
-                state == "downloading" -> getString(R.string.update_downloading, u.optLong("done") / 1_048_576)
+                state == "downloading" -> getString(R.string.update_downloading, u.optLong("done") / 1_048_576, u.optLong("total") / 1_048_576)
                 state == "installing" -> getString(R.string.update_installing)
                 state == "confirm" -> getString(R.string.update_confirm)
                 u.optString("error").isNotEmpty() && !u.isNull("error") -> u.optString("error")
@@ -280,13 +280,14 @@ class SettingsActivity : MobileActivity() {
                 u.optBoolean("available") -> getString(R.string.update_available, latest?.optString("version").orEmpty(), u.optString("version"))
                 else -> getString(R.string.update_current, u.optString("version"))
             }
-            val actionState = Triple(installing, u.optBoolean("available"), u.isNull("staged"))
+            val actionState = Triple(state, u.optBoolean("available"), u.isNull("staged"))
             if (actionState == previousActions) return
             previousActions = actionState
             actions.removeAllViews()
             if (!installing && u.optBoolean("available")) actions.addView(design.button(getString(if (u.isNull("staged")) R.string.update_install else R.string.update_install_ready), ButtonKind.Filled, Icon.Download) {
                 Thread { val err = Updater.installLatest(applicationContext); runOnUiThread { err?.let { design.snackbar(it) } } }.start()
             })
+            if (state == "downloading") actions.addView(design.button(getString(R.string.common_cancel), ButtonKind.Text, Icon.Close) { Updater.cancel() })
             if (!installing) actions.addView(design.button(getString(R.string.update_check), ButtonKind.Text, Icon.Refresh) { poll(true) })
         }
         fun loop() {

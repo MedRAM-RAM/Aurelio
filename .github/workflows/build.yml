@@ -97,7 +97,14 @@ jobs:
           kind="--latest"
           # 1.1.01 is a beta behind 1.1.0.
           if [[ "$TAG" == *-* || "$TAG" =~ \.[0-9]{2,}$ ]]; then kind="--prerelease"; fi
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then
+            # The draft made while there was no key: put the signed APK in it.
+            gh release delete-asset "$TAG" candidate.unsigned -y || true
+            gh release upload "$TAG" out/* --clobber
+            flag="--prerelease=false --latest"
+            if [ "$kind" = "--prerelease" ]; then flag="--prerelease"; fi
+            gh release edit "$TAG" --draft=false $flag --target "$GITHUB_SHA" --notes-file RELEASE_NOTES.md
+          elif gh release view "$TAG" > /dev/null 2>&1; then
             echo "Tag already published"; exit 1
           else
             gh release create "$TAG" out/* $kind --target "$GITHUB_SHA" \
@@ -135,5 +142,7 @@ jobs:
             echo
             cat RELEASE_NOTES.md
           } > notes.md
+          # The same commit may run on a branch and on main.
+          if gh release view "debug-$version" > /dev/null 2>&1; then exit 0; fi
           gh release create "debug-$version" "$file" "$file.sha256" --prerelease --latest=false \
             --target "$GITHUB_SHA" --title "YtsTor $version debug" --notes-file notes.md

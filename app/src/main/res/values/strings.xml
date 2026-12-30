@@ -299,7 +299,7 @@
     <string name="update_available">Version %1$s is available (you have %2$s).</string>
     <string name="update_install">Download and install</string>
     <string name="update_check">Check again</string>
-    <string name="update_downloading">Downloading… %1$d MB</string>
+    <string name="update_downloading">Downloading… %1$d of %2$d MB</string>
     <string name="update_installing">Handing it to Android…</string>
     <string name="update_confirm">Confirm the install on the notification or the prompt.</string>
     <string name="settings_media">Media library</string>

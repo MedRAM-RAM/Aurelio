@@ -17,6 +17,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CancellationException
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 
@@ -35,6 +36,7 @@ object Updater {
 
     /** idle, downloading, installing (handed to Android), confirm (waiting on the phone), failed. */
     @Volatile var state = "idle"; private set
+    @Volatile private var cancelled = false
     @Volatile private var confirmSince = 0L
     @Volatile var error: String? = null; private set
     @Volatile private var done = 0L
@@ -108,8 +110,12 @@ object Updater {
         return UpdateCore.allowed(Config(ctx).autoUpdate, caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), cm.isActiveNetworkMetered)
     }
 
-    /** The same integrity checks apply to cached, manual and scheduled downloads. */
-    private fun fetch(ctx: Context, release: JSONObject, apk: File, cached: File? = null, background: Boolean = false) {
+    /**
+     * Brings [release]'s APK into the updates folder over several connections at once. What arrived is
+     * kept when the download stops, and the next one goes on from there. The same integrity checks
+     * apply to kept, manual and scheduled downloads.
+     */
+    private fun fetch(ctx: Context, release: JSONObject, background: Boolean = false): File {
         fun checkNetwork() {
             if (background && !allowedNetwork(ctx)) throw IOException("Waiting for an allowed network")
         }
@@ -121,46 +127,94 @@ object Updater {
             parseSha(open(url, ctx).inputStream.bufferedReader().use { it.readLine().orEmpty() })
                 ?: throw IOException("Invalid update checksum")
         }
-        checkNetwork()
+        val version = release.getString("version")
         val size = release.getLong("size")
-        if (!background) total = size
-        val input = cached?.inputStream() ?: open(release.getString("apk"), ctx).inputStream
-        var nextCheck = 0L
-        input.use {
-            apk.outputStream().use { out ->
-                UpdateCore.copyVerified(input, out, size, expected) { bytes ->
-                    if (!background) done = bytes
-                    if (background && bytes >= nextCheck) {
-                        checkNetwork()
-                        nextCheck = bytes + 512 * 1024
+        val dir = File(ctx.filesDir, "updates").also { it.mkdirs() }
+        val target = stagedFile(ctx, version)
+        val part = File(dir, target.name + ".part")
+        // Left by another version.
+        dir.listFiles()?.filter { !it.name.startsWith(target.name) }?.forEach { it.delete() }
+        if (!target.isFile) {
+            checkNetwork()
+            if (!background) total = size
+            download(ctx, release.getString("apk"), part, size, background) { got ->
+                if (!background) done = got
+            }
+            if (!part.renameTo(target)) throw IOException("Could not keep the downloaded update")
+        }
+        try {
+            UpdateCore.verify(target, size, expected)
+            verify(ctx, target, version)
+        } catch (e: IOException) {
+            target.delete()
+            throw e
+        }
+        return target
+    }
+
+    /** The whole file into [part]; throws when it could not be brought. */
+    private fun download(ctx: Context, url: String, part: File, size: Long, background: Boolean, progress: (Long) -> Unit) {
+        var asked = 0L
+        var blocked = false
+        fun stop(): Boolean {
+            val now = System.nanoTime() / 1_000_000
+            if (now - asked > 1000) {
+                asked = now
+                blocked = background && !allowedNetwork(ctx)
+            }
+            return cancelled || blocked
+        }
+        val ranged = ParallelDownloader.probe(url, 1L shl 20)
+        try {
+            if (ranged != null) {
+                if (ranged.total != size) throw IOException("The download is not the published size")
+                ParallelDownloader.download(ranged.url, part, size, { stop() }) { got, _ -> progress(got) }
+            } else {
+                open(url, ctx).inputStream.use { input ->
+                    // Only once the server answered: without a network, what is kept stays.
+                    ParallelDownloader.segFile(part).delete()
+                    part.outputStream().use { out ->
+                        val buf = ByteArray(65536)
+                        var got = 0L
+                        while (true) {
+                            if (stop()) throw CancellationException()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            got += n
+                            if (got > size) throw IOException("Update exceeds the published size")
+                            progress(got)
+                        }
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            if (blocked) throw IOException("Waiting for an allowed network")
+            throw e
         }
-        verify(ctx, apk, release.getString("version"))
+    }
+
+    /** Stops the download the user started; what arrived is kept for the next try. */
+    fun cancel() {
+        if (state == "downloading") cancelled = true
     }
 
     fun installLatest(ctx: Context): String? {
         val release = latest ?: return "Check for updates first"
         synchronized(this) {
             if (busy || staging) return "An update is already in progress"
-            state = "downloading"; error = null; done = 0; total = 0
+            state = "downloading"; error = null; done = 0; total = 0; cancelled = false
         }
         Thread({
-            val apk = File(ctx.cacheDir, "update.apk")
-            val cached = stagedFile(ctx, release.getString("version")).takeIf { it.isFile }
             try {
-                try {
-                    fetch(ctx, release, apk, cached)
-                } catch (e: IOException) {
-                    cached?.delete()
-                    throw e
-                }
+                val apk = fetch(ctx, release)
                 state = "installing"
                 install(ctx, apk)
+            } catch (_: CancellationException) {
+                state = "idle"
             } catch (e: Exception) {
                 fail(e.message ?: e.toString())
-            } finally { apk.delete() }
+            }
         }, "updater").apply { isDaemon = true; start() }
         return null
     }
@@ -246,17 +300,15 @@ object Updater {
             if (!newer(version, installed(ctx).versionName ?: "")) { dir.listFiles()?.forEach { it.delete() }; return null }
             val target = stagedFile(ctx, version)
             if (!target.isFile || target.length() != l.getLong("size")) {
-                val part = File(dir, "incoming.apk").also { it.delete() }
-                try {
-                    fetch(ctx, l, part, background = true)
-                    if (!part.renameTo(target)) throw IOException("Could not keep the downloaded update")
-                } finally { part.delete() }
+                target.delete()
+                cancelled = false
+                fetch(ctx, l, background = true)
             }
             dir.listFiles()?.filter { it != target }?.forEach { it.delete() }
             notifyReady(ctx, version)
             return null
         } catch (e: Exception) {
-            return e.message ?: e.javaClass.simpleName
+            return e.message ?: "Waiting for an allowed network"
         } finally { staging = false }
     }
 
