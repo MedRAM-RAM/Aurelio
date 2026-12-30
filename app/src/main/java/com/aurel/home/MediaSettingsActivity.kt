@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.LinearLayout
 import java.io.File
 import java.util.Locale
@@ -27,7 +29,17 @@ class MediaSettingsActivity : MobileActivity() {
         if (savedInstanceState == null) design.enter(page)
     }
 
-    override fun onResumeUnlocked() { applyPendingFolder(); draw() }
+    override fun onResumeUnlocked() {
+        applyPendingFolder(); draw()
+        if (section != DEVICES) return
+        ui.removeCallbacks(watch); ui.postDelayed(watch, 1_500)
+        // The notification of a player that waits was tapped.
+        intent.getStringExtra("pair")?.let { code ->
+            intent.removeExtra("pair")
+            val ask = MediaHost.instance?.server?.desk?.waiting()?.firstOrNull { it.code == code }
+            if (ask != null) admit(ask) else design.snackbar(getString(R.string.pair_gone))
+        }
+    }
 
     private fun draw() {
         content.removeAllViews()
@@ -35,7 +47,7 @@ class MediaSettingsActivity : MobileActivity() {
             QUALITY -> drawQuality()
             DOWNLOADS -> drawDownloads()
             SUBTITLES -> drawSubtitles()
-            DEVICES -> { drawPlayers(); drawAddon() }
+            DEVICES -> drawDevices()
             else -> drawLibrary()
         }
     }
@@ -227,21 +239,97 @@ class MediaSettingsActivity : MobileActivity() {
 
     // --- watching on other devices -------------------------------------------------------------------
 
-    /** Aurel Player: where the server is, and who may watch. */
+    private val ui = Handler(Looper.getMainLooper())
+    private var drawn: List<Any?> = emptyList()
+
+    /** What this page shows of the running server: drawn again when it changes, unless a sheet is open over it. */
+    private fun state(): List<Any?> = MediaHost.instance.let { h ->
+        listOf(ServerService.active, h?.server?.running, h?.serverProblem, h?.addonRunning, h?.server?.desk?.waiting(), Device.localIps().firstOrNull())
+    }
+
+    private val watch = object : Runnable {
+        override fun run() {
+            if (design.openSheets == 0 && state() != drawn) draw()
+            ui.postDelayed(this, 1_500)
+        }
+    }
+
+    override fun onPause() { ui.removeCallbacks(watch); super.onPause() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
+
+    private fun drawDevices() {
+        drawn = state()
+        val host = MediaHost.instance
+        val waiting = host?.server?.desk?.waiting().orEmpty()
+        if (waiting.isNotEmpty()) {
+            val g = design.group(content, getString(R.string.pair_channel), getString(R.string.pair_waiting_body))
+            for (a in waiting) g.item(design.listRow(Icon.Key, a.device, PairDesk.spaced(a.code)) { admit(a) }.view)
+        }
+        if (host?.server?.running != true) {
+            val g = design.group(content)
+            val why = when { host?.serverProblem != null -> R.string.dev_no_port; ServerService.active -> R.string.state_starting; else -> R.string.dev_server_start }
+            g.item(design.listRow(Icon.Power, getString(R.string.lib_server_off), getString(why), Trailing.None) { startServer() }.view)
+        }
+        drawPlayers()
+        drawAddon()
+    }
+
+    private fun startServer() { if (MediaHost.instance == null) ServerService.start(this) else ServerService.restart(this) }
+
+    /** Lets the player that shows this number in, as the account the owner picks. */
+    private fun admit(ask: PairDesk.Ask) {
+        val desk = MediaHost.instance?.server?.desk ?: return
+        val people = ServerHost.accounts(this).people()
+        design.choose(getString(R.string.pair_title, ask.device),
+            people.map { getString(R.string.pair_as, it.name) to null } + (getString(R.string.pair_refuse) to null), -1,
+            getString(R.string.pair_choose, PairDesk.spaced(ask.code))) { i ->
+            val person = people.getOrNull(i)
+            if (person == null) desk.refuse(ask.code)
+            else design.snackbar(getString(if (desk.allow(ask.code, person.id)) R.string.pair_done else R.string.pair_gone))
+            MediaNotices(this, cfg).signInDone()
+            draw()
+        }
+    }
+
+    private fun MobileUi.GroupLayout.address(title: Int, url: String?, shown: String?, secret: Boolean) =
+        item(design.listRow(Icon.Copy, getString(title), shown ?: getString(R.string.home_connect_wifi), Trailing.None) {
+            url?.let { design.copy(getString(title), it, sensitive = secret) }
+        }.view)
+
+    /** Asks the server the way a player does, on this phone's own address and on the one for other devices. */
+    private fun MobileUi.GroupLayout.check(path: String, port: Int) =
+        item(design.listRow(Icon.Refresh, getString(R.string.dev_check), getString(R.string.dev_check_body), Trailing.None) {
+            val lan = Device.localIps().firstOrNull()
+            fun answers(host: String) = runCatching { Stremio.getJson("http://$host:$port/$path", 4_000) }.isSuccess
+            background({ answers("127.0.0.1") to (lan != null && answers(lan)) }) { r ->
+                val (here, there) = r.getOrDefault(false to false)
+                design.snackbar(getString(when { !here -> R.string.dev_check_none; lan == null -> R.string.dev_check_no_wifi; !there -> R.string.dev_check_local; else -> R.string.dev_check_ok }), long = true)
+            }
+        }.view)
+
+    /** Aurel Player: the way in on this phone, where other devices find the server, and who may watch. */
     private fun drawPlayers() {
         val accounts = ServerHost.accounts(this)
         accounts.ensureOwner(android.os.Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
-        val ip = Device.localIps().firstOrNull()
+        val port = MediaHost.instance?.server?.port ?: cfg.linkPort.takeIf { it > 0 } ?: LinkServer.PORT
         val g = design.group(content, "Aurel Player", getString(R.string.dev_player_body))
-        val url = ip?.let { "http://$it:${LinkServer.PORT}" }
-        g.item(design.listRow(Icon.Copy, url ?: getString(R.string.home_connect_wifi), getString(R.string.dev_player_address), Trailing.None) { url?.let { design.copy("Aurel", it) } }.view)
-        val host = MediaHost.instance
-        val trouble = if (host == null) getString(R.string.dev_server_off) else host.serverProblem?.let { getString(R.string.dev_player_port) }
-        trouble?.let { g.item(design.listRow(Icon.Server, getString(R.string.lib_server_off), it, Trailing.None).view) }
+        val player = packageManager.getLaunchIntentForPackage(PlayerProvider.PLAYER_PACKAGE)
+        if (player != null) g.item(design.listRow(Icon.Play, getString(R.string.dev_player_open), getString(R.string.dev_player_open_body), Trailing.External) {
+            if (!ServerService.active) ServerService.start(this)
+            startActivity(player.putExtra("link_here", true).putExtra("link_server", packageName))
+        }.view)
+        else g.item(design.listRow(Icon.Download, getString(R.string.dev_player_get), getString(R.string.dev_player_get_body), Trailing.External) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MedRAM-RAM/AurelPlayer/releases"))) }.onFailure { design.snackbar(it.text()) }
+        }.view)
+        g.item(design.listRow(Icon.Phone, Device.name(this), getString(R.string.dev_server_name), Trailing.None).view)
+        val address = Device.localIps().firstOrNull()?.let { "$it:$port" }
+        g.address(R.string.dev_player_address, address?.let { "http://$it" }, address, secret = false)
+        g.check("${LinkServer.ROOT}/aurel/hello", port)
 
         val people = design.group(content, getString(R.string.dev_people), getString(R.string.dev_people_body))
-        for (p in accounts.people()) people.item(design.listRow(Icon.Key, p.name, getString(if (p.hasPassword) R.string.dev_person_password else R.string.dev_person_link)) { person(accounts, p) }.view)
-        people.item(design.listRow(Icon.Check, getString(R.string.dev_person_add), null, Trailing.None) {
+        for (p in accounts.people()) people.item(design.listRow(Icon.Key, p.name, getString(if (p.hasPassword) R.string.dev_person_password else R.string.dev_person_link)) { person(accounts, p, port) }.view)
+        people.item(design.listRow(Icon.Plus, getString(R.string.dev_person_add), null, Trailing.None) {
             val s = design.sheet(getString(R.string.dev_person_add), getString(R.string.dev_person_add_body))
             val name = design.field(s.body, getString(R.string.dev_person_name), "")
             val word = design.field(s.body, getString(R.string.dev_password), "", secret = true)
@@ -253,10 +341,15 @@ class MediaSettingsActivity : MobileActivity() {
         }.view)
     }
 
-    private fun person(accounts: ServerAccounts, p: ServerAccounts.Person) {
-        val link = Device.localIps().firstOrNull()?.let { "http://$it:${LinkServer.PORT}/${LinkServer.ROOT}/k/${p.key}" }
+    private fun person(accounts: ServerAccounts, p: ServerAccounts.Person, port: Int) {
+        val link = Device.localIps().firstOrNull()?.let { "http://$it:$port/${LinkServer.ROOT}/k/${p.key}" }
         val rows = buildList<Pair<String, () -> Unit>> {
-            link?.let { add(getString(R.string.dev_link_copy) to { design.copy(getString(R.string.dev_link_copy), it, sensitive = true) }) }
+            link?.let {
+                add(getString(R.string.dev_link_copy) to { design.copy(getString(R.string.dev_link_copy), it, sensitive = true) })
+                add(getString(R.string.dev_link_share) to {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), getString(R.string.dev_link_share)))
+                })
+            }
             add(getString(R.string.dev_password_set) to {
                 val s = design.sheet(getString(R.string.dev_password_set), getString(R.string.dev_password_body))
                 val word = design.field(s.body, getString(R.string.dev_password), "", secret = true)
@@ -276,20 +369,19 @@ class MediaSettingsActivity : MobileActivity() {
         g.item(design.switchRow(Icon.Play, getString(R.string.lib_stremio_on), null, cfg.libraryAddon) { on ->
             cfg.libraryAddon = on
             val host = MediaHost.instance
-            if (host != null) { if (on) host.startLibraryAddon()?.let { design.snackbar(it) } else host.stopLibraryAddon() }
+            if (host != null) { if (on) host.startLibraryAddon() else host.stopLibraryAddon() }
             draw()
         }.row.view)
         if (!cfg.libraryAddon) return
-        val ip = Device.localIps().firstOrNull()
-        val url = ip?.let { "http://$it:${LibraryAddon.PORT}/${cfg.libraryAddonKey}/manifest.json" }
-        g.item(design.listRow(Icon.Copy, getString(R.string.lib_stremio_copy), url?.let { getString(R.string.lib_stremio_copy_body) } ?: getString(R.string.home_connect_wifi), Trailing.None) {
-            url?.let { design.copy(getString(R.string.lib_stremio_address), it, sensitive = true) }
-        }.view)
-        if (url != null) g.item(design.listRow(Icon.OpenExternal, getString(R.string.lib_stremio_open), null, Trailing.External) {
-            // Aurel opens such links too, but this one is for the other app.
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url.replaceFirst("http:", "stremio:"))), getString(R.string.lib_stremio_open))
-                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(this, AddonsActivity::class.java))))
-        }.view)
+        if (MediaHost.instance?.addonProblem != null) g.item(design.listRow(Icon.Warning, getString(R.string.dev_no_port), null, Trailing.None).view)
+        val port = cfg.addonPort.takeIf { it > 0 } ?: LibraryAddon.PORT
+        val path = "${cfg.libraryAddonKey}/manifest.json"
+        val here = "http://127.0.0.1:$port/$path"
+        val lan = Device.localIps().firstOrNull()
+        g.item(design.listRow(Icon.OpenExternal, getString(R.string.lib_stremio_open), getString(R.string.lib_stremio_open_body), Trailing.External) { openStremio(here) }.view)
+        g.address(R.string.lib_stremio_here, here, "127.0.0.1:$port", secret = true)
+        g.address(R.string.lib_stremio_lan, lan?.let { "http://$it:$port/$path" }, lan?.let { "$it:$port · " + getString(R.string.lib_stremio_lan_body) }, secret = true)
+        g.check(path, port)
         g.item(design.listRow(Icon.Key, getString(R.string.lib_stremio_newkey), getString(R.string.lib_stremio_newkey_body), Trailing.None) {
             design.confirm(getString(R.string.lib_stremio_newkey), getString(R.string.lib_stremio_newkey_body), getString(R.string.lib_stremio_newkey_do)) {
                 cfg.libraryAddonKey = cfg.randomKey(); draw()
@@ -297,8 +389,31 @@ class MediaSettingsActivity : MobileActivity() {
         }.view)
     }
 
+    /**
+     * Copies the address and opens Stremio or Nuvio to paste it. A stremio:// link would not do for Stremio: it turns
+     * such a link into https, which a phone at home does not answer.
+     */
+    private fun openStremio(url: String) {
+        design.copy(getString(R.string.lib_stremio_here), url, sensitive = true)
+        val takers = packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("stremio://addon/manifest.json")).addCategory(Intent.CATEGORY_BROWSABLE), 0).map { it.activityInfo.packageName }
+        val apps = (takers + STREMIO_APPS).distinct().filter { it != packageName }.mapNotNull { pkg ->
+            val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() to launch
+        }
+        fun open(launch: Intent) {
+            android.widget.Toast.makeText(this, R.string.lib_stremio_paste, android.widget.Toast.LENGTH_LONG).show()
+            runCatching { startActivity(launch) }.onFailure { design.snackbar(it.text()) }
+        }
+        when (apps.size) {
+            0 -> design.snackbar(getString(R.string.lib_stremio_none), long = true)
+            1 -> open(apps[0].second)
+            else -> design.choose(getString(R.string.lib_stremio_open), apps.map { it.first to null }, -1) { i -> open(apps[i].second) }
+        }
+    }
+
     companion object {
         const val LIBRARY = "library"; const val QUALITY = "quality"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"
+        private val STREMIO_APPS = listOf("com.stremio.one", "com.nuvio.app")
 
         fun titleOf(section: String) = when (section) {
             QUALITY -> R.string.set_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; else -> R.string.set_library

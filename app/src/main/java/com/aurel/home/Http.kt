@@ -187,9 +187,10 @@ class Http(
             val i = line.indexOf(':')
             if (i <= 0) throw IOException("invalid header")
             val name = line.substring(0, i).lowercase()
-            if (!Regex("[a-z0-9!#$%&'*+.^_`|~-]+").matches(name) || headers.containsKey(name) ||
+            if (!Regex("[a-z0-9!#$%&'*+.^_`|~-]+").matches(name) || name in SINGLE && headers.containsKey(name) ||
                 line.substring(i + 1).any { it.code < 32 && it != '\t' || it.code == 127 }) throw IOException("invalid header")
-            headers[name] = line.substring(i + 1).trim()
+            // Players do send a header twice, which is the same as one with both values.
+            headers.merge(name, line.substring(i + 1).trim()) { a, b -> "$a, $b" }
         }
         if (headers["host"].isNullOrEmpty() || headers.containsKey("transfer-encoding")) throw IOException("unsupported framing")
         val length = headers["content-length"]?.let {
@@ -197,7 +198,8 @@ class Http(
             it.toLongOrNull() ?: throw IOException("invalid length")
         } ?: 0
         val target = parts[1]
-        val path = decode(target.substringBefore('?'))
+        // A plus is a space in a query only.
+        val path = decode(target.substringBefore('?').replace("+", "%2B"))
         // A list is written as the same name again and again: kept as one value with commas.
         val query = HashMap<String, String>()
         for (pair in target.substringAfter('?', "").split('&').filter { it.isNotEmpty() })
@@ -236,6 +238,8 @@ class Http(
     }
 
     private fun decode(s: String) = URLDecoder.decode(s, "UTF-8")
+
+    private companion object { val SINGLE = setOf("host", "content-length", "transfer-encoding", "range") }
 
     private fun reason(status: Int) = when (status) {
         200 -> "OK"

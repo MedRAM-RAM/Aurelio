@@ -28,6 +28,14 @@ class Config(ctx: Context) {
             ?: if (secrets.unreadable("library_addon_key")) "" else randomKey().also { secrets.put("library_addon_key", it) }
         set(v) = secrets.put("library_addon_key", v)
 
+    /** The ports in use since the last start (see [PortsCore]); 0 before the first one. */
+    var linkPort: Int
+        get() = prefs.getInt("link_port", 0)
+        set(v) = prefs.edit().putInt("link_port", v).apply()
+    var addonPort: Int
+        get() = prefs.getInt("addon_port", 0)
+        set(v) = prefs.edit().putInt("addon_port", v).apply()
+
     /** A player signed in at least once: the first step on the home screen is done. */
     var playerSeen: Boolean
         get() = prefs.getBoolean("player_seen", false)

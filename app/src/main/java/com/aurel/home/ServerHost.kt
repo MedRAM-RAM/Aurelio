@@ -8,7 +8,6 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
@@ -19,7 +18,8 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     private val server = LinkServer(this, accounts, AurelApi(this, accounts, version) { imdb ->
         Catalog(items()).titles().firstOrNull { it.item?.imdb == imdb }?.id.orEmpty()
     })
-    private val ports = ArrayList<Http>()
+    private var http: Http? = null
+    val desk get() = server.desk
     private var nsd: NsdManager.RegistrationListener? = null
     private val cfg = Config(ctx)
 
@@ -27,13 +27,16 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     fun start(): String? {
         stop()
         accounts.ensureOwner(Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
+        val open = PortsCore.open(PortsCore.order(LinkServer.PORT, cfg.linkPort, Device.hasAurelServer(ctx))) { p ->
+            Http(p, threads = 32, bindAddress = null) { server.handle(it) }.also { it.start() }
+        }
         var problem: String? = null
-        val port = LinkServer.PORT
-        try {
-            ports += Http(port, threads = 32, bindAddress = null) { server.handle(it) }.also { it.start() }
-        } catch (e: IOException) {
-            problem = "Port $port is in use"
-            Jobs.line("Library server: port $port is in use")
+        if (open == null) {
+            problem = "No free port for the library server"
+            Jobs.line("Library server: every port from ${LinkServer.PORT} on is in use")
+        } else {
+            http = open.second
+            cfg.linkPort = open.first
         }
         announce()
         // The first list a player asks for finds the files already read.
@@ -41,11 +44,12 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         return problem
     }
 
-    val running get() = ports.isNotEmpty()
+    val running get() = http != null
+    override val port: Int get() = cfg.linkPort.takeIf { it > 0 } ?: LinkServer.PORT
 
     fun stop() {
-        ports.forEach { it.stop() }
-        ports.clear()
+        http?.stop()
+        http = null
         nsd?.let { l -> runCatching { ctx.getSystemService(NsdManager::class.java).unregisterService(l) } }
         nsd = null
         fetching.shutdownNow()
@@ -53,9 +57,10 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     }
 
     /** How Aurel Player finds the server without an address being typed. */
-    private fun announce() {
-        if (ports.isEmpty()) return
-        val info = NsdServiceInfo().apply { serviceName = name; serviceType = "_ytstor._tcp"; port = LinkServer.PORT }
+    @Synchronized fun announce() {
+        if (!running || nsd != null) return
+        val port = port
+        val info = NsdServiceInfo().apply { serviceName = name; serviceType = "_ytstor._tcp"; this.port = port }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {}
             override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) { nsd = null }
@@ -67,7 +72,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     // --- ServerDeck --------------------------------------------------------------------------------
 
-    override val name: String get() = Build.MODEL.orEmpty().ifBlank { "Aurel" }
+    override val name: String get() = Device.name(ctx)
     override val version: String get() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
 
     @Volatile private var listed: Pair<Long, List<LibraryIndex.Item>>? = null
@@ -213,6 +218,8 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         val dir = engine.mediaDirs().downloadsMovies.let { generateSequence(it) { f -> f.parentFile }.first { f -> f.exists() } }
         return Triple(clients, dir.usableSpace, dir.totalSpace)
     }
+
+    override fun asked(ask: PairDesk.Ask) = MediaNotices(ctx, cfg).signIn(ask)
 
     override fun seen() { if (!cfg.playerSeen) cfg.playerSeen = true }
 

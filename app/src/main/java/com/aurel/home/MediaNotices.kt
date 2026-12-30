@@ -28,6 +28,21 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         runCatching { nm.notify(id, n) }
     }
 
+    /** A player on the home network waits to be let in. Shown whatever [Config.mediaNotices] says: somebody is waiting in front of it. */
+    fun signIn(ask: PairDesk.Ask) {
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_SIGN_IN, strings.getString(R.string.pair_channel), NotificationManager.IMPORTANCE_HIGH))
+        val open = MediaSettingsActivity.intent(ctx, MediaSettingsActivity.DEVICES).putExtra("pair", ask.code)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val text = strings.getString(R.string.pair_notice_body, PairDesk.spaced(ask.code))
+        val n = Notification.Builder(ctx, CHANNEL_SIGN_IN).setSmallIcon(R.drawable.ic_stat).setContentTitle(strings.getString(R.string.pair_title, ask.device))
+            .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setTimeoutAfter(PairDesk.LASTS_MS).setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, ID_SIGN_IN, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
+        runCatching { nm.notify(ID_SIGN_IN, n) }
+    }
+
+    fun signInDone() = nm.cancel(ID_SIGN_IN)
+
     fun downloaded(name: String) = post(ID_DONE + (name.hashCode() and 0xfff), strings.getString(R.string.notice_downloaded), name, DownloadsActivity::class.java)
 
     fun failed(name: String, reason: String) = post(ID_FAILED + (name.hashCode() and 0xfff), strings.getString(R.string.notice_failed, name), reason, DownloadsActivity::class.java)
@@ -46,6 +61,8 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
 
     companion object {
         private const val CHANNEL = "media"
+        private const val CHANNEL_SIGN_IN = "sign_in"
+        private const val ID_SIGN_IN = 7097
         private const val ID_FILED = 7101
         private const val ID_REVIEW = 7102
         private const val ID_SPACE = 7103

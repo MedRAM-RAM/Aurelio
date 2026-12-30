@@ -1,10 +1,8 @@
-## What's new in 1.1.1
+## What's new in 1.1.11
 
-- In-app updates download over several connections, show how much is left, can be cancelled, and go on from where they stopped.
-- YtsTor no longer imitates Jellyfin: Jellyfin apps and older Aurel Player versions no longer connect. Use Aurel Player 3.0.3 or newer, or the Stremio addon.
-- Aurel Player connects over YtsTor's own protocol: found on the home network, one tap on the same phone, a link, or a name and password.
-- Only port 8097 is used for the library server. Changing a password also makes a new sign-in link.
-- Arabic subtitles saved in older encodings are readable, and ASS/SSA subtitle files are listed.
-- Episodes are in the right order, and a show split over several folders is one show.
-- Monitored titles you already have are not downloaded again, and a torrent without peers no longer holds up the queue.
-- Downloads run again after the server is restarted, and accounts and watch history survive a power loss.
+- Aurel Player signs in with one tap: it shows this server by its name, and a request appears here for you to allow. Needs Aurel Player 3.0.31.
+- "Watch on other devices" is redesigned: open Aurel Player already signed in, the server's name and address, a connection check, and a sign-in link to copy or share for each account.
+- Works beside Aurel Server on the same phone: YtsTor takes free ports by itself and shows the ones in use.
+- Players keep finding the server after the Wi-Fi changes.
+- The Stremio addon gives streams again for titles that YtsTor identified by itself, and answers the way web and TV apps ask.
+- The Stremio addon can be opened in Stremio on this phone with one tap, and has a separate address for other devices.

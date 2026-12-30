@@ -12,7 +12,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - There are no other programs: no Alpine, PRoot or external torrent client. `Downloader` (inside the app) does all
   downloading: torrents through libtorrent, plain web files through `HttpDownload`. Sonarr, Radarr and Prowlarr were
   removed on purpose: Discover, the organizer and the series tracker replace them.
-- There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional Stremio library addon (7070).
+- There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional Stremio library addon (7070). Both move to the next free port (`PortsCore`) when another app holds theirs, and start one higher when Aurel Server is installed: read `LinkServer.port` / `LibraryAddon.port`, never the constant.
 - Look: Aurel Player's (`Palette.create` in `UiTokens.kt`): dark only, white is primary and selected, violet for small marks, Inter and IBM Plex Sans Arabic.
 - No telemetry; only contact services the user installed or addons the user added.
   Two opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`) and the weekly
@@ -23,7 +23,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   imitate any other media server. `AurelApi` answers `/yts/k/<key>/aurel/api` as Aurel Server does, level 4
   (`radarr`/`sonarr` there mean the movie and show trackers); `ServerHost` is the Android side; `PlayerProvider` links
   Aurel Player on the same phone (checked by signature). The other way in is the Stremio addon (`LibraryAddon`).
-- The protocol's client is `Yts.kt` in AurelPlayer: change the two together and raise `LinkServer.PROTOCOL` when a call changes.
+- The protocol's client is `Yts.kt` in AurelPlayer: change the two together and raise `LinkServer.PROTOCOL` when a call changes. Protocol 2 has pairing (`PairCore`): a player asks with `POST /yts/v1/pair`, the owner allows its six digits, and `GET /yts/v1/pair/<secret>` then gives the link's key. Nobody is let in without that tap.
   A list never opens files (`ServerDeck.known`); `ServerHost.warm` reads new ones in the background (`server/probes.json`).
 - Subtitles leave through `FileServe.subtitle` (`SubtitleText`: always UTF-8, srt to vtt when asked).
 - Only loopback and home network addresses are answered. Keys, tokens and passwords never go to a log. Keep `ServerTest` green

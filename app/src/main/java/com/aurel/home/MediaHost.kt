@@ -13,12 +13,18 @@ class MediaHost(private val ctx: Context) {
     private val cfg = Config(ctx)
     private val paths = Paths(ctx)
     val engine = MediaEngine(ctx, paths)
-    private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }, engine.library)
+    private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }) { engine.library.items() }
     val server = ServerHost(ctx.applicationContext, engine)
 
     /** Why players can't reach the library server, or null. */
     @Volatile var serverProblem: String? = null
         private set
+
+    /** Why Stremio can't reach the library addon, or null. */
+    @Volatile var addonProblem: String? = null
+        private set
+
+    val addonRunning get() = libraryAddon.running
 
     fun start() {
         instance = this
@@ -39,9 +45,12 @@ class MediaHost(private val ctx: Context) {
 
     /** Null when it started; otherwise why not (usually the port is taken). */
     fun startLibraryAddon(): String? = try {
-        libraryAddon.start(); null
+        libraryAddon.start(PortsCore.order(LibraryAddon.PORT, cfg.addonPort, Device.hasAurelServer(ctx)))
+        cfg.addonPort = libraryAddon.port
+        addonProblem = null
+        null
     } catch (e: java.io.IOException) {
-        Jobs.line("Stremio library addon could not start: ${e.message}"); "Port ${LibraryAddon.PORT} is in use"
+        Jobs.line("Stremio library addon could not start: ${e.message}"); (e.message ?: "failed").also { addonProblem = it }
     }
 
     fun stopLibraryAddon() = libraryAddon.stop()
