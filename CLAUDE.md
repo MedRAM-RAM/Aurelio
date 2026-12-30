@@ -5,7 +5,10 @@ Read AGENTS.md first.
 ## Releases
 - `.github/workflows/build.yml` runs the unit tests and lint on every push. A signed release `v<versionName>`
   (asset `aurel-<version>-arm64-v8a.apk` + `.sha256`) is published from `main` only. The in-app updater only looks
-  at `v*` tags and that asset name. `[debug]` in the commit message publishes `debug-<version>`.
+  at `v*` tags and that asset name.
+- **Owner's standing order:** every app update is pushed to the working branch with a new beta version, which publishes
+  the test build `debug-<version>` by itself; give the user that link. Merge into `main` and build the stable only when
+  the owner says so.
 - Signing: secrets `AUREL_KEYSTORE_BASE64`, `AUREL_KEYSTORE_PASSWORD`, `AUREL_KEY_ALIAS`, `AUREL_KEY_PASSWORD`.
   Without them `main` only makes a draft with an unsigned APK, and nothing is published until it is signed with the
   owner's key. Never commit a real key (the repository is public).

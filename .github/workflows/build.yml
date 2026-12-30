@@ -111,10 +111,10 @@ jobs:
               --title "Aurel ${{ steps.apk.outputs.version }}" --notes-file RELEASE_NOTES.md
           fi
 
-  # A test build on request: "[debug]" in the commit message. Signed with the public debug key, so it is
-  # tagged outside "v*" and the in-app updater never offers it.
+  # A test build of every update pushed to a branch. Signed with the public debug key, so it is
+  # tagged outside "v*" and the in-app updater never offers it. "main" is for stable releases only.
   debug:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[debug]')
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: checks
     permissions:
