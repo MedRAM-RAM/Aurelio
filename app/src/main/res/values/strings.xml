@@ -400,6 +400,13 @@
     <string name="dl_remove_files">Also delete the downloaded files</string>
     <string name="dl_retry">Try again</string>
     <string name="dl_recheck">Check files</string>
+    <string name="dl_nobody">Nobody is sharing this release right now</string>
+    <string name="dl_nobody_moves">If this lasts about five minutes, Aurel moves on to another release by itself.</string>
+    <string name="dl_nobody_pick">You picked this release, so Aurel keeps trying. You can look for another one now.</string>
+    <string name="dl_nobody_link">Aurel keeps asking the trackers. If nothing comes, look for another link.</string>
+    <string name="dl_another">Try another release</string>
+    <string name="dl_another_looking">Looking for another release</string>
+    <string name="dl_another_found">Another release has started</string>
     <string name="dl_copy_link">Copy link</string>
     <string name="dl_copied">Link copied</string>
     <string name="dl_to_library">File into the library</string>
@@ -522,6 +529,7 @@
     <string name="series_hist_empty_body">What Aurel downloads is listed here.</string>
     <string name="series_hist_auto">Found by Aurel</string>
     <string name="series_reason_stalled">Stalled: nothing came in for hours</string>
+    <string name="series_reason_nobody">Nobody was sharing it</string>
     <string name="series_reason_missing">Disappeared from the torrent client</string>
     <string name="series_reason_removed">Removed by you</string>
     <string name="series_blocklist">Blocklist</string>

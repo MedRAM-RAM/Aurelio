@@ -95,6 +95,12 @@ class SeriesCoreTest {
         assertEquals(SeriesCore.Verdict.OK, v(15, true)); assertEquals(SeriesCore.Verdict.STALLED, v(25, true)); assertEquals(SeriesCore.Verdict.OK, v(25, false))
     }
 
+    @Test fun oneThatNobodySharesIsGivenUpInMinutesOnceTheNetworkIsKnownToWork() {
+        fun v(minutes: Int, empty: Boolean) = SeriesCore.verdict(now, now - day, now - minutes * 60_000L, true, true, 6 * SeriesCore.HOUR, empty = empty, nobody = true)
+        assertEquals(SeriesCore.Verdict.OK, v(4, true)); assertEquals(SeriesCore.Verdict.NOBODY, v(6, true))
+        assertEquals("no tracker has answered: the network may be at fault", SeriesCore.Verdict.OK, v(60, false))
+    }
+
     @Test fun moreWaysToMonitor() {
         val eps = listOf(ep(1, 1, -900), ep(1, 2, -893), ep(2, 1, -80), ep(2, 2, 5), ep(3, 1, 300))
         fun pick(m: SeriesCore.Monitor) = SeriesCore.initialMonitored(m, eps, emptySet(), now)

@@ -282,9 +282,10 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
                     val moved = t != null && (t.progress > req.optDouble("lastProgress", -1.0) + 0.01 || t.downSpeed > SLOW_SPEED || t.stallExempt || guard.holds(t))
                     if ((!answering || moved) && now - req.optLong("progressAt") > 60_000) { req.put("progressAt", now); if (t != null) req.put("lastProgress", t.progress) }
                     val verdict = SeriesCore.verdict(now, req.optLong("added"), req.optLong("progressAt", req.optLong("added")), t != null, answering, cfg.seriesStallHours * SeriesCore.HOUR,
-                        broken = t?.state == "error" && diskFine(), empty = t != null && t.progress == 0.0 && now - lastMoving < 2 * SeriesCore.HOUR)
+                        broken = t?.state == "error" && diskFine(), empty = t != null && t.progress == 0.0 && (t.asked || now - lastMoving < 2 * SeriesCore.HOUR),
+                        nobody = t != null && !t.hasMetadata && t.peers == 0)
                     // One the user picked is theirs to give up on: only a torrent that is gone from its client ends it.
-                    if (verdict == SeriesCore.Verdict.MISSING || (verdict != SeriesCore.Verdict.OK && req.optBoolean("auto"))) { fail(verdict.name.lowercase()); continue }
+                    if (verdict == SeriesCore.Verdict.MISSING || (verdict != SeriesCore.Verdict.OK && ours(req))) { fail(verdict.name.lowercase()); continue }
                 }
                 if (t == null) {
                     // Finished, then taken out of the client by hand before it was filed: its files are found like any others.
@@ -311,10 +312,41 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     private fun giveUp(req: JSONObject, t: Torrent?) {
         val reason = req.optString("reason")
         organizer.log.add("Download failed ($reason): ${req.optString("release")}")
-        if (t != null && (req.optBoolean("auto") || reason == "fake")) discard(t, req)
+        if (t != null && (ours(req) || reason == "fake")) discard(t, req)
         val tracker = tracker(req.optString("type"))
+        if (req.optBoolean("quick") && reason != "missing") {
+            tracker.block(req, reason, retryNow = false)
+            work.execute { runCatching { again(req) }.onFailure { notices.failed(req.optString("name"), tr(reasonText(reason))) } }
+            return
+        }
         tracker.block(req, reason)
         if (!tracker.tracks(req.optString("imdb"))) notices.failed(req.optString("name"), tr(reasonText(reason)))
+    }
+
+    /** Whether the app chose the release, so that it may also give it up for another. */
+    private fun ours(req: JSONObject) = req.optBoolean("auto") || req.optBoolean("quick")
+
+    /** Starts the next best release of what [req] was for, leaving out all that were tried. */
+    private fun again(req: JSONObject): JSONObject {
+        val tried = req.strings("tried") + req.optString("infoHash").lowercase()
+        val b = JSONObject().put("type", req.optString("type")).put("id", req.optString("imdb")).put("name", req.optString("name")).put("year", req.optInt("year", 0))
+            .put("poster", req.optString("poster")).put("pack", req.optBoolean("pack")).put("auto", req.optBoolean("auto")).put("tried", JSONArray(tried.filter { it.isNotEmpty() }.distinct()))
+        for (k in listOf("season", "episode")) if (!req.isNull(k)) b.put(k, req.getInt(k))
+        return quick(b)
+    }
+
+    /** The open request that download [key] serves; null for one the user added by a link. */
+    private fun requestOf(key: String): JSONObject? = snapshot.firstOrNull { it.key == key }?.let { t -> requestsSnapshot().firstOrNull { it.optString("state") in OPEN_STATES && torrentFor(it, listOf(t)) != null } }
+
+    /** For the page of one download: null when it belongs to no title, else whether the app moves on by itself when nobody shares it. */
+    fun movesOn(key: String): Boolean? = requestOf(key)?.let(::ours)
+
+    /** Another release instead of download [key], which goes only once the other one has begun. The key of the new one. */
+    fun another(key: String): String {
+        val req = requestOf(key) ?: throw ApiError(404, tr(R.string.dl_gone))
+        val next = again(req)
+        dropRequest(req.optString("id"), again = false)
+        return next.optString("key")
     }
 
     /** A player gives up a download: the torrent goes with its files; with [again] its release is blocked and the next one looked for. */
@@ -538,6 +570,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             .put("addon", stream.addon).put("state", "downloading").put("added", now).put("updated", now)
             .put("score", stream.quality.score).put("auto", body.optBoolean("auto")).put("progressAt", now)
         if (fileIdx != null) req.put("fileIdx", fileIdx)
+        if (body.optBoolean("quick")) req.put("quick", true)
+        body.optJSONArray("tried")?.let { req.put("tried", it) }
         updateRequests { it += req }
         organizer.log.add("Downloading $called")
         return req
@@ -571,9 +605,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
         // Asked for by hand: a pack needs no more seeders than anything else.
         val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
-        val best = SeriesCore.acceptable(found.streams, rules, emptySet(), pack = if (pack) SeriesCore.Season(b.optInt("season", 1), series.episodes(id, b.optInt("season", 1))) else null).firstOrNull { it.seeders != 0 }
+        val best = SeriesCore.acceptable(found.streams, rules, tracker(type).blocked(id) + b.strings("tried"), pack = if (pack) SeriesCore.Season(b.optInt("season", 1), series.episodes(id, b.optInt("season", 1))) else null).firstOrNull { it.seeders != 0 }
             ?: throw ApiError(404, if (found.streams.isEmpty()) tr(R.string.title_no_streams) else if (pack) tr(R.string.err_no_pack) else tr(R.string.err_nothing_fits, found.streams.size))
-        return startDownload(b, best, pack)
+        return startDownload(b.put("quick", !b.optBoolean("auto")), best, pack)
     }
 
     /** What a backup keeps of the monitored titles, by type. */
@@ -693,7 +727,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         private val SUBTITLE_WAITS = listOf(SeriesCore.HOUR, 6 * SeriesCore.HOUR, SeriesCore.DAY, 3 * SeriesCore.DAY, 7 * SeriesCore.DAY)
 
         fun reasonText(reason: String): Int = when (reason) {
-            "stalled" -> R.string.series_reason_stalled; "error" -> R.string.series_reason_error; "missing" -> R.string.series_reason_missing; "novideo" -> R.string.reason_novideo
+            "nobody" -> R.string.series_reason_nobody; "stalled" -> R.string.series_reason_stalled; "error" -> R.string.series_reason_error; "missing" -> R.string.series_reason_missing; "novideo" -> R.string.reason_novideo
             "sample" -> R.string.reason_sample; "fake" -> R.string.reason_fake; "lower" -> R.string.reason_lower; "duplicate" -> R.string.reason_duplicate; else -> R.string.series_reason_removed
         }
     }

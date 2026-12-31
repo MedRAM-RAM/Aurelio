@@ -175,9 +175,10 @@ abstract class Tracker(
 
     // --- blocklist ---------------------------------------------------------------------------------
 
-    protected fun blocked(id: String): Set<String> {
-        val cutoff = System.currentTimeMillis() - SeriesCore.BLOCK_MS
-        return store.peek().objects("blocklist").filter { it.optString("id") == id && it.optLong("at") > cutoff }.map { it.optString("hash").lowercase() }.toSet()
+    /** One that nobody shared may be shared again tomorrow; the others stay out for long. */
+    internal fun blocked(id: String): Set<String> {
+        val now = System.currentTimeMillis()
+        return store.peek().objects("blocklist").filter { it.optString("id") == id && now - it.optLong("at") < if (it.optString("reason") == "nobody") SeriesCore.DAY else SeriesCore.BLOCK_MS }.map { it.optString("hash").lowercase() }.toSet()
     }
 
     /** A download failed or was removed: its release is never taken again for that title and, with [retryNow], the next one is looked for at once. */
@@ -186,7 +187,7 @@ abstract class Tracker(
         val now = System.currentTimeMillis()
         edit { root ->
             val t = root.find(id)
-            if (hash != null && (t != null || req.optBoolean("auto") || reason == "fake")) {
+            if (hash != null && (t != null || req.optBoolean("auto") || req.optBoolean("quick") || reason == "fake")) {
                 val keep = root.array("blocklist").objects().filter { now - it.optLong("at") < SeriesCore.BLOCK_MS && !(it.optString("hash").equals(hash, true) && it.optString("id") == id) }.takeLast(499)
                 root.put("blocklist", JSONArray(keep + JSONObject().put("hash", hash.lowercase()).put("id", id).put("name", req.optString("name")).put("season", req.opt("season") ?: JSONObject.NULL)
                     .put("episode", req.opt("episode") ?: JSONObject.NULL).put("release", req.optString("release")).put("reason", reason).put("at", now)))

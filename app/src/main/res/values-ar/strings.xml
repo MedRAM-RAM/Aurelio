@@ -413,6 +413,13 @@
     <string name="dl_remove_files">احذف الملفات المنزّلة أيضاً</string>
     <string name="dl_retry">إعادة المحاولة</string>
     <string name="dl_recheck">فحص الملفات</string>
+    <string name="dl_nobody">لا أحد يشارك هذا الإصدار الآن</string>
+    <string name="dl_nobody_moves">إن استمر ذلك نحو خمس دقائق، ينتقل Aurel إلى إصدار آخر من تلقاء نفسه.</string>
+    <string name="dl_nobody_pick">أنت اخترت هذا الإصدار، فيواصل Aurel المحاولة. يمكنك البحث عن غيره الآن.</string>
+    <string name="dl_nobody_link">يواصل Aurel سؤال المتتبّعات. إن لم يصل شيء فابحث عن رابط آخر.</string>
+    <string name="dl_another">جرّب إصدارًا آخر</string>
+    <string name="dl_another_looking">يبحث عن إصدار آخر</string>
+    <string name="dl_another_found">بدأ إصدار آخر</string>
     <string name="dl_copy_link">نسخ الرابط</string>
     <string name="dl_copied">تم نسخ الرابط</string>
     <string name="dl_to_library">تنظيم داخل المكتبة</string>
@@ -535,6 +542,7 @@
     <string name="series_hist_empty_body">يظهر هنا كل ما ينزّله Aurel.</string>
     <string name="series_hist_auto">وجده Aurel</string>
     <string name="series_reason_stalled">تعثّر: لم يصل شيء لساعات</string>
+    <string name="series_reason_nobody">لم يكن أحد يشاركه</string>
     <string name="series_reason_missing">اختفى من عميل التورنت</string>
     <string name="series_reason_removed">حذفته أنت</string>
     <string name="series_blocklist">القائمة المحظورة</string>

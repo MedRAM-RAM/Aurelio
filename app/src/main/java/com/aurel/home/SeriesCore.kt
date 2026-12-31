@@ -194,18 +194,21 @@ object SeriesCore {
     // --- downloads that go wrong -------------------------------------------------------------------
 
     const val EMPTY_MS = 20 * 60_000L
+    const val NOBODY_MS = 5 * 60_000L
 
-    enum class Verdict { OK, MISSING, STALLED, ERROR }
+    enum class Verdict { OK, MISSING, STALLED, ERROR, NOBODY }
 
     /**
      * Whether a download started by the tracker has failed: its torrent is gone from a client that is
      * answering, its client gave up on it ([broken], with a disk that is fine), or nothing has moved for [stallMs]. One that
-     * never began ([empty], while other downloads do move) is not waited for that long: nobody shares it.
+     * never began ([empty], while the network is known to work) is not waited for that long, and one that has nobody
+     * connected and not even its file list ([nobody]) hardly at all: nobody shares it.
      */
-    fun verdict(now: Long, added: Long, progressAt: Long, torrentFound: Boolean, clientAnswering: Boolean, stallMs: Long, broken: Boolean = false, empty: Boolean = false): Verdict = when {
+    fun verdict(now: Long, added: Long, progressAt: Long, torrentFound: Boolean, clientAnswering: Boolean, stallMs: Long, broken: Boolean = false, empty: Boolean = false, nobody: Boolean = false): Verdict = when {
         !clientAnswering -> Verdict.OK
         !torrentFound -> if (now - added > 10 * 60_000L) Verdict.MISSING else Verdict.OK
         broken && now - progressAt > 10 * 60_000L -> Verdict.ERROR
+        empty && nobody && now - progressAt > NOBODY_MS -> Verdict.NOBODY
         now - progressAt > if (empty) minOf(stallMs, EMPTY_MS) else stallMs -> Verdict.STALLED
         else -> Verdict.OK
     }

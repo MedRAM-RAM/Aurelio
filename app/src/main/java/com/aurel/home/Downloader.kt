@@ -24,6 +24,7 @@ import org.libtorrent4j.alerts.SaveResumeDataAlert
 import org.libtorrent4j.alerts.TorrentFinishedAlert
 import org.libtorrent4j.swig.error_code
 import org.libtorrent4j.swig.libtorrent
+import org.libtorrent4j.swig.settings_pack
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -45,6 +46,10 @@ data class Torrent(
     val eta: Long,
     val files: List<TorrentFile>,
     val hasMetadata: Boolean,
+    /** Connections now, of a torrent. */
+    val peers: Int = 0,
+    /** A tracker has answered for it: with nobody connected, that is because nobody shares it. */
+    val asked: Boolean = false,
 ) {
     val id get() = "$client:$key"
     val checking get() = state.startsWith("checking")
@@ -98,6 +103,8 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         var selectionApplied = false
         /** When it last received something, or was last not running. */
         var movedAt = System.currentTimeMillis()
+        /** When its trackers were last asked for somebody to connect to. */
+        @Volatile var askedAt = 0L
 
         fun selected(): Set<Int>? = o.optJSONArray("selected")?.let { a -> (0 until a.length()).map(a::getInt).toSet() }
     }
@@ -141,6 +148,9 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         val settings = SettingsPack()
         settings.alertQueueSize(2000).stopTrackerTimeout(2)
         settings.setEnableDht(true)
+        // By itself libtorrent stops at the first tracker that answers, even one that knows nobody.
+        settings.setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true)
+        settings.setBoolean(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true)
         settings.setEnableLsd(true)
         settings.setDhtBootstrapNodes("dht.libtorrent.org:25401,router.bittorrent.com:6881,router.utorrent.com:6881,dht.transmissionbt.com:6881")
         s.start(SessionParams(settings))
@@ -177,6 +187,8 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
     /** The phone changed networks. */
     @Synchronized fun online() {
         runCatching { session?.reopenNetworkSockets() }
+        // Trackers that failed while there was no network would be left alone for a long time.
+        for (j in jobs) j.askedAt = 0
         for (j in jobs) if (!j.torrent && j.error != null) { j.o.remove("error"); dirty = true }
     }
 
@@ -309,6 +321,7 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
             job.handle = handle
             job.selectionApplied = false
             job.movedAt = System.currentTimeMillis()
+            job.askedAt = job.movedAt
             val info = handle.torrentFile()
             if (info == null || !info.isPrivate) for (tracker in TrackersCore.all()) handle.addTracker(AnnounceEntry(tracker))
             if (job.o.optLong("limit") > 0) handle.downloadLimit = job.o.optLong("limit").coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -399,6 +412,10 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
                     else -> slots-- > 0
                 }
                 if (!run || job.done || job.speed > 0) job.movedAt = now
+                if (run && !job.done && status.numPeers() == 0 && now - job.askedAt > ASK_MS) {
+                    handle.forceReannounce(); handle.forceDHTAnnounce()
+                    job.askedAt = now
+                }
                 val isPaused = status.flags().and_(TorrentFlags.PAUSED).non_zero()
                 if (run && isPaused) handle.resume() else if (!run && !isPaused) handle.pause()
                 if (run && !job.done) torrentActive = true
@@ -533,7 +550,8 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         val files = files(job).map { TorrentFile(File(job.folder, it.path).path, it.size, job.done || it.size > 0 && it.done >= it.size, it.selected, it.index) }
         val meta = if (job.torrent) status?.hasMetadata() == true else job.done || size > 0
         Torrent(ID, job.key, job.key.takeIf { job.torrent }, job.o.optString("name"), if (job.done) 1.0 else if (size > 0) got.toDouble() / size else 0.0,
-            state(job, status), size, speed, if (speed > 0 && size > got) (size - got) / speed else -1, files, meta)
+            state(job, status), size, speed, if (speed > 0 && size > got) (size - got) / speed else -1, files, meta,
+            status?.numPeers() ?: 0, !job.done && got == 0L && job.handle?.takeIf { it.isValid }?.trackers()?.any { it.isVerified } == true)
     }
 
     @Synchronized fun items(): List<DownloadsCore.Item> = jobs.mapIndexed { place, job ->
@@ -676,6 +694,8 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         const val ID = "builtin"
         private const val MAX_SEEDS = 5
         private const val STUCK_MS = 5 * 60_000L
+        /** How often one with nobody connected asks its trackers and the DHT again. */
+        private const val ASK_MS = 2 * 60_000L
     }
 }
 

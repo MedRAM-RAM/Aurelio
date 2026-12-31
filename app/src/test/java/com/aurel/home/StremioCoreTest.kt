@@ -84,4 +84,14 @@ class StremioCoreTest {
         assertTrue(named.magnet(named.packName)!!.contains("&dn=Show.S01.1080p.WEB-DL"))
         assertEquals("tt1:2:3", StremioCore.videoId("tt1", 2, 3)); assertEquals("tt1", StremioCore.videoId("tt1", null, null))
     }
+
+    @Test fun aReleaseFewShareGoesBehindOneManyShare() {
+        fun s(c: Char, codec: String, seeders: Int, res: String = "1080p") = StremioCore.parseStreams(org.json.JSONObject().put("streams", org.json.JSONArray().put(org.json.JSONObject()
+            .put("name", res).put("infoHash", c.toString().repeat(40)).put("title", "Show.S01E09.$res.WEB.$codec\n\uD83D\uDC64 $seeders \uD83D\uDCBE 900 MB"))), "T").single()
+        val prefs = StremioCore.Prefs(PickCore.Choice(PickCore.upTo(1080), codecs = listOf(PickCore.HEVC, PickCore.AVC)))
+        fun first(vararg l: StremioCore.Stream) = StremioCore.rank(l.toList(), prefs).first().infoHash!!.first()
+        assertEquals("10 next to 40", 'b', first(s('a', "x265", 10), s('b', "x264", 40)))
+        assertEquals("30 next to 40 are enough for the better codec", 'a', first(s('a', "x265", 30), s('b', "x264", 40)))
+        assertEquals("the resolution still comes first", 'a', first(s('a', "x265", 10), s('b', "x264", 900, "720p")))
+    }
 }
