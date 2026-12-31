@@ -88,7 +88,7 @@ class MonitoredActivity : MobileActivity() {
 
     private fun wantedRow(e: JSONObject, title: String): LinearLayout {
         val upgrade = e.optBoolean("upgrade")
-        val detail = listOfNotNull(e.optLong("released").takeIf { it > 0 }?.let(::utcDay), if (upgrade) getString(R.string.series_wanted_upgrade) else lastText(e.text("last")),
+        val detail = listOfNotNull(e.optLong("released").takeIf { it > 0 }?.let(::utcDay), if (upgrade) getString(R.string.series_wanted_upgrade) else whyText(e),
             e.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ")
         val row = design.listRow(if (upgrade) Icon.Refresh else Icon.Search, title, detail, Trailing.None) { openTitle(e) }
         row.end.addView(design.button(getString(R.string.series_ep_search), ButtonKind.Text, compact = true) {

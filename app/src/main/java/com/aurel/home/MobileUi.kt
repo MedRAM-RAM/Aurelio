@@ -556,18 +556,18 @@ class MobileUi(val activity: Activity) {
             tooltipText = description
         }
 
-    inner class Segmented(val view: LinearLayout, private val items: List<TextView>, private val pick: (Int) -> Unit) {
-        var selected = -1
+    inner class Segmented(val view: LinearLayout, private val items: List<TextView>, private val check: Boolean, private val pick: (Int) -> Unit) {
+        var selected = -2
             private set
         fun select(index: Int, notify: Boolean = false) {
             if (index == selected) return
             selected = index
-            items.forEachIndexed { i, t -> paintSegment(t, i, items.size, i == index) }
+            items.forEachIndexed { i, t -> paintSegment(t, i, items.size, i == index, check) }
             if (notify) pick(index)
         }
     }
 
-    private fun paintSegment(t: TextView, i: Int, n: Int, on: Boolean) {
+    private fun paintSegment(t: TextView, i: Int, n: Int, on: Boolean, check: Boolean) {
         val r = Shape.LG
         // The first segment sits at the start edge, which is the right one in RTL.
         val left = if (i == (if (rtl) n - 1 else 0)) r else 0
@@ -583,12 +583,12 @@ class MobileUi(val activity: Activity) {
             InsetDrawable(seg(if (on) p.secondaryContainer else Color.TRANSPARENT), 0, dp(4), 0, dp(4)),
             InsetDrawable(seg(Color.WHITE), 0, dp(4), 0, dp(4)))
         t.setTextColor(fg)
-        t.setCompoundDrawablesRelative(if (on && n < 4) IconDrawable(Icon.Check, fg, dp(18)).apply { setBounds(0, 0, dp(18), dp(18)) } else null, null, null, null)
+        t.setCompoundDrawablesRelative(if (on && check) IconDrawable(Icon.Check, fg, dp(18)).apply { setBounds(0, 0, dp(18), dp(18)) } else null, null, null, null)
         t.setTag(R.id.checked_state, on)
     }
 
-    /** Segmented buttons for a single choice among two to four short options. */
-    fun segmented(options: List<String>, selected: Int, pick: (Int) -> Unit): Segmented {
+    /** Segmented buttons for a single choice among two to four short options; -1: none of them. [check] marks the chosen one, where there is room. */
+    fun segmented(options: List<String>, selected: Int, check: Boolean = options.size < 4, pick: (Int) -> Unit): Segmented {
         val bar = row()
         lateinit var seg: Segmented
         val items = options.mapIndexed { i, label ->
@@ -601,7 +601,7 @@ class MobileUi(val activity: Activity) {
                 bar.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = -dp(1) })
             }
         }
-        seg = Segmented(bar, items, pick)
+        seg = Segmented(bar, items, check, pick)
         seg.select(selected)
         return seg
     }

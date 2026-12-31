@@ -60,19 +60,21 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         if (due.isEmpty()) return
         val ready = canDownload()
         for (d in due) {
-            if (!ready) { note(d.t, "noclient", d.have, now, count = false); continue }
-            val r = runCatching { grab(d.t, d.t.optString("id"), JSONObject(), if (d.have.present) d.have.score else null, pack = false) }
+            if (!ready) { note(d.t, Outcome("noclient", false), d.have, now); continue }
+            val r = runCatching { grab(d.t, d.t.optString("id"), JSONObject(), if (d.have.present) d.have.score else null, pack = false,
+                d.t.releasedAt(), if (d.t.optBoolean("rush")) null else d.t.optLong("holdAt")) }
                 .getOrElse { e -> log("Search for ${d.t.optString("name")} failed: ${e.message}"); Outcome("error", true) }
             if (r.release != null) log("${if (d.have.present) "Upgrading" else "Grabbed"} ${d.t.optString("name")}: ${r.release}")
-            note(d.t, r.last, d.have, now, r.counted)
+            note(d.t, r, d.have, now)
         }
     }
 
     /** Records an attempt: when to look again, and why nothing was grabbed. */
-    private fun note(movie: JSONObject, last: String, have: Have, now: Long, count: Boolean) = edit { root ->
+    private fun note(movie: JSONObject, r: Outcome, have: Have, now: Long) = edit { root ->
         val t = root.find(movie.optString("id")) ?: return@edit
-        t.put("last", last).put("lastAt", now)
-        if (last == "grabbed" || have.present || !cfg.seriesAuto) t.drop("force")
+        val last = r.last; val count = r.counted
+        t.keep(r, now)
+        if (last == "grabbed" || have.present || (!cfg.seriesAuto && last != "waiting")) t.drop("force")
         if (have.present) {
             if (t.optLong("haveAt") == 0L) t.put("haveAt", now)
             t.put("up", now + if (count || last == "grabbed") MovieCore.upgradeDelay(now, t.optLong("haveAt")) else SeriesCore.SEARCH_MS)
@@ -80,7 +82,11 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         }
         if (t.optLong("since") == 0L) t.put("since", now)
         if (count) t.put("tries", t.optInt("tries") + 1)
-        t.put("next", now + if (count) MovieCore.searchDelay(now, t.releasedAt(), t.optLong("since")) else SeriesCore.SEARCH_MS)
+        t.put("next", now + when {
+            last == "waiting" -> PickCore.holdDelay(r.until, now)
+            count -> MovieCore.searchDelay(now, t.releasedAt(), t.optLong("since"))
+            else -> SeriesCore.SEARCH_MS
+        })
         if (last == "grabbed") t.drop("haveAt").put("tries", 0)
     }
 
@@ -123,6 +129,7 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
                 // Asked for by hand: also one that is not out yet or not monitored.
                 t.put("next", 0).put("up", 0).put("since", t.optLong("since").takeIf { it > 0 } ?: now)
                 if (id != null || !cfg.seriesAuto) t.put("force", true)
+                if (id != null && !b.optBoolean("patient")) t.put("rush", true)
             }
         }
         return wanted.size
@@ -133,7 +140,7 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
     private fun brief(t: JSONObject, status: SeriesCore.Status): JSONObject = JSONObject()
         .put("id", t.optString("id")).put("name", t.optString("name")).put("year", t.optInt("year", 0)).put("poster", t.optString("poster"))
         .put("released", t.releasedAt() ?: JSONObject.NULL).put("monitored", t.optBoolean("monitored", true)).put("status", status.name.lowercase())
-        .put("last", t.text("last") ?: JSONObject.NULL).put("next", t.optLong("next")).put("tries", t.optInt("tries"))
+        .withState(t)
 
     override fun listJson(): JSONObject {
         val now = System.currentTimeMillis()
@@ -143,7 +150,7 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
     override fun itemJson(id: String): JSONObject {
         val t = title(id) ?: return JSONObject().put("tracked", false)
         val rules = rules(t)
-        return brief(t, status(t, have(t), rules, System.currentTimeMillis())).put("tracked", true).put("override", overrideJson(t)).put("rules", rulesJson(rules))
+        return brief(t, status(t, have(t), rules, System.currentTimeMillis())).put("tracked", true).withChoice(t, rules)
     }
 
     override fun wantedJson(): JSONObject {

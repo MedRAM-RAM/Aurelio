@@ -151,7 +151,7 @@ class TitleActivity : MobileActivity() {
         }
         val st = t.optString("status")
         val detail = when (st) {
-            "wanted" -> listOfNotNull(lastText(t.text("last")), t.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ")
+            "wanted" -> listOfNotNull(whyText(t), t.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ")
             "unaired" -> t.optLong("released").takeIf { it > 0 }?.let { getString(R.string.title_released, utcDay(it)) }
             else -> null
         }
@@ -202,7 +202,7 @@ class TitleActivity : MobileActivity() {
             val n = e.optInt("episode"); val state = states["$season:$n"]; val file = files["$season:$n"]
             val st = state?.optString("status") ?: if (file != null) "have" else null
             val title = e.words("title") ?: file?.optString("name") ?: getString(R.string.title_episode, n)
-            val why = if (st == "wanted") state?.text("last")?.let(::lastText) else null
+            val why = if (st == "wanted") state?.takeIf { it.text("last") != null }?.let(::whyText) else null
             val detail = listOfNotNull(e.words("released")?.let { SeriesCore.parseReleased(it) }?.let(::utcDay), why, file?.optString("quality")?.ifEmpty { null }).joinToString(" · ")
             val row = design.listRow(statusIcon(st), "$n · $title", detail.ifEmpty { null }, Trailing.None, value = if (isTracked && st != null && file == null) statusText(st) else null) { episodeSheet(season, n, st, state?.optBoolean("monitored") == true, file) }
             if (file != null) row.end.addView(design.iconButton(Icon.Play, getString(R.string.title_play_episode, n)) { play(file, "$name ${episodeCode(season, n)}") })
@@ -222,9 +222,9 @@ class TitleActivity : MobileActivity() {
     }
 
     private fun monitorEnd(g: MobileUi.GroupLayout, t: JSONObject) {
-        val o = t.optJSONObject("override") ?: JSONObject()
-        val custom = listOf("maxResolution", "cutoff", "upgrade").any { o.optInt(it, -1) >= 0 }
-        g.item(design.listRow(Icon.Tune, getString(R.string.series_quality), null, value = getString(if (custom) R.string.series_quality_own else R.string.series_quality_follow)) { qualitySheet(t) }.view)
+        g.item(design.listRow(Icon.Tune, getString(R.string.series_quality), null, value = getString(if (t.optBoolean("own")) R.string.series_quality_own else R.string.series_quality_follow)) {
+            startActivity(MediaSettingsActivity.titleIntent(this, type, id, name))
+        }.view)
         g.item(design.listRow(Icon.Close, getString(R.string.series_stop), null, Trailing.None) {
             design.confirm(getString(R.string.series_stop_title, name), getString(R.string.series_stop_body), getString(R.string.series_stop), destructive = true) {
                 mediaCall("POST", "$api/remove", body = body()) { r -> r.onSuccess { refresh() }.onFailure { design.snackbar(it.text()) } }
@@ -258,24 +258,6 @@ class TitleActivity : MobileActivity() {
                 design.snackbar(if (MediaHost.instance == null) getString(R.string.series_server_off) else getString(R.string.series_now_monitoring, name), long = true)
             }.onFailure { design.snackbar(it.text(), long = true) }
         }
-
-    private fun qualitySheet(t: JSONObject) {
-        val o = t.optJSONObject("override") ?: JSONObject()
-        fun resName(v: Int) = when (v) { -1 -> getString(R.string.series_follow); 2160 -> "4K"; 0 -> getString(R.string.series_never); else -> "${v}p" }
-        val s = design.sheet(getString(R.string.series_quality), name)
-        val g = design.group(s.body)
-        fun row(icon: Icon, title: Int, field: String, options: List<Int>, label: (Int) -> String) {
-            val at = options.indexOf(o.optInt(field, -1)).coerceAtLeast(0)
-            g.item(design.listRow(icon, getString(title), null, value = label(options[at])) {
-                design.choose(getString(title), options.map { label(it) to null }, at) { i -> s.close(); post("$api/set", body().put(field, options[i])) }
-            }.view)
-        }
-        val res = listOf(-1, 2160, 1080, 720, 480)
-        row(Icon.Video, R.string.series_quality_max, "maxResolution", res, ::resName)
-        row(Icon.Refresh, R.string.series_quality_cutoff, "cutoff", res, ::resName)
-        row(Icon.Layers, R.string.series_quality_upgrade, "upgrade", listOf(-1, 1, 0)) { getString(when (it) { 1 -> R.string.series_on; 0 -> R.string.series_off; else -> R.string.series_follow }) }
-        s.done(); s.show()
-    }
 
     // --- the library ------------------------------------------------------------------------------
 
@@ -399,7 +381,8 @@ class TitleActivity : MobileActivity() {
         fun row(i: Int): View {
             val st = streams[i]; val ok = st.optBoolean("downloadable")
             val title = st.optString("quality").ifEmpty { st.optString("name").lineSequence().first() }
-            val detail = listOfNotNull(st.optLong("size", 0).takeIf { it > 0 }?.let(::sizeText), if (st.isNull("seeders")) null else getString(R.string.title_seeders, st.optInt("seeders")), st.optString("addon").ifEmpty { null },
+            val why = st.text("why")?.let(::refusalText)
+            val detail = listOfNotNull(why, st.optLong("size", 0).takeIf { it > 0 }?.let(::sizeText), if (st.isNull("seeders")) null else getString(R.string.title_seeders, st.optInt("seeders")), st.optString("addon").ifEmpty { null },
                 if (i == bestAt) getString(R.string.title_best) else null, if (!ok) getString(R.string.title_not_downloadable) else null).joinToString(" · ")
             return design.listRow(if (i == bestAt) Icon.Star else null, title, detail + "\n" + st.optString("release"), Trailing.None) {
                 if (ok) take(st) else design.snackbar(getString(R.string.title_not_downloadable_body), long = true)

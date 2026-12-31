@@ -411,14 +411,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     // --- downloads from Discover -----------------------------------------------------------
 
-    /** What the user's settings allow and want for [type] ("movie" or "series"). */
-    internal fun rules(type: String) = SeriesCore.Rules(
-        cfg.streamMaxResolution, (if (type == "series") cfg.episodeMaxSizeGb else cfg.streamMaxSizeGb).toDouble(), cfg.seriesCutoff, cfg.seriesMinSeeders,
-        cfg.seriesUpgrade, false, cfg.seriesPacks, cfg.seriesPackMinSeeders,
-        StremioCore.Taste(StremioCore.Taste.parse(cfg.releaseBlocked), StremioCore.Taste.parse(cfg.releasePreferred), cfg.releaseCodec, cfg.releaseNoHdr, cfg.releaseOriginal),
-    )
-
-        internal fun startDownload(body: JSONObject, stream: StremioCore.Stream, pack: Boolean): JSONObject {
+    internal fun startDownload(body: JSONObject, stream: StremioCore.Stream, pack: Boolean): JSONObject {
         if (!downloader.running()) throw ApiError(409, tr(R.string.err_server_off))
         val link = stream.magnet() ?: stream.url ?: throw ApiError(400, tr(R.string.err_nothing_to_download))
         val hash = stream.infoHash
@@ -460,7 +453,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (found.addons == 0) throw ApiError(404, tr(R.string.title_no_addons))
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
         // Asked for by hand: a pack needs no more seeders than anything else.
-        val rules = rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
+        val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
         val best = SeriesCore.acceptable(found.streams, rules, emptySet(), packOnly = pack).firstOrNull { it.seeders != 0 }
             ?: throw ApiError(404, if (found.streams.isEmpty()) tr(R.string.title_no_streams) else if (pack) tr(R.string.err_no_pack) else tr(R.string.err_nothing_fits, found.streams.size))
         return startDownload(b, best, pack)

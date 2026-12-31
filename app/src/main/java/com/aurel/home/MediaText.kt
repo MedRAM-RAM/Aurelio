@@ -38,12 +38,42 @@ fun statusIcon(st: String?): Icon? = when (st) {
     "have" -> Icon.Check; "upgradable" -> Icon.Refresh; "downloading" -> Icon.Download; "wanted" -> Icon.Search; "unaired" -> Icon.Clock; else -> null
 }
 
-/** Why the last search found nothing. */
-fun Context.lastText(last: String?) = getString(when (last) {
-    "none" -> R.string.series_last_none; "unsuitable" -> R.string.series_last_unsuitable; "noclient" -> R.string.series_last_noclient
-    "noaddon" -> R.string.series_last_noaddon; "offline" -> R.string.series_last_offline; "nospace" -> R.string.series_last_nospace
-    "error" -> R.string.series_last_error; "grabbed" -> R.string.series_last_grabbed; "busy" -> R.string.series_last_busy; else -> R.string.series_not_looked
+/** Why the last search of a movie or an episode took nothing. */
+fun Context.whyText(o: JSONObject): String {
+    val until = o.optLong("holdUntil")
+    if (o.optString("last") == "waiting" && until > 0) return getString(R.string.series_last_waiting, o.optString("holdFor"), timeText(until))
+    o.text("why")?.takeIf { o.optString("last") == "unsuitable" }?.let { return getString(R.string.series_last_unsuitable_why, refusalText(it)) }
+    return getString(when (o.text("last")) {
+        "none" -> R.string.series_last_none; "unsuitable" -> R.string.series_last_unsuitable; "noclient" -> R.string.series_last_noclient
+        "noaddon" -> R.string.series_last_noaddon; "offline" -> R.string.series_last_offline; "nospace" -> R.string.series_last_nospace
+        "error" -> R.string.series_last_error; "grabbed" -> R.string.series_last_grabbed; "busy" -> R.string.series_last_busy; else -> R.string.series_not_looked
+    })
+}
+
+/** What keeps a release from being taken ([PickCore.Refusal]). */
+fun Context.refusalText(key: String): String = getString(when (runCatching { PickCore.Refusal.valueOf(key.uppercase()) }.getOrNull()) {
+    PickCore.Refusal.CAMERA -> R.string.why_camera; PickCore.Refusal.RESOLUTION -> R.string.why_resolution; PickCore.Refusal.CODEC -> R.string.why_codec
+    PickCore.Refusal.SIZE -> R.string.why_size; PickCore.Refusal.HDR -> R.string.why_hdr; PickCore.Refusal.DUBBED -> R.string.why_dubbed
+    PickCore.Refusal.WORD -> R.string.why_word; PickCore.Refusal.SEEDERS -> R.string.why_seeders; PickCore.Refusal.BLOCKED -> R.string.why_blocked
+    PickCore.Refusal.WHOLE_SEASON -> R.string.why_season; PickCore.Refusal.NOT_BETTER -> R.string.why_not_better; null -> R.string.series_last_unsuitable
 })
+
+/** "3:40 PM", with the day in front when it is not today. */
+fun Context.timeText(ms: Long): String {
+    val time = android.text.format.DateFormat.getTimeFormat(this).format(Date(ms))
+    if (android.text.format.DateUtils.isToday(ms)) return time
+    return DateFormat.getDateInstance(DateFormat.MEDIUM, resources.configuration.locales[0]).format(Date(ms)) + " " + time
+}
+
+/** "30 minutes", "2 hours", "3 days". */
+fun Context.duration(minutes: Int): String = when {
+    minutes % 1440 == 0 -> resources.getQuantityString(R.plurals.pick_days, minutes / 1440, minutes / 1440)
+    minutes % 60 == 0 -> resources.getQuantityString(R.plurals.pick_hours, minutes / 60, minutes / 60)
+    else -> resources.getQuantityString(R.plurals.pick_minutes, minutes, minutes)
+}
+
+/** A size limit: "4 GB", or none. */
+fun Context.gigabytes(n: Int): String = if (n == 0) getString(R.string.lib_no_limit) else "$n GB"
 
 /** The state of a download started by Aurel. */
 fun requestState(state: String): Pair<Tone, Int> = when (state) {

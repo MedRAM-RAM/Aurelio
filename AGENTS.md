@@ -46,6 +46,11 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   release fits the user's settings; the engine tick (`MediaEngine.tick`) drives it on one background thread and fails downloads that
   stall or vanish (blocklist, next release). Rules are pure and tested in `SeriesCoreTest`; screens: `SeriesActivity` (calendar, wanted,
   history, import) and the Monitored tab of `LibraryActivity`; the API is `series/*` in `MediaEngine.handle`.
+- Which release is taken is one thing, `PickCore.Choice` (resolutions and codecs in the user's order, wait, size, repaired first,
+  upgrade goal): one for movies and one for shows (`Config.choice`, prefs `pick_movie` / `pick_series`), and a monitored title may have its own
+  (`pick` in its state). `StremioCore.rank` orders, `SeriesCore.refusal` says why not, `Tracker.grab` waits for better (`holdAt`, `holdUntil`;
+  a search by hand sets `rush` and does not wait, one from a player is `patient`). `PickEditor` is its only screen part, used by the settings
+  and by a title. The settings of 1.1.2 and older are read by `PickCore.fromOld` / `withOld`. Keep `PickCoreTest` green.
 - `Updater` updates the app itself from this repository's releases; `UpdateJobService` (JobScheduler, every 6 h on the network the user chose)
   runs `Updater.autoDownload`: it stages the verified APK in `files/updates/` and notifies; installing always needs the user's confirmation.
 - `DownloadsCore` (links, states, rates, filters; pure) and `DownloadHub` (`MediaEngine.downloads`): the download manager

@@ -2,7 +2,10 @@ package com.aurel.home
 
 /** A starting point for the download limits, from the phone's screen and the free space of the media library. */
 object QualityCore {
-    class Suggestion(val resolution: Int, val maxGb: Int)
+    class Suggestion(val resolution: Int, val maxGb: Int) {
+        /** An episode is shorter than a movie. */
+        val episodeGb get() = if (maxGb == 0) 0 else maxOf(1, maxGb / 4)
+    }
 
     /** [shortSidePx] is the screen's shorter side; 0 [Suggestion.maxGb] means no limit. */
     fun suggest(shortSidePx: Int, freeBytes: Long): Suggestion {
