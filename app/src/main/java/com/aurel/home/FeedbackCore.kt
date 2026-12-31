@@ -10,7 +10,7 @@ object FeedbackCore {
 
     fun issueUrl(idea: Boolean, d: Device): String {
         val title = if (idea) "Suggestion: " else "Problem: "
-        val body = (if (idea) "What would you like Aurel to do?\n\n\n" else "What happened, and what did you expect?\n\n\n") +
+        val body = (if (idea) "What would you like Aurelio to do?\n\n\n" else "What happened, and what did you expect?\n\n\n") +
             "---\nApp: ${d.app}\nAndroid: ${d.android}\nPhone: ${d.model}\nLanguage: ${d.language}\nCPU: ${d.abi}\n"
         return "$ISSUES?title=${enc(title)}&body=${enc(body)}"
     }

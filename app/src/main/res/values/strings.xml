@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aurel</string>
-    <string name="notification_running">Aurel server running</string>
+    <string name="app_name">Aurelio</string>
+    <string name="notification_running">Aurelio server running</string>
     <!-- Kept for older layouts; the live screens use the keys below. -->
     <string name="logs">Logs</string>
     <string name="phantom_tip">Android 12+ kills apps with many child processes. Run once from a PC:\n\nAndroid 14+: Developer options → Disable child process restrictions\n\nAndroid 12–13:\nadb shell device_config set_sync_disabled_for_tests persistent\nadb shell device_config put activity_manager max_phantom_processes 2147483647</string>
@@ -27,7 +27,7 @@
 
     <!-- Activity labels in the launcher, recents and the share sheet. -->
     <string name="label_settings">Settings</string>
-    <string name="label_lock">Aurel</string>
+    <string name="label_lock">Aurelio</string>
 
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">Your phone is warm</string>
@@ -70,14 +70,14 @@
     <string name="state_starting">Starting</string>
 
     <!-- App lock screen. -->
-    <string name="lock_title">Aurel is locked</string>
+    <string name="lock_title">Aurelio is locked</string>
     <string name="lock_subtitle">Enter your PIN to continue.</string>
     <string name="lock_pin">PIN</string>
     <string name="lock_wrong_pin">Wrong PIN</string>
     <string name="lock_wait">Too many wrong PINs. Try again in %1$d s.</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_biometric">Use fingerprint or face</string>
-    <string name="lock_biometric_title">Unlock Aurel</string>
+    <string name="lock_biometric_title">Unlock Aurelio</string>
     <string name="lock_use_pin">Use PIN</string>
 
     <string name="settings_language">Language</string>
@@ -92,7 +92,7 @@
     <string name="settings_start_on_boot_body">Bring the server back when this phone restarts</string>
     <string name="settings_services">Connections</string>
     <string name="settings_app_lock">App lock</string>
-    <string name="settings_app_lock_body">Ask for a PIN before anyone can open Aurel on this phone.</string>
+    <string name="settings_app_lock_body">Ask for a PIN before anyone can open Aurelio on this phone.</string>
     <string name="settings_pin_lock">PIN lock</string>
     <string name="settings_pin_lock_body">4 to 8 digits</string>
     <string name="settings_change_pin">Change PIN</string>
@@ -118,13 +118,13 @@
     <string name="settings_about">About</string>
     <string name="settings_updates">App updates</string>
     <string name="settings_updates_body">What is new, beta builds and automatic downloads</string>
-    <string name="settings_version">Aurel %1$s\nYour old phone, now a home server.</string>
-    <string name="settings_battery_ok">Battery optimization is off for Aurel</string>
+    <string name="settings_version">Aurelio %1$s\nYour old phone, now a home server.</string>
+    <string name="settings_battery_ok">Battery optimization is off for Aurelio</string>
     <string name="settings_battery_action">Allow it so your server keeps running with the screen off</string>
     <string name="settings_allowed">Allowed</string>
     <string name="settings_action_needed">Action needed</string>
     <string name="settings_set_pin">Set a PIN</string>
-    <string name="settings_pin_sheet_body">Use 4 to 8 digits. You\'ll need it to open Aurel on this phone.</string>
+    <string name="settings_pin_sheet_body">Use 4 to 8 digits. You\'ll need it to open Aurelio on this phone.</string>
     <string name="settings_current_pin">Current PIN</string>
     <string name="settings_new_pin">New PIN</string>
     <string name="settings_confirm_pin">Confirm new PIN</string>
@@ -136,7 +136,7 @@
     <string name="settings_pin_changed">PIN changed</string>
     <string name="settings_app_lock_on">App lock is on</string>
     <string name="settings_lock_off_title">Turn off app lock?</string>
-    <string name="settings_lock_off_body">Enter your PIN to confirm. Anyone with this phone can then open Aurel.</string>
+    <string name="settings_lock_off_body">Enter your PIN to confirm. Anyone with this phone can then open Aurelio.</string>
     <string name="settings_pin">PIN</string>
     <string name="settings_turn_off">Turn off</string>
     <string name="settings_app_lock_off">App lock is off</string>
@@ -228,9 +228,9 @@
     <string name="lib_folder_movies">Movies</string>
     <string name="lib_folder_shows">Shows</string>
     <string name="lib_folder_default">Default (AurelMedia)</string>
-    <string name="lib_folder_app_only">deleted if Aurel is uninstalled</string>
+    <string name="lib_folder_app_only">deleted if Aurelio is uninstalled</string>
     <string name="lib_folder_note">Existing files are not moved. Each folder must be different, and Movies and Shows can\'t be inside a downloads folder.</string>
-    <string name="lib_folder_access">Allow file access so Aurel can use %1$s</string>
+    <string name="lib_folder_access">Allow file access so Aurelio can use %1$s</string>
     <string name="lib_folder_cant">Couldn\'t create %1$s</string>
     <string name="lib_folder_clash">That folder is already used by another one, or Movies and Shows would sit inside a downloads folder</string>
     <string name="lib_folder_set">Now using %1$s. Existing files were not moved.</string>
@@ -472,7 +472,7 @@
     <string name="series_monitor">Monitor this show</string>
     <string name="series_monitored">Monitored</string>
     <string name="series_monitor_title">Monitor %1$s</string>
-    <string name="series_monitor_ask">Which episodes should Aurel get on its own?</string>
+    <string name="series_monitor_ask">Which episodes should Aurelio get on its own?</string>
     <string name="series_mode_all">All episodes</string>
     <string name="series_mode_all_body">Every aired episode that is missing, and every new one</string>
     <string name="series_mode_future">New episodes only</string>
@@ -515,7 +515,7 @@
     <string name="series_last_grabbed">Release found</string>
     <string name="series_last_busy">Already downloading</string>
     <string name="series_empty">Nothing is monitored</string>
-    <string name="series_empty_body">Open a movie or a show in Discover and tap Monitor. Aurel then finds and downloads it on its own.</string>
+    <string name="series_empty_body">Open a movie or a show in Discover and tap Monitor. Aurelio then finds and downloads it on its own.</string>
     <string name="series_server_off">Monitoring runs while the server is on. Start it from Overview.</string>
     <string name="series_chip_calendar">Calendar</string>
     <string name="series_chip_wanted">Wanted</string>
@@ -535,13 +535,13 @@
     <string name="series_wanted_upgrade">Upgrade</string>
     <string name="series_not_looked">Not searched yet</string>
     <string name="series_hist_empty">No history yet</string>
-    <string name="series_hist_empty_body">What Aurel downloads is listed here.</string>
-    <string name="series_hist_auto">Found by Aurel</string>
+    <string name="series_hist_empty_body">What Aurelio downloads is listed here.</string>
+    <string name="series_hist_auto">Found by Aurelio</string>
     <string name="series_reason_stalled">Stalled: nothing came in for hours</string>
     <string name="series_reason_missing">Disappeared from the torrent client</string>
     <string name="series_reason_removed">Removed by you</string>
     <string name="series_blocklist">Blocklist</string>
-    <string name="series_blocklist_body">Releases Aurel won\'t take again for that title</string>
+    <string name="series_blocklist_body">Releases Aurelio won\'t take again for that title</string>
     <string name="series_allow_again">Allow again</string>
     <string name="series_import_library">Shows from your library</string>
     <string name="series_import_library_body">Get the missing and new episodes of the shows you have</string>
@@ -575,11 +575,11 @@
     <string name="series_set_pack_seeders">Minimum seeders for a season pack</string>
     <string name="series_set_pack_seeders_body">Fewer, and the episodes are downloaded one by one</string>
     <string name="update_auto">Download updates automatically</string>
-    <string name="update_auto_body">Aurel downloads and checks a new version in the background. Installing still asks you.</string>
+    <string name="update_auto_body">Aurelio downloads and checks a new version in the background. Installing still asks you.</string>
     <string name="update_auto_off">Off</string>
     <string name="update_auto_wifi">Unmetered Wi-Fi only</string>
     <string name="update_auto_any">On any network</string>
-    <string name="update_ready_title">Aurel %1$s is ready to install</string>
+    <string name="update_ready_title">Aurelio %1$s is ready to install</string>
     <string name="update_ready_body">Tap to install the update</string>
     <string name="discover_later">Watch later</string>
     <string name="discover_clear_history">Clear</string>
@@ -622,7 +622,7 @@
     <string name="trakt_paste_body">Trakt shows a code on its page: paste it here.</string>
     <string name="trakt_code">Code</string>
     <string name="trakt_disconnect">Sign out</string>
-    <string name="trakt_disconnect_body">Aurel forgets this Trakt account on this phone.</string>
+    <string name="trakt_disconnect_body">Aurelio forgets this Trakt account on this phone.</string>
     <string name="trakt_discover">Discover</string>
     <string name="trakt_shelves">Trakt rows</string>
     <string name="trakt_shelves_body">Trending, Coming soon and, when signed in, Recommended for you appear in Discover.</string>
@@ -632,9 +632,9 @@
     <string name="trakt_list_ready">The Download list is ready on Trakt</string>
     <string name="trakt_watch">Watching</string>
     <string name="trakt_scrobble">Send what I watch to Trakt</string>
-    <string name="trakt_scrobble_body">Films and episodes playing in other players on this phone, such as Stremio or Nuvio, are sent to Trakt while Aurel runs.</string>
+    <string name="trakt_scrobble_body">Films and episodes playing in other players on this phone, such as Stremio or Nuvio, are sent to Trakt while Aurelio runs.</string>
     <string name="trakt_access">Notification access</string>
-    <string name="trakt_access_body">Android asks for it so Aurel can see which title is playing. It reads no notifications.</string>
+    <string name="trakt_access_body">Android asks for it so Aurelio can see which title is playing. It reads no notifications.</string>
     <string name="trakt_access_on">On</string>
     <string name="trakt_access_off">Off</string>
     <string name="backup_title">Backup</string>
@@ -645,10 +645,10 @@
     <string name="backup_saved">Backup saved</string>
     <string name="backup_restored">Backup restored</string>
     <string name="backup_restored_partly">Restored; %1$d addons could not be added</string>
-    <string name="widget_description">Shows whether Aurel runs and what is downloading.</string>
-    <string name="widget_running">Aurel is running</string>
-    <string name="widget_stopped_title">Aurel is stopped</string>
-    <string name="widget_stopped">Open Aurel to start the server</string>
+    <string name="widget_description">Shows whether Aurelio runs and what is downloading.</string>
+    <string name="widget_running">Aurelio is running</string>
+    <string name="widget_stopped_title">Aurelio is stopped</string>
+    <string name="widget_stopped">Open Aurelio to start the server</string>
     <string name="widget_idle">Nothing downloading</string>
     <string name="lib_suggest">Suggest for this phone</string>
     <string name="lib_suggest_result">Up to %1$s, and %2$s per download.</string>
@@ -679,7 +679,7 @@
     <string name="reason_lower">The library already had a better copy</string>
     <string name="reason_duplicate">The library already had this copy</string>
     <string name="addons_configure">Open its settings page</string>
-    <string name="addons_configure_body">Choose there, then tap Install: Aurel opens and adds the new address.</string>
+    <string name="addons_configure_body">Choose there, then tap Install: Aurelio opens and adds the new address.</string>
     <string name="addons_failing">Not answering: %1$s</string>
     <string name="addons_resting">Paused for a few minutes after repeated errors: %1$s</string>
     <string name="addons_fast">Answers in %1$.1f s</string>
@@ -702,7 +702,7 @@
     <string name="lib_search_none">Try a shorter part of the title.</string>
     <string name="lib_sort_added">Newest in the library</string>
     <string name="lib_waiting_none">Nothing waits for you</string>
-    <string name="lib_waiting_none_body">Files Aurel can\'t recognise appear here.</string>
+    <string name="lib_waiting_none_body">Files Aurelio can\'t recognise appear here.</string>
     <string name="movie_import_library">Movies from your library</string>
     <string name="movie_import_library_body">Look for better releases of the movies you have</string>
     <string name="movie_monitor">Monitor</string>
@@ -749,7 +749,7 @@
     <string name="title_delete">Delete from the library</string>
     <string name="title_delete_ask">Delete %1$s?</string>
     <string name="title_delete_body">The files are deleted from this phone for good.</string>
-    <string name="title_delete_body_monitored">The files are deleted from this phone for good, and Aurel stops looking for them.</string>
+    <string name="title_delete_body_monitored">The files are deleted from this phone for good, and Aurelio stops looking for them.</string>
     <string name="title_deleted">Deleted: %1$s freed</string>
     <string name="title_find_subs">Find subtitles</string>
     <string name="title_fix">Wrong title? Fix it</string>
@@ -782,11 +782,11 @@
     </plurals>
     <string name="state_channel">Server</string>
     <string name="steps_title">Get started</string>
-    <string name="steps_body">A few steps, and Aurel finds, downloads and organizes for you.</string>
+    <string name="steps_body">A few steps, and Aurelio finds, downloads and organizes for you.</string>
     <string name="steps_addon">Add a source addon</string>
-    <string name="steps_addon_body">A Stremio addon that lists releases; Aurel searches it for you</string>
+    <string name="steps_addon_body">A Stremio addon that lists releases; Aurelio searches it for you</string>
     <string name="steps_files">Allow file access</string>
-    <string name="steps_files_body">Keeps the library in AurelMedia, even if Aurel is uninstalled</string>
+    <string name="steps_files_body">Keeps the library in AurelMedia, even if Aurelio is uninstalled</string>
     <string name="steps_battery">Run in the background</string>
     <string name="steps_hide">Hide these steps</string>
     <string name="err_not_waiting">That file is no longer waiting</string>
@@ -798,8 +798,8 @@
     <string name="err_pick_file">Pick at least one file</string>
     <string name="err_no_imdb">Only titles with an IMDb id can be monitored</string>
     <string name="err_in_library">%1$s is already in the library</string>
-    <string name="err_not_backup">This is not an Aurel backup</string>
-    <string name="err_new_backup">This backup is from a newer Aurel</string>
+    <string name="err_not_backup">This is not an Aurelio backup</string>
+    <string name="err_new_backup">This backup is from a newer Aurelio</string>
     <string name="title_minutes">%1$s min</string>
     <string name="series_reason_error">The torrent client reported an error</string>
     <string name="steps_player">Connect Aurel Player</string>

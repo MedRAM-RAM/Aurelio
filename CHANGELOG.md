@@ -1,3 +1,9 @@
+# Aurelio 1.1.31 | Android 9+ · ARM64
+
+- The app is now called Aurelio, with a new app id (`com.medram.aurelio`) and the same signing key as Aurel Server.
+- It installs beside YtsTor 1.1.3 and older, and does not update them. Your settings and library stay in YtsTor until you set Aurelio up again.
+- Aurel Player finds Aurelio after its next update.
+
 # YtsTor 1.1.3 | Android 9+ · ARM64
 
 - Choose which releases are taken by putting them in your own order: 4K, 1080p, 720p and 480p, first choice on top. What you leave out is never downloaded on its own.
