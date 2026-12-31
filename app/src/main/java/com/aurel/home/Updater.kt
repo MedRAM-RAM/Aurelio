@@ -47,6 +47,8 @@ object Updater {
     @Volatile var checking = false; private set
     @Volatile var checkFailed = false; private set
     @Volatile private var restored = false
+    /** A check waits for the network, so it has a lock of its own: the screens must never wait for one. */
+    private val checkLock = Any()
 
     /** Kept apart from the settings, which go into a backup. */
     private fun kept(ctx: Context) = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE)
@@ -71,10 +73,13 @@ object Updater {
     }
 
     /** The release found last time, so an update that is ready or was interrupted shows at once and without a network. */
-    @Synchronized private fun restore(ctx: Context) {
+    private fun restore(ctx: Context) {
         if (restored) return
-        restored = true
-        latest = kept(ctx).getString("latest", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        synchronized(this) {
+            if (restored) return
+            latest = kept(ctx).getString("latest", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            restored = true
+        }
     }
 
     /** The app was opened: looks for an update at most once an hour, and goes on with a download. */
@@ -108,7 +113,9 @@ object Updater {
     fun ownNotes(ctx: Context) = runCatching { UpdateCore.notes(ctx.assets.open("release_notes.txt").use { it.readBytes().decodeToString() }) }.getOrDefault("")
 
     /** Reads the newest release from GitHub and picks the APK for this phone. */
-    @Synchronized private fun check(ctx: Context) {
+    private fun check(ctx: Context) = synchronized(checkLock) {
+        // Before anything new is found, so the old release never comes back over it.
+        restore(ctx)
         checking = true
         try {
             val abi = "arm64-v8a"

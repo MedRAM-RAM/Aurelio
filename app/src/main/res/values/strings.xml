@@ -14,8 +14,6 @@
     <string name="common_done">Done</string>
     <string name="common_save">Save</string>
     <string name="common_copy">Copy</string>
-    <string name="common_close">Close</string>
-    <string name="common_restart">Restart</string>
     <string name="common_close_sheet">Close sheet</string>
     <string name="common_something_wrong">Something went wrong</string>
     <string name="common_show_field">Show %1$s</string>
@@ -121,7 +119,6 @@
     <string name="settings_updates">App updates</string>
     <string name="settings_updates_body">What is new, beta builds and automatic downloads</string>
     <string name="settings_version">Aurel %1$s\nYour old phone, now a home server.</string>
-    <string name="settings_automatic">Automatic</string>
     <string name="settings_battery_ok">Battery optimization is off for Aurel</string>
     <string name="settings_battery_action">Allow it so your server keeps running with the screen off</string>
     <string name="settings_allowed">Allowed</string>
@@ -200,7 +197,6 @@
     <string name="lib_state_done">In the library</string>
     <string name="lib_state_failed">Failed</string>
     <string name="lib_state_removed">Removed</string>
-    <string name="lib_remove_title">Remove %1$s?</string>
     <string name="lib_waiting">Waiting for you</string>
     <string name="lib_looks_like">looks like %1$s</string>
     <string name="lib_ignore">Ignore</string>
@@ -816,7 +812,6 @@
     <string name="err_addon_off">That addon is off</string>
     <string name="err_nuvio_plugin">This is a Nuvio plugin repository (scripts), which can\'t run here. Stremio addons, including the ones Nuvio uses, work.</string>
     <string name="err_not_addon">This is not a Stremio addon</string>
-    <string name="err_link_unknown">The address is no longer known: add it again</string>
     <string name="err_pick_file">Pick at least one file</string>
     <string name="err_no_imdb">Only titles with an IMDb id can be monitored</string>
     <string name="err_in_library">%1$s is already in the library</string>
