@@ -32,7 +32,7 @@ class SettingsActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
-        val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
+        val page = design.page(null, getString(R.string.nav_settings), back = true)
         if (intent.getBooleanExtra("updates", false)) page.post { updateSheet() }
 
         fun open(g: MobileUi.GroupLayout, icon: Icon, title: Int, body: Int, to: Intent) = g.item(design.listRow(icon, getString(title), getString(body)) { startActivity(to) }.view)
@@ -48,7 +48,10 @@ class SettingsActivity : MobileActivity() {
         open(sources, Icon.Heart, R.string.trakt_title, R.string.settings_trakt_body, Intent(this, TraktActivity::class.java))
 
         // Display
+        page.addView(design.header(getString(R.string.look_title), getString(R.string.look_body)))
+        page.addView(LookPicker(this, design, cfg) { Pages.restyle(this) }.view)
         val look = design.group(page, getString(R.string.settings_display))
+        look.item(design.switchRow(Icon.Sparkle, getString(R.string.look_motion), getString(R.string.look_motion_body), cfg.motion) { cfg.motion = it; ui.postDelayed({ Pages.restyle(this) }, 320) }.row.view)
         look.item(design.listRow(Icon.Globe, getString(R.string.settings_language),
             getString(R.string.settings_language_body), value = languageName(cfg.language)) {
             val values = LocaleCore.offered
@@ -57,7 +60,7 @@ class SettingsActivity : MobileActivity() {
             design.choose(getString(R.string.settings_language), values.map { languageName(it) to null },
                 values.indexOf(cfg.language), follows) { i ->
                 cfg.language = values[i]
-                ui.postDelayed({ recreate() }, 180)
+                ui.postDelayed({ Pages.restyle(this) }, 180)
             }
         }.view)
 
@@ -270,7 +273,7 @@ class SettingsActivity : MobileActivity() {
                 r.onFailure { design.snackbar(it.text(), long = true) }
                 r.onSuccess { failed ->
                     design.snackbar(if (failed == 0) getString(R.string.backup_restored) else getString(R.string.backup_restored_partly, failed), long = failed > 0)
-                    ui.postDelayed({ recreate() }, 900)
+                    ui.postDelayed({ Pages.restyle(this) }, 900)
                 }
             }
         }

@@ -84,16 +84,17 @@ class TitleActivity : MobileActivity() {
         val m = meta ?: JSONObject()
         head.removeAllViews()
         m.optString("background").takeIf { it.startsWith("http") }?.let { bg ->
-            head.addView(design.poster(bg, 1, 1), design.lp(h = design.dp(180), bottom = Space.MD))
+            head.addView(design.poster(bg, 1, 1, design.contentWidth).apply { background = design.shape(p.surfaceHighest, Shape.XL) }, design.lp(h = design.dp(190), top = Space.SM, bottom = Space.LG))
         }
-        val top = design.row().apply { gravity = android.view.Gravity.TOP }
-        top.addView(design.poster(poster.ifEmpty { null }, 110, 165), design.lp(design.dp(110), design.dp(165), end = Space.LG))
+        val top = design.row()
+        top.addView(design.poster(poster.ifEmpty { null }, 92, 138), design.lp(design.dp(92), design.dp(138), end = Space.LG))
         val words = design.column()
-        words.addView(design.text(name, TypeStyle.TitleLarge))
-        val line = listOfNotNull(getString(if (series) R.string.discover_show else R.string.discover_movie), year.takeIf { it > 0 }?.toString(), m.words("runtime")?.let { r -> Regex("(\\d+) ?min\\w*\\.?").matchEntire(r)?.let { getString(R.string.title_minutes, it.groupValues[1]) } ?: r }) + m.strings("genres").take(3)
-        words.addView(design.text(line.joinToString(" · "), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.XS))
-        m.words("rating")?.let { words.addView(design.text("★ $it", TypeStyle.TitleSmall, p.primary), design.lp(top = Space.XS)) }
-        m.words("released")?.let { words.addView(design.text(getString(R.string.title_released, SeriesCore.parseReleased(it)?.let { d -> utcDay(d) } ?: it), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XS)) }
+        val rating = m.words("rating")
+        if (rating != null) words.addView(design.text("★ $rating", TypeStyle.TitleLarge).apply { contentDescription = getString(R.string.discover_rating) + " " + rating })
+        val line = listOfNotNull(getString(if (series) R.string.discover_show else R.string.discover_movie), year.takeIf { it > 0 }?.toString(), m.words("runtime")?.let { r -> Regex("(\\d+) ?min\\w*\\.?").matchEntire(r)?.let { getString(R.string.title_minutes, it.groupValues[1]) } ?: r })
+        words.addView(design.text(line.joinToString(" · "), TypeStyle.BodyMedium), design.lp(top = Space.XXS))
+        m.strings("genres").take(3).takeIf { it.isNotEmpty() }?.let { g -> val names = DiscoverUi(this, design); words.addView(design.text(g.joinToString(getString(R.string.list_comma)) { names.genreName(it) }, TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS)) }
+        m.words("released")?.let { words.addView(design.text(getString(R.string.title_released, SeriesCore.parseReleased(it)?.let { d -> utcDay(d) } ?: it), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS)) }
         top.addView(words, design.lp(0, -2, 1f))
         head.addView(top)
         m.words("description")?.let { head.addView(design.text(it, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.LG)) }
@@ -116,7 +117,8 @@ class TitleActivity : MobileActivity() {
 
     private fun toggleLater() {
         val cfg = Config(this)
-        val now = DiscoverCore.toggle(cfg.watchLater, StremioCore.MetaPreview(id, type, name, year.takeIf { it > 0 }, poster.takeIf { it.startsWith("http") }, null))
+        val now = DiscoverCore.toggle(cfg.watchLater, StremioCore.MetaPreview(id, type, name, year.takeIf { it > 0 }, poster.takeIf { it.startsWith("http") }, null,
+            meta?.words("rating")?.toDoubleOrNull(), meta?.words("background"), meta?.strings("genres").orEmpty()))
         cfg.watchLater = now
         val on = now.any { it.id == id }
         laterButton?.text = getString(if (on) R.string.title_later_remove else R.string.title_later_add)
@@ -134,7 +136,23 @@ class TitleActivity : MobileActivity() {
         }.view, design.lp(top = Space.LG))
         if (series) drawSeries(t) else drawMovie(t)
         if (present) drawLibrary()
+        parts.addView(alike)
+        if (known && !askedAlike) {
+            askedAlike = true
+            val titles = DiscoverUi(this, design)
+            titles.refresh {}
+            mediaCall("GET", "discover/similar", mapOf("type" to type, "id" to id)) { r -> r.onSuccess { o ->
+                val list = titles.titles(o).filter { it.id !in titles.hidden }.ifEmpty { return@onSuccess }
+                alike.addView(design.shelfHeader(getString(R.string.title_similar)), design.lp(top = Space.LG, bottom = Space.XS))
+                alike.addView(design.posterRow(list.map { titles.item(it) }))
+                design.enter(alike)
+            } }
+        }
     }
+
+    /** Titles like this one, under everything else. */
+    private val alike by lazy { design.column() }
+    private var askedAlike = false
 
     private fun drawMovie(t: JSONObject) {
         val file = owned!!.objects("files").firstOrNull()
@@ -338,7 +356,7 @@ class TitleActivity : MobileActivity() {
         }
 
     private fun added(release: String) {
-        design.snackbar(getString(R.string.title_added, release), getString(R.string.nav_downloads)) { startActivity(Intent(this, DownloadsActivity::class.java)) }
+        design.snackbar(getString(R.string.title_added, release), getString(R.string.nav_downloads)) { openTab(Tab.DOWNLOADS) }
         refresh()
     }
 

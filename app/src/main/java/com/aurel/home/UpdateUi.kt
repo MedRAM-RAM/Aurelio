@@ -9,7 +9,7 @@ import android.view.View
 import android.widget.LinearLayout
 
 /**
- * What the app says about its updates, as Aurel Player does: a line under the title of every main screen, the notes of a
+ * What the app says about its updates: a line under the title of every main screen, the notes of a
  * version, and the settings. Everything shown comes from [Updater.look].
  */
 class UpdateUi(private val activity: Activity, private val design: MobileUi) {
@@ -56,11 +56,12 @@ class UpdateUi(private val activity: Activity, private val design: MobileUi) {
         var now = Updater.Look(Updater.Phase.NONE)
         val action = design.button("", ButtonKind.Text) { step(now)?.second?.invoke(); refresh?.let { ui.removeCallbacks(it); it.run() } }
         val close = design.iconButton(Icon.Close, word(R.string.update_hide)) { Updater.closeBar(ctx, now.version); slot.visibility = View.GONE }
-        val row = design.row().apply { setPaddingRelative(design.dp(Space.GUTTER), 0, design.dp(Space.XS), 0) }
+        slot.background = design.shape(design.containerColor, Shape.LG)
+        val row = design.row().apply { setPaddingRelative(design.dp(Space.LG), 0, design.dp(Space.XS), 0) }
         row.addView(text, design.lp(0, -2, 1f)); row.addView(action, design.lp(-2, -2)); row.addView(close)
         slot.addView(row)
-        val progress = LinearProgress(activity, p.alpha(p.primary, 0.2f), p.primary)
-        slot.addView(progress, design.lp())
+        val progress = TickLine(activity, p).apply { alive = true }
+        slot.addView(progress, design.lp(bottom = Space.MD, start = Space.LG, end = Space.LG))
         refresh = object : Runnable {
             override fun run() {
                 now = Updater.look(ctx)
@@ -89,7 +90,7 @@ class UpdateUi(private val activity: Activity, private val design: MobileUi) {
     /** What is new in the version [l] is about, with the next step as the main button. */
     private fun notes(l: Updater.Look) {
         if (l.phase == Updater.Phase.NONE) return
-        val s = design.sheet(word(R.string.update_whats_new, l.version), word(R.string.update_size, DownloadsCore.sizeText(l.size)))
+        val s = design.sheet(word(R.string.update_whats_new, l.version), word(R.string.update_size, sizeLabel(l.size)))
         s.body.addView(design.text(l.notes.ifBlank { word(R.string.update_no_notes) }, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.SM))
         when (l.phase) {
             Updater.Phase.DOWNLOADING -> s.actions(word(R.string.update_stop_download), ButtonKind.Tonal, word(R.string.update_go_on)) { Updater.cancel(); true }
@@ -120,7 +121,7 @@ class UpdateUi(private val activity: Activity, private val design: MobileUi) {
         val s = design.sheet(word(R.string.settings_updates), word(R.string.update_installed, me.versionName.orEmpty(), me.longVersionCode))
         val line = design.text("", TypeStyle.BodyLarge, p.onSurfaceVariant).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         s.body.addView(line, design.lp(top = Space.SM))
-        val progress = LinearProgress(activity, p.alpha(p.primary, 0.2f), p.primary)
+        val progress = TickLine(activity, p).apply { alive = true }
         s.body.addView(progress, design.lp(top = Space.MD))
         var now = Updater.Look(Updater.Phase.NONE)
         var asked = false

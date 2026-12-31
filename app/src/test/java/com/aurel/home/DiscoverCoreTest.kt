@@ -37,11 +37,11 @@ class DiscoverCoreTest {
         assertEquals(listOf("4"), DiscoverCore.apply(list, DiscoverCore.Sort.DEFAULT, DiscoverCore.Era.OLDER).map { it.id })
     }
 
-    @Test fun historyKeepsFiveNewestWithoutDuplicates() {
+    @Test fun historyKeepsEightNewestWithoutDuplicates() {
         var h = emptyList<String>()
-        for (q in listOf("a", "b", "c", "d", "e", "f")) h = DiscoverCore.remember(h, q)
-        assertEquals(listOf("f", "e", "d", "c", "b"), h)
-        assertEquals(listOf("C", "f", "e", "d", "b"), DiscoverCore.remember(h, " C "))
+        for (q in listOf("a", "b", "c", "d", "e", "f", "g", "h", "i")) h = DiscoverCore.remember(h, q)
+        assertEquals(listOf("i", "h", "g", "f", "e", "d", "c", "b"), h)
+        assertEquals(listOf("C", "i", "h", "g", "f", "e", "d", "b"), DiscoverCore.remember(h, " C "))
         assertEquals(h, DiscoverCore.remember(h, "  "))
         assertEquals(h, DiscoverCore.historyFromJson(DiscoverCore.historyToJson(h)))
         assertTrue(DiscoverCore.historyFromJson("not json").isEmpty())

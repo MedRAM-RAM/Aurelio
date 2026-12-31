@@ -1,13 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Aurel Player's ground, so screens open without a flash; they draw edge to edge themselves. -->
+    <!-- The grounds of the look the app comes with, so screens open without a flash; they draw edge to edge themselves. -->
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">@font/inter</item>
-        <item name="android:colorAccent">#9D88FF</item>
+        <item name="android:colorAccent">#FF6B3D</item>
         <item name="android:colorControlActivated">#FFFFFF</item>
         <item name="android:statusBarColor">#09090B</item>
-        <item name="android:navigationBarColor">#0C0C0F</item>
+        <item name="android:navigationBarColor">#09090B</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">#09090B</item>
+        <item name="android:windowAnimationStyle">@style/Still</item>
+    </style>
+    <style name="AppTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:colorAccent">#C8410F</item>
+        <item name="android:colorControlActivated">#111113</item>
+        <item name="android:statusBarColor">#F6F6F7</item>
+        <item name="android:navigationBarColor">#F6F6F7</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#F6F6F7</item>
+        <item name="android:windowAnimationStyle">@style/Still</item>
+    </style>
+
+    <!-- Pages that open out of what was tapped (RevealFrame): the page behind them stays in sight. -->
+    <style name="AppTheme.Page">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="AppTheme.Light.Page">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- The screens move themselves. -->
+    <style name="Still">
+        <item name="android:activityOpenEnterAnimation">@null</item>
+        <item name="android:activityOpenExitAnimation">@null</item>
+        <item name="android:activityCloseEnterAnimation">@null</item>
+        <item name="android:activityCloseExitAnimation">@null</item>
     </style>
 </resources>

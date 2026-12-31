@@ -60,7 +60,7 @@ class LibraryActivity : MobileActivity() {
         }
     }
 
-    private fun toDiscover() = startActivity(Intent(this, DiscoverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    private fun toDiscover() = openTab(Tab.DISCOVER)
 
     private fun drawItems() {
         content.removeAllViews()
@@ -120,7 +120,7 @@ class LibraryActivity : MobileActivity() {
         }.view, design.lp(bottom = Space.SM))
         val active = o.objects("requests").count { it.optString("state") in setOf("downloading", "downloaded") }
         if (active > 0) notices.addView(design.banner(Tone.Primary, Icon.Download, getString(R.string.lib_downloading_n, active), o.text("hold")?.let { getString(holdText(it)) }, getString(R.string.lib_show)) {
-            startActivity(Intent(this, DownloadsActivity::class.java))
+            openTab(Tab.DOWNLOADS)
         }.view, design.lp(bottom = Space.MD))
     }
 }

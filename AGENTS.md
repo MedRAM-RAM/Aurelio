@@ -13,7 +13,12 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   downloading: torrents through libtorrent, plain web files through `HttpDownload`. Sonarr, Radarr and Prowlarr were
   removed on purpose: Discover, the organizer and the series tracker replace them.
 - There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional Stremio library addon (7070). Both move to the next free port (`PortsCore`) when another app holds theirs, and start one higher when Aurel Server is installed: read `LinkServer.port` / `LibraryAddon.port`, never the constant.
-- Look: Aurel Player's (`Palette.create` in `UiTokens.kt`): dark only, white is primary and selected, violet for small marks, Inter and IBM Plex Sans Arabic.
+- Look: the owner's `alarm` app's, in Views. Ten looks, each dark and light (`LookCore`, `Palette` in `UiTokens.kt`): a solid plate of ink is what is chosen or
+  the main button, one accent for small marks only, Inter and IBM Plex Sans Arabic. Lights drift behind the pages (`Ground`); fine ticks are the app's one
+  mark (`TickRing`, `TickLine`, `SpeedTicks`) and show progress and nothing else. Colours only through `Palette`.
+- Motion (`UiMotion.kt`): everything through `Motion`, which obeys the app's switch and Android's own. Pages open out of what was tapped
+  (`RevealFrame`, `Pages.kt`); the four main screens (`Tab`) are opened with `openTab` only. Rows light up and give under the finger, no ripple.
+- Latin values in a line of text go through `sizeLabel`, `speedLabel` or `ltr`, or Arabic turns them round.
 - No telemetry; only contact services the user installed or addons the user added.
   Two opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`) and the weekly
   tracker list from GitHub (`TrackersCore.LIST_URL`).

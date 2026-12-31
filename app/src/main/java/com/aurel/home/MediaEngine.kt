@@ -531,6 +531,18 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         return TraktCore.titles(JSONArray(trakt.get(path)), type)
     }
 
+    /** Titles that share the genres of this one, out of the addons' lists. */
+    internal fun similar(type: String, id: String): List<StremioCore.MetaPreview> {
+        val genres = stremio.meta(type, id)?.genres.orEmpty()
+        val rows = DiscoverCore.genreShelves(stremio.catalogs().map { DiscoverCore.shelf(it.json()) }, type, genres)
+        if (rows.isEmpty()) return emptyList()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(rows.size)
+        try {
+            val lists = rows.map { s -> pool.submit(java.util.concurrent.Callable { runCatching { stremio.browse(s.url, s.type, s.id, 0, s.genre) }.getOrDefault(emptyList()) }) }.map { it.get() }
+            return DiscoverCore.similar(id, genres, lists)
+        } finally { pool.shutdown() }
+    }
+
     /** What is added to the Trakt "Download" list is monitored from then on: a movie until it is found, a show's first season. */
     private fun traktTick() {
         val t = trakt

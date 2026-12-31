@@ -30,7 +30,7 @@ class LockActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(R.style.AppTheme)
+        setTheme(if (Palette.isDark(this)) R.style.AppTheme else R.style.AppTheme_Light)
         super.onCreate(savedInstanceState)
         // The locked app shouldn't show in screenshots or the recents preview.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -38,7 +38,7 @@ class LockActivity : Activity() {
         val page = design.page()
         page.gravity = Gravity.CENTER_HORIZONTAL
         page.setPadding(design.dp(Space.XXL), design.dp(72), design.dp(Space.XXL), design.dp(Space.XXL))
-        page.addView(design.iconBadge(Icon.Lock, design.p.primaryContainer, design.p.onPrimaryContainer, 72, Shape.XL))
+        page.addView(design.icon(Icon.Lock, design.p.onSurface, 40))
         page.addView(design.text(getString(R.string.lock_title), TypeStyle.HeadlineSmall).apply { gravity = Gravity.CENTER; isAccessibilityHeading = true },
             design.lp(-2, -2, top = Space.XXL))
         page.addView(design.text(getString(R.string.lock_subtitle), TypeStyle.BodyMedium, design.p.onSurfaceVariant).apply { gravity = Gravity.CENTER },

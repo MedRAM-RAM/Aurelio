@@ -1,8 +1,12 @@
 package com.aurel.home
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.aurel.home.DownloadsCore.Item
@@ -18,10 +22,12 @@ class DownloadActivity : MobileActivity() {
     private lateinit var client: String
     private lateinit var key: String
     private lateinit var body: LinearLayout
-    private lateinit var heading: TextView
-    private lateinit var percent: TextView
-    private lateinit var meter: LinearMeter
+    private lateinit var ring: TickRing
+    private lateinit var percent: RollingText
     private lateinit var stateLine: TextView
+    private lateinit var graph: SpeedTicks
+    /** This download's own speeds, as long as it is looked at. */
+    private val speeds = SpeedLog()
     private lateinit var actions: LinearLayout
     private lateinit var stats: LinearLayout
     private lateinit var more: LinearLayout
@@ -38,18 +44,19 @@ class DownloadActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         client = intent.getStringExtra("client").orEmpty(); key = intent.getStringExtra("key").orEmpty()
-        val page = design.page(null, getString(R.string.dl_details), back = true)
+        val page = design.page(null, getString(R.string.dl_details), "", back = true)
         body = page
-        val card = design.card(CardKind.Filled, p.surfaceContainer)
-        heading = design.text("", TypeStyle.TitleMedium).apply { maxLines = 3; setTextIsSelectable(true) }
-        card.addView(heading)
-        percent = design.text("0%", TypeStyle.DisplaySmall).apply { setPadding(0, design.dp(Space.SM), 0, 0) }
-        card.addView(percent)
-        meter = LinearMeter(this, p.surfaceHighest, p.primary)
-        card.addView(meter, design.lp(-1, design.dp(8), top = Space.SM))
-        stateLine = design.text("", TypeStyle.BodyMedium, p.onSurfaceVariant)
-        card.addView(stateLine, design.lp(top = Space.SM))
-        page.addView(card, design.lp(top = Space.XS))
+        ring = TickRing(this, p, 60, 13f, 2.4f)
+        percent = RollingText(this, TypeStyle.DisplaySmall, TypeStyle.TitleMedium, p.onSurface, p.onSurfaceVariant, center = true)
+        stateLine = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { gravity = Gravity.CENTER }
+        val middle = design.column().apply { gravity = Gravity.CENTER }
+        middle.addView(percent, design.lp()); middle.addView(stateLine, design.lp(top = 2))
+        val dial = FrameLayout(this)
+        dial.addView(ring, FrameLayout.LayoutParams(-1, -1))
+        dial.addView(middle, FrameLayout.LayoutParams(-1, -1).apply { val m = design.dp(34); setMargins(m, m, m, m) })
+        page.addView(dial, design.lp(design.dp(216), design.dp(216), top = Space.SM).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        graph = SpeedTicks(this, p).apply { visibility = android.view.View.GONE }
+        page.addView(graph, design.lp(h = design.dp(40), top = Space.LG))
         actions = design.column(); page.addView(actions, design.lp(top = Space.MD))
         stats = design.column(); page.addView(stats)
         more = design.column(); page.addView(more)
@@ -81,23 +88,25 @@ class DownloadActivity : MobileActivity() {
     }
 
     private fun gone() {
-        heading.text = getString(R.string.dl_gone); actions.removeAllViews(); stats.removeAllViews(); more.removeAllViews()
+        design.headline(getString(R.string.dl_gone)); design.hint(""); ring.set(0f); actions.removeAllViews(); stats.removeAllViews(); more.removeAllViews()
         running = false
     }
 
-    private fun stateLabel(s: State) = getString(when (s) {
-        State.ACTIVE -> R.string.dl_st_active; State.WAITING -> R.string.dl_st_waiting; State.PAUSED -> R.string.dl_st_paused
-        State.CHECKING -> R.string.dl_st_checking; State.METADATA -> R.string.dl_st_metadata; State.SEEDING -> R.string.dl_st_seeding
-        State.COMPLETE -> R.string.dl_st_complete; State.ERROR -> R.string.dl_st_error
-    })
-
     private fun draw() {
         val i = item ?: return
-        heading.setTextIfChanged(i.name.ifEmpty { i.key })
-        percent.setTextIfChanged("${i.percent}%")
-        meter.setColors(p.surfaceHighest, when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.outline; else -> p.primary })
-        meter.setValue(i.fraction.toFloat())
-        stateLine.setTextIfChanged(stateLabel(i.state) + (DownloadsCore.etaText(i.eta).takeIf { it.isNotEmpty() && i.state == State.ACTIVE }?.let { "  ·  $it" } ?: ""))
+        val (name, quality) = DownloadsCore.cleanName(i)
+        design.headline(name); design.hint(quality ?: getString(if (i.kind == Kind.TORRENT) R.string.dl_kind_torrent else R.string.dl_kind_http))
+        percent.set("${i.percent} %")
+        val part = DownloadsCore.sectionOf(i.state)
+        ring.lit = when (part) { DownloadsCore.Section.FAILED -> p.error; DownloadsCore.Section.DONE -> p.success; DownloadsCore.Section.NOW -> p.onSurface; else -> p.alpha(p.onSurface, 0.55f) }
+        ring.hand = if (part == DownloadsCore.Section.NOW) p.tertiary else ring.lit
+        ring.busy = i.state == State.METADATA
+        ring.alive = i.state == State.ACTIVE && i.downSpeed > 0
+        ring.set(i.fraction.toFloat())
+        stateLine.setTextIfChanged(listOfNotNull(stateText(i.state), leftText(i.eta).takeIf { i.state == State.ACTIVE }).joinToString("\n"))
+        val moved = speeds.add(System.currentTimeMillis(), i.downSpeed)
+        graph.setVisibleIfChanged(speeds.recent(200).any { it > 0 })
+        graph.post { graph.set(speeds.recent(graph.room + 1), moved) }
         // The buttons and the file list only change when the state or the files do, so touches are never lost to a redraw.
         val d = details
         val signature = "${i.state}|${i.kind}|${d?.files?.size}|${d?.trackers?.size}|${d?.sources?.size}|${i.link != null}"
@@ -113,18 +122,19 @@ class DownloadActivity : MobileActivity() {
         stats.removeAllViews()
         val g = design.group(stats, null)
         fun line(icon: Icon, label: String, value: String?) { if (!value.isNullOrEmpty()) g.item(design.listRow(icon, label, null, Trailing.None, value = value).view) }
-        line(Icon.Info, getString(R.string.dl_state), stateLabel(i.state))
+        line(Icon.Info, getString(R.string.dl_state), stateText(i.state))
         i.error?.takeIf { i.state == State.ERROR }?.let { line(Icon.Warning, getString(R.string.dl_error_label), it) }
-        line(Icon.Storage, getString(R.string.dl_size), if (i.size > 0) DownloadsCore.sizeText(i.size) else null)
-        line(Icon.Download, getString(R.string.dl_downloaded), DownloadsCore.sizeText(i.done))
-        if (i.running) line(Icon.Bolt, getString(R.string.dl_speed), "↓ ${DownloadsCore.speedText(i.downSpeed)}  ↑ ${DownloadsCore.speedText(i.upSpeed)}")
-        line(Icon.Clock, getString(R.string.dl_eta), DownloadsCore.etaText(i.eta).takeIf { i.state == State.ACTIVE })
+        line(Icon.Storage, getString(R.string.dl_size), if (i.size > 0) sizeLabel(i.size) else null)
+        line(Icon.Download, getString(R.string.dl_downloaded), sizeLabel(i.done))
+        if (i.running) line(Icon.Bolt, getString(R.string.dl_speed), "${ltr("↓ " + DownloadsCore.speedText(i.downSpeed))}\n${ltr("↑ " + DownloadsCore.speedText(i.upSpeed))}")
+        line(Icon.Clock, getString(R.string.dl_eta), leftText(i.eta).takeIf { i.state == State.ACTIVE })
         if (i.kind == Kind.TORRENT) {
             line(Icon.Nodes, getString(R.string.dl_connections_n), if (i.running) (d?.connections ?: i.connections).toString() else null)
             line(Icon.Network, getString(R.string.dl_seeds), if (i.running) (d?.seeds ?: i.seeders).toString() else null)
-            if (i.uploaded > 0) line(Icon.Share, getString(R.string.dl_uploaded), "${DownloadsCore.sizeText(i.uploaded)}  (${String.format(java.util.Locale.ROOT, "%.2f", i.ratio)})")
+            if (i.uploaded > 0) line(Icon.Share, getString(R.string.dl_uploaded), "${sizeLabel(i.uploaded)}  (${String.format(java.util.Locale.ROOT, "%.2f", i.ratio)})")
         } else if (i.running) line(Icon.Network, getString(R.string.dl_connections_n), i.connections.toString())
         line(Icon.Folder, getString(R.string.dl_folder_label), i.dir.takeIf { it.isNotEmpty() })
+        g.item(design.listRow(Icon.Copy, getString(R.string.dl_file_name), i.name.ifEmpty { i.key }, Trailing.None) { design.copy(getString(R.string.dl_file_name), i.name.ifEmpty { i.key }); design.snackbar(getString(R.string.common_copied, getString(R.string.dl_file_name))) }.view)
         line(Icon.Cloud, getString(if (i.kind == Kind.TORRENT) R.string.dl_kind_torrent else R.string.dl_kind_http), "libtorrent".takeIf { i.kind == Kind.TORRENT } ?: "HTTP")
     }
 
@@ -162,7 +172,7 @@ class DownloadActivity : MobileActivity() {
                 queue.item(design.listRow(null, getString(label), null, Trailing.None) { act { hub.move(i, to) } }.view)
             }
         }
-        val limit = design.listRow(Icon.Bolt, getString(R.string.dl_this_limit), null, value = d?.downLimit?.takeIf { it > 0 }?.let { DownloadsCore.speedText(it) } ?: getString(R.string.dl_no_limit)) { limitSheet(i, d?.downLimit ?: 0) }
+        val limit = design.listRow(Icon.Bolt, getString(R.string.dl_this_limit), null, value = d?.downLimit?.takeIf { it > 0 }?.let { speedLabel(it) } ?: getString(R.string.dl_no_limit)) { limitSheet(i, d?.downLimit ?: 0) }
         queue.item(limit.view)
         i.link?.let { link -> queue.item(design.listRow(Icon.Copy, getString(R.string.dl_copy_link), null, Trailing.None) { design.copy(getString(R.string.dl_links), link); design.snackbar(getString(R.string.dl_copied)) }.view) }
 
@@ -170,7 +180,7 @@ class DownloadActivity : MobileActivity() {
             if (pickedFor != i.id) { picked.clear(); picked += d.files.filter { it.selected }.map { it.index }; pickedFor = i.id }
             val fg = design.group(more, getString(R.string.dl_files), null)
             for (f in d.files.take(200)) {
-                val s = design.switchRow(null, f.path.substringAfterLast('/'), "${DownloadsCore.sizeText(f.size)} · ${if (f.size > 0) (f.done * 100 / f.size).toInt() else 0}%", f.index in picked) { on ->
+                val s = design.switchRow(null, f.path.substringAfterLast('/'), "${sizeLabel(f.size)} · ${if (f.size > 0) (f.done * 100 / f.size).toInt() else 0}%", f.index in picked) { on ->
                     if (on) picked += f.index else picked -= f.index
                     applyButton?.visibility = android.view.View.VISIBLE
                 }
@@ -197,7 +207,7 @@ class DownloadActivity : MobileActivity() {
 
     /** Keeps the file rows' progress current without rebuilding them under the user's finger. */
     private fun updateFiles(d: Downloader.Details) {
-        for (f in d.files) fileSwitches[f.index]?.row?.row?.setSupporting("${DownloadsCore.sizeText(f.size)} · ${if (f.size > 0) (f.done * 100 / f.size).toInt() else 0}%")
+        for (f in d.files) fileSwitches[f.index]?.row?.row?.setSupporting("${sizeLabel(f.size)} · ${if (f.size > 0) (f.done * 100 / f.size).toInt() else 0}%")
     }
 
     private fun limitSheet(i: Item, current: Long) {
@@ -224,5 +234,10 @@ class DownloadActivity : MobileActivity() {
             r.onFailure { design.snackbar(it.text()) }
             detailsAt = 0; shape = ""; busy = false; poll()
         }
+    }
+
+    companion object {
+        /** [id] as [Item.id] has it. */
+        fun intent(ctx: Context, id: String): Intent = Intent(ctx, DownloadActivity::class.java).putExtra("client", id.substringBefore(':')).putExtra("key", id.substringAfter(':'))
     }
 }

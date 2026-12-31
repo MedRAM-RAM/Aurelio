@@ -237,9 +237,74 @@ object DownloadsCore {
         Sort.SPEED -> items.sortedByDescending { it.downSpeed + it.upSpeed }
     }
 
+    /** The parts of the list, in the order they are shown. */
+    enum class Section { NOW, FAILED, NEXT, PAUSED, DONE }
+
+    fun sectionOf(s: State) = when (s) {
+        State.ACTIVE, State.CHECKING, State.METADATA -> Section.NOW; State.ERROR -> Section.FAILED; State.WAITING -> Section.NEXT
+        State.PAUSED -> Section.PAUSED; State.SEEDING, State.COMPLETE -> Section.DONE
+    }
+
+    /** [items], already sorted, by section; empty ones are left out. */
+    fun sections(items: List<Item>): List<Pair<Section, List<Item>>> = items.groupBy { sectionOf(it.state) }.toSortedMap().map { it.key to it.value }
+
+    /** Everything that is under way, taken together. [eta] is -1 when it can't be known. */
+    data class Overall(val count: Int, val size: Long, val done: Long, val eta: Long) {
+        val fraction get() = if (size > 0) (done.toDouble() / size).coerceIn(0.0, 1.0) else 0.0
+    }
+
+    fun overall(items: List<Item>): Overall {
+        val now = items.filter { sectionOf(it.state) == Section.NOW }
+        val size = now.sumOf { it.size }; val done = now.sumOf { minOf(it.done, it.size) }; val speed = now.sumOf { it.downSpeed }
+        // Without one download's size the sum would promise too much.
+        return Overall(now.size, size, done, if (speed <= 0 || now.any { it.size <= 0 }) -1 else (size - done) / speed)
+    }
+
+    /** How many bytes the phone lacks for all that is to come, 0 when it all fits. */
+    fun missingRoom(items: List<Item>, free: Long): Long =
+        (items.filter { !it.finished && it.state != State.PAUSED && it.state != State.ERROR }.sumOf { (it.size - it.done).coerceAtLeast(0) } - free).coerceAtLeast(0)
+
+    /** A release name for people: "Dune Part Two (2024)" and "2160p WEB-DL", or "The Expanse S02E05"; other files keep their name. */
+    fun cleanName(i: Item): Pair<String, String?> {
+        val raw = i.name.ifEmpty { i.key }
+        if (i.kind != Kind.TORRENT && !MediaNameCore.isVideo(raw)) return raw to null
+        val p = MediaNameCore.parse(raw)
+        val season = p.season; val known = p.year != null || season != null || p.quality.label.isNotEmpty()
+        if (!known || p.title.isBlank()) return raw to null
+        val part = when {
+            season == null -> p.year?.let { " ($it)" }.orEmpty()
+            p.multiSeason || p.episodes.isEmpty() -> " S%02d".format(Locale.ROOT, season)
+            else -> " S%02d".format(Locale.ROOT, season) + p.episodes.let { e -> if (e.size > 1) listOf(e.first(), e.last()) else e }.joinToString("-") { "E%02d".format(Locale.ROOT, it) }
+        }
+        return p.title + part to p.quality.label.ifEmpty { null }
+    }
+
+    /** What to put in the field when something is to be added: a torrent the user has just copied, never an ordinary address. */
+    fun copiedLink(clip: String?): String? = clip?.take(20_000)?.let(::parseLinks)?.links?.filter { isTorrentLike(it.type) }?.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.link }
+
     fun counts(items: List<Item>): Map<Filter, Int> = Filter.values().associateWith { f -> items.count { f.accepts(it.state) } }
 
     fun totals(items: List<Item>): Totals = Totals(items.sumOf { it.downSpeed }, items.sumOf { it.upSpeed },
         items.count { it.state == State.ACTIVE || it.state == State.SEEDING || it.state == State.METADATA || it.state == State.CHECKING },
         items.count { it.state == State.WAITING }, items.count { it.state == State.PAUSED || it.state == State.COMPLETE || it.state == State.ERROR })
+}
+
+/** The speeds of the last minutes, for the line of ticks: whoever looks at the downloads writes them down. */
+class SpeedLog(private val room: Int = 180, private val gapMs: Long = 900) {
+    private val values = ArrayDeque<Long>()
+    private var last = 0L
+
+    /** False when it is too soon after the last one: two screens may be looking. A long pause begins a new line. */
+    @Synchronized fun add(now: Long, speed: Long): Boolean {
+        if (values.isNotEmpty() && now - last in 0 until gapMs) return false
+        if (now - last > 60_000) values.clear()
+        last = now
+        values.addLast(speed)
+        while (values.size > room) values.removeFirst()
+        return true
+    }
+
+    @Synchronized fun recent(n: Int): List<Long> = values.takeLast(n)
+
+    companion object { val shared = SpeedLog() }
 }

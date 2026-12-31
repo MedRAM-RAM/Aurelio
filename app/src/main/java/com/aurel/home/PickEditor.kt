@@ -39,7 +39,7 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         view.removeAllViews()
         summary()
         val presets = PickCore.Preset.values()
-        view.addView(design.segmented(listOf(R.string.pick_small, R.string.pick_balanced, R.string.pick_best).map { str(it) }, PickCore.presetOf(choice, movie)?.ordinal ?: -1, check = false) {
+        view.addView(design.segmented(listOf(R.string.pick_small, R.string.pick_balanced, R.string.pick_best).map { str(it) }, PickCore.presetOf(choice, movie)?.ordinal ?: -1) {
             change(PickCore.preset(presets[it], movie))
         }.view, design.lp(top = Space.LG))
 
@@ -105,7 +105,7 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         var place = 0
         for (s in ranked) {
             val no = SeriesCore.refusal(s, r)
-            val name = listOfNotNull(resolution(PickCore.resolutionOf(s.quality)), codec(PickCore.codecOf(s.quality)), if (s.quality.hdr) "HDR" else null, DownloadsCore.sizeText(s.sizeBytes ?: 0)).joinToString(" · ")
+            val name = listOfNotNull(resolution(PickCore.resolutionOf(s.quality)), codec(PickCore.codecOf(s.quality)), if (s.quality.hdr) "HDR" else null, sizeLabel(s.sizeBytes ?: 0)).joinToString(" · ")
             val body = when {
                 no != null -> activity.refusalText(no.key).replaceFirstChar(Char::titlecase)
                 place > 0 -> null
@@ -177,7 +177,7 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
                 val was = places.remove(item) ?: continue
                 if (!Motion.enabled() || was == r.top.toFloat()) continue
                 r.translationY = was - r.top
-                r.animate().translationY(0f).setDuration(MOVE_MS).setInterpolator(Motion.decelerate).start()
+                r.animate().translationY(0f).setDuration(MOVE_MS).setInterpolator(Motion.settle).start()
             }
         }
 

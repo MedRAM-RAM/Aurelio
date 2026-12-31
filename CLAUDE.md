@@ -39,7 +39,7 @@ when a branch is too old to merge), then publish the stable release from `main`.
 
 ## Working here
 - Kotlin only. Compile and test: `./gradlew :app:testDebugUnitTest` (set `sdk.dir` in `local.properties`).
-- Server only, no player. UI: native screens, Aurel Player's look (see AGENTS.md).
+- Server only, no player. UI: native screens, the `alarm` app's look and motion (see AGENTS.md).
 - Credit stays: based on Homedroid by Sudipta Goswami, GPL-3.0.
 
 ## graphify

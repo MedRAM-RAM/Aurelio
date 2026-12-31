@@ -78,6 +78,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 val m = stremio.meta(type, id) ?: return Response.error(404, engine.tr(R.string.err_no_meta))
                 Response.json(m.json())
             }
+            get && seg == listOf("similar") -> Response.json(JSONObject().put("results", JSONArray(engine.similar(kind(r.query["type"]), r.query["id"].orEmpty()).map { it.json() })))
             get && seg == listOf("streams") -> streams(r)
             post && seg == listOf("download") -> {
                 val b = r.json()

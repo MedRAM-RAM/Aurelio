@@ -89,3 +89,34 @@ fun requestState(state: String): Pair<Tone, Int> = when (state) {
 fun holdText(reason: String): Int = when (reason) {
     HoldCore.WIFI -> R.string.hold_wifi; HoldCore.BATTERY -> R.string.hold_battery; else -> R.string.hold_heat
 }
+
+/** Keeps a Latin value ("9.0 GB") in one piece inside an Arabic line. */
+fun ltr(s: String) = "\u2066$s\u2069"
+fun sizeLabel(bytes: Long) = ltr(DownloadsCore.sizeText(bytes))
+fun speedLabel(bytes: Long) = ltr(DownloadsCore.speedText(bytes))
+
+/** The state of a download. */
+fun Context.stateText(s: DownloadsCore.State): String = getString(when (s) {
+    DownloadsCore.State.ACTIVE -> R.string.dl_st_active; DownloadsCore.State.WAITING -> R.string.dl_st_waiting; DownloadsCore.State.PAUSED -> R.string.dl_st_paused
+    DownloadsCore.State.CHECKING -> R.string.dl_st_checking; DownloadsCore.State.METADATA -> R.string.dl_st_metadata; DownloadsCore.State.SEEDING -> R.string.dl_st_seeding
+    DownloadsCore.State.COMPLETE -> R.string.dl_st_complete; DownloadsCore.State.ERROR -> R.string.dl_st_error
+})
+
+/** The time a download still needs, in its two largest units; null when unknown. */
+fun Context.leftText(seconds: Long): String? = when {
+    seconds < 0 || seconds >= 100L * 86400 -> null
+    seconds < 60 -> getString(R.string.left_s, seconds.toInt())
+    seconds < 3600 -> getString(R.string.left_min, (seconds / 60).toInt())
+    seconds < 86400 -> getString(R.string.left_h, (seconds / 3600).toInt(), (seconds % 3600 / 60).toInt())
+    else -> getString(R.string.left_d, (seconds / 86400).toInt(), (seconds % 86400 / 3600).toInt())
+}
+
+/** The colours of a download's ticks: what is done, and the one that stands where it is now. */
+fun MobileUi.paintTicks(t: TickLine, i: DownloadsCore.Item) {
+    t.lit = when (DownloadsCore.sectionOf(i.state)) {
+        DownloadsCore.Section.FAILED -> p.error; DownloadsCore.Section.DONE -> p.success; DownloadsCore.Section.NOW -> p.onSurface; else -> p.alpha(p.onSurface, 0.55f)
+    }
+    t.hand = if (i.state == DownloadsCore.State.ACTIVE) p.tertiary else t.lit
+    t.alive = i.state == DownloadsCore.State.ACTIVE && i.downSpeed > 0
+    t.fraction = if (i.state == DownloadsCore.State.METADATA) null else i.fraction.toFloat()
+}

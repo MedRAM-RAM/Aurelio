@@ -43,7 +43,7 @@ class ServerWidget : AppWidgetProvider() {
             val views = RemoteViews(ctx.packageName, R.layout.widget_server)
             views.setTextViewText(R.id.widget_state, strings(ctx).getString(if (ServerService.running) R.string.widget_running else R.string.widget_stopped_title))
             views.setTextViewText(R.id.widget_line, describe(ctx))
-            val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widget_root, open)
             manager.updateAppWidget(ids, views)
         }

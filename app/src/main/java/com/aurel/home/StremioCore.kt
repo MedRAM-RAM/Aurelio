@@ -123,9 +123,12 @@ object StremioCore {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    data class MetaPreview(val id: String, val type: String, val name: String, val year: Int?, val poster: String?, val description: String?) {
+    data class MetaPreview(val id: String, val type: String, val name: String, val year: Int?, val poster: String?, val description: String?,
+                           /** Out of ten, as IMDb has it. */
+                           val rating: Double? = null, val background: String? = null, val genres: List<String> = emptyList()) {
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("description", description ?: JSONObject.NULL)
+            .put("imdbRating", rating ?: JSONObject.NULL).put("background", background ?: JSONObject.NULL).put("genres", JSONArray(genres))
     }
 
     data class Video(val id: String, val season: Int, val episode: Int, val title: String, val released: String?)
@@ -159,7 +162,9 @@ object StremioCore {
             val m = arr.optJSONObject(i) ?: return@mapNotNull null
             val id = m.optString("id").ifEmpty { m.optString("imdb_id") }
             if (id.isEmpty() || m.optString("name").isEmpty()) return@mapNotNull null
-            MetaPreview(id, m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")), m.optString("description").ifEmpty { null })
+            MetaPreview(id, m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")), m.text("description"),
+                m.optString("imdbRating").toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }, httpsOrNull(m.optString("background")),
+                (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty())
         }
     }.orEmpty()
 
