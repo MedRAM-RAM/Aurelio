@@ -64,7 +64,7 @@ class StremioCoreTest {
         assertTrue(first.magnet()!!.contains("&tr=udp%3A%2F%2Ft.example"))
         assertEquals(3221225472L, list[4].sizeBytes)
 
-        val ranked = StremioCore.rank(list, StremioCore.Prefs(PickCore.Choice(PickCore.upTo(1080), maxGb = 10)))
+        val ranked = StremioCore.rank(list, StremioCore.Prefs(PickCore.Choice(PickCore.upTo(1080)).upToGb(10)))
         assertEquals(listOf("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null), ranked.take(2).map { it.infoHash })
         assertTrue(ranked.indexOfFirst { it.quality.source == "CAM" } > ranked.indexOfFirst { it.infoHash?.startsWith("b") == true } - 1)
         assertEquals("cccccccccccccccccccccccccccccccccccccccc", ranked.dropLast(1).last().infoHash.takeIf { false } ?: ranked.first { it.quality.source == "CAM" }.infoHash)
@@ -77,6 +77,11 @@ class StremioCoreTest {
     @Test fun seasonPackDetection() {
         val s = StremioCore.parseStreams(JSONObject("""{"streams":[{"title":"Show.S01.1080p.WEB-DL\nShow.S01E03.mkv\n👤 5","infoHash":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","fileIdx":2}]}"""), "A")
         assertTrue(s[0].seasonPack)
+        // An addon that names the file too: the whole torrent is still called by its own name.
+        val named = StremioCore.parseStreams(JSONObject("""{"streams":[{"title":"Show.S01.1080p.WEB-DL\n👤 5","behaviorHints":{"filename":"Show.S01E01.mkv"},"infoHash":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","fileIdx":0}]}"""), "A")[0]
+        assertEquals("Show.S01E01.mkv", named.release)
+        assertEquals("Show.S01.1080p.WEB-DL", named.packName)
+        assertTrue(named.magnet(named.packName)!!.contains("&dn=Show.S01.1080p.WEB-DL"))
         assertEquals("tt1:2:3", StremioCore.videoId("tt1", 2, 3)); assertEquals("tt1", StremioCore.videoId("tt1", null, null))
     }
 }

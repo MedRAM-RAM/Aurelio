@@ -142,6 +142,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         readySeen?.let { seen -> all.filter { it.id in readyNow && it.id !in seen }.forEach { notices.downloaded(it.name) } }
         readySeen = readyNow
         if (online) guard.run(all, downloader, now)
+        if (online) chooseFiles(all)
         val newlyComplete = follow(all, online, now)
         series.tick(now); movies.tick(now)
         housekeeping(now)
@@ -161,6 +162,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     private var lastTrakt = 0L
     private var lastSubtitles = 0L
+    private var lastDefaults = 0L
     private var lastManifests = System.currentTimeMillis() - 23 * SeriesCore.HOUR
 
     /** What is done now and then, on the engine's own background thread. */
@@ -172,12 +174,66 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         }
         if (cfg.traktAuto) lastTrakt = every(lastTrakt, 10 * 60_000L, "Trakt list") { traktTick() }
         lastSubtitles = every(lastSubtitles, 10 * 60_000L, "Subtitles") { subtitlesTick() }
+        lastDefaults = every(lastDefaults, SeriesCore.HOUR, "Built-in addons") { stremio.ensureDefaults() }
         lastManifests = every(lastManifests, SeriesCore.DAY, "Addon refresh") { stremio.refreshManifests() }
     }
+
+    // --- what a season's torrent holds -------------------------------------------------------------
+
+    /**
+     * Once a season's torrent has told its files: notes which episodes it brings, and leaves out those nobody asked for
+     * (another season, or what the library has). An episode it doesn't have is looked for on its own again, and
+     * one that was coming slowly by itself comes with the season instead.
+     */
+    private fun chooseFiles(all: List<Torrent>) {
+        for (req in requestsSnapshot()) {
+            if (!req.optBoolean("pack") || req.has("eps") || req.optString("state") != "downloading") continue
+            val t = torrentFor(req, all) ?: continue
+            if (!t.hasMetadata || t.files.isEmpty() || t.files.any { it.index < 0 }) continue
+            val season = req.optInt("season", -1).takeIf { it >= 0 }
+            val any = SeriesCore.episodesIn(t.files.map { Triple(it.index, it.path, it.size) }, season)
+            val held = any.filterKeys { season == null || it.substringBefore(':') == "$season" }
+            val mine = if (req.optBoolean("auto") && season != null) {
+                val wanted = series.wantedOf(req.optString("imdb"), season, req.optString("id")) { r -> (torrentFor(r, all)?.progress ?: 0.0) < SLOW_PROGRESS }
+                val got = held.filterKeys { it in wanted.keys }
+                if (got.size < wanted.size) series.notWhole(req.optString("imdb"), season, req.optString("infoHash").lowercase())
+                for (single in wanted.values.filterNotNull().filter { SeriesCore.key(season, it.optInt("episode")) in got }) withdraw(single, all)
+                got
+            } else held
+            if (any.isNotEmpty() && mine.isEmpty() && req.optBoolean("auto")) {
+                organizer.log.add("Not the season it says: ${req.optString("release")}")
+                withdraw(req, all); continue
+            }
+            updateRequests { list -> list.filter { it.optString("id") == req.optString("id") }.forEach { it.put("eps", JSONArray(mine.keys.toList())).put("idx", JSONArray(mine.values.toList())) } }
+            select(t)
+        }
+    }
+
+    /** Leaves out the videos of [t] that no request wants; everything stays when one of them doesn't say what it wants. */
+    private fun select(t: Torrent) {
+        val on = requestsSnapshot().filter { it.optString("state") in OPEN_STATES && torrentFor(it, listOf(t)) != null }
+        val wanted = on.flatMap { r -> indexes(r).ifEmpty { return } }.toSet()
+        val keep = t.files.filter { it.index in wanted || !MediaNameCore.isVideo(it.path) }.map { it.index }.toSet()
+        if (keep.size < t.files.size || t.files.any { !it.selected }) runCatching { downloader.select(t.key, keep) }
+    }
+
+    /** The files of its torrent that belong to [req]; empty: it doesn't say, or all of them. */
+    private fun indexes(req: JSONObject): List<Int> = req.optJSONArray("idx")?.let { a -> (0 until a.length()).map(a::getInt) }
+        ?: if (req.has("fileIdx")) listOf(req.optInt("fileIdx")) else emptyList()
+
+    /** Ends a download the tracker started, without holding anything against its release. */
+    private fun withdraw(req: JSONObject, all: List<Torrent>) {
+        torrentFor(req, all)?.let { discard(it, req) }
+        updateRequests { list -> list.filter { it.optString("id") == req.optString("id") }.forEach { it.put("state", "removed").put("updated", System.currentTimeMillis()) } }
+    }
+
+    /** When a torrent last received anything: without that, one that doesn't begin says nothing about its release. */
+    private var lastMoving = 0L
 
     /** Brings the requests up to date with the clients; true when one of them has just finished. */
     private fun follow(all: List<Torrent>, answering: Boolean, now: Long): Boolean {
         if (requestsSnapshot().none { it.optString("state") in OPEN_STATES }) return false
+        if (all.any { it.infoHash != null && it.downSpeed > SLOW_SPEED }) lastMoving = now
         var newlyComplete = false
         val failed = mutableListOf<Pair<JSONObject, Torrent?>>()
         updateRequests { reqs ->
@@ -188,10 +244,11 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
                 fun fail(reason: String) { req.put("state", "failed").put("reason", reason).put("updated", now); failed += JSONObject(req.toString()) to t }
                 if (state == "downloading") {
                     // Written now and then only: it changes every tick while a download moves.
-                    val moved = t != null && (t.progress > req.optDouble("lastProgress", -1.0) + 0.0005 || t.downSpeed > 0 || t.stallExempt || guard.holds(t))
+                    // A trickle is not moving: at that speed an episode takes days.
+                    val moved = t != null && (t.progress > req.optDouble("lastProgress", -1.0) + 0.01 || t.downSpeed > SLOW_SPEED || t.stallExempt || guard.holds(t))
                     if ((!answering || moved) && now - req.optLong("progressAt") > 60_000) { req.put("progressAt", now); if (t != null) req.put("lastProgress", t.progress) }
                     val verdict = SeriesCore.verdict(now, req.optLong("added"), req.optLong("progressAt", req.optLong("added")), t != null, answering, cfg.seriesStallHours * SeriesCore.HOUR,
-                        broken = t?.state == "error" && diskFine())
+                        broken = t?.state == "error" && diskFine(), empty = t != null && t.progress == 0.0 && now - lastMoving < 2 * SeriesCore.HOUR)
                     // One the user picked is theirs to give up on: only a torrent that is gone from its client ends it.
                     if (verdict == SeriesCore.Verdict.MISSING || (verdict != SeriesCore.Verdict.OK && req.optBoolean("auto"))) { fail(verdict.name.lowercase()); continue }
                 }
@@ -258,7 +315,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             val t = torrentFor(req, all)
             if (t != null && !ready(t)) continue
             // Files left over from a request that was filed only in part still belong to it.
-            val files = t?.files?.filter { it.selected }?.map { host(it.path) } ?: req.optJSONArray("waiting")?.let { a -> (0 until a.length()).map(a::getString).filter { File(it).isFile } }.orEmpty()
+            val own = indexes(req).toSet()
+            val files = t?.files?.filter { it.selected && (own.isEmpty() || it.index < 0 || it.index in own || !MediaNameCore.isVideo(it.path)) }?.map { host(it.path) } ?: req.optJSONArray("waiting")?.let { a -> (0 until a.length()).map(a::getString).filter { File(it).isFile } }.orEmpty()
             for (f in files) tracked[f] = Organizer.Tracked(identity(req), req.getString("id"), req.optBoolean("auto"))
         }
         val takenAway = HashSet<String>()
@@ -413,9 +471,13 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     internal fun startDownload(body: JSONObject, stream: StremioCore.Stream, pack: Boolean): JSONObject {
         if (!downloader.running()) throw ApiError(409, tr(R.string.err_server_off))
-        val link = stream.magnet() ?: stream.url ?: throw ApiError(400, tr(R.string.err_nothing_to_download))
+        val called = if (pack) stream.packName else stream.release
+        val link = stream.magnet(called) ?: stream.url ?: throw ApiError(400, tr(R.string.err_nothing_to_download))
         val hash = stream.infoHash
-        requestsSnapshot().firstOrNull { hash != null && it.optString("infoHash") == hash && it.optString("state") in OPEN_STATES && (pack || !it.has("fileIdx") || it.optInt("fileIdx") == stream.fileIdx) }
+        // One torrent can serve several requests: other episodes of it, or its next season.
+        fun same(r: JSONObject) = if (pack) r.optBoolean("pack") && r.optInt("season", -1) == body.optInt("season", -1)
+            else indexes(r).let { it.isEmpty() || stream.fileIdx == null || stream.fileIdx in it }
+        requestsSnapshot().firstOrNull { hash != null && it.optString("infoHash") == hash && it.optString("state") in OPEN_STATES && same(it) }
             ?.let { throw ApiError(409, tr(R.string.err_already_downloading, it.optString("release"))) }
         val type = body.optString("type")
         val episode = body.optInt("episode", -1).takeIf { it >= 0 && !pack && type == "series" }
@@ -423,7 +485,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         // Decided before it downloads: a movie goes to Downloads/Movies, an episode or a season to Downloads/Shows.
         val target = mediaDirs().let { if (type == "series") it.downloadsShows else it.downloadsMovies }
         // One episode picked from a season pack: the pack's size says nothing about it.
-        val need = if (type == "series" && fileIdx != null) 0L else stream.sizeBytes ?: 0L
+        // Of a season an addon gives the size of one episode when it names a file.
+        val need = if (type == "series" && fileIdx != null) 0L else (stream.sizeBytes ?: 0L) * if (pack && stream.fileIdx != null) body.optInt("count", 1).coerceAtLeast(1) else 1
         val free = guard.freeAt(target)
         if (need > 0 && free < need + (512L shl 20))
             throw ApiError(507, tr(R.string.notice_no_space, target.path, DownloadsCore.sizeText(need), DownloadsCore.sizeText(free)))
@@ -435,12 +498,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             .put("season", body.optInt("season", -1).takeIf { type == "series" && it >= 0 } ?: JSONObject.NULL)
             .put("episode", episode ?: JSONObject.NULL)
             .put("pack", pack).put("infoHash", hash ?: JSONObject.NULL).put("client", Downloader.ID).put("key", key)
-            .put("release", stream.release).put("quality", stream.quality.label).put("size", stream.sizeBytes ?: 0)
+            .put("release", called).put("quality", stream.quality.label).put("size", stream.sizeBytes ?: 0)
             .put("addon", stream.addon).put("state", "downloading").put("added", now).put("updated", now)
             .put("score", stream.quality.score).put("auto", body.optBoolean("auto")).put("progressAt", now)
         if (fileIdx != null) req.put("fileIdx", fileIdx)
         updateRequests { it += req }
-        organizer.log.add("Downloading ${stream.release}")
+        organizer.log.add("Downloading $called")
         return req
     }
 
@@ -454,7 +517,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
         // Asked for by hand: a pack needs no more seeders than anything else.
         val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
-        val best = SeriesCore.acceptable(found.streams, rules, emptySet(), packOnly = pack).firstOrNull { it.seeders != 0 }
+        val best = SeriesCore.acceptable(found.streams, rules, emptySet(), pack = if (pack) SeriesCore.Season(b.optInt("season", 1), series.episodes(id, b.optInt("season", 1))) else null).firstOrNull { it.seeders != 0 }
             ?: throw ApiError(404, if (found.streams.isEmpty()) tr(R.string.title_no_streams) else if (pack) tr(R.string.err_no_pack) else tr(R.string.err_nothing_fits, found.streams.size))
         return startDownload(b, best, pack)
     }
@@ -568,6 +631,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         /** Requests that are not finished: running, waiting to be filed, or partly waiting for the user. */
         val OPEN_STATES = setOf("downloading", "downloaded", "partial")
         const val TRAKT = "trakt:"
+        private const val SLOW_SPEED = 5_000L
+        /** An episode that has less than this gives way to its season. */
+        const val SLOW_PROGRESS = 0.5
         /** When to look again for subtitles that were not there. */
         private val SUBTITLE_WAITS = listOf(SeriesCore.HOUR, 6 * SeriesCore.HOUR, SeriesCore.DAY, 3 * SeriesCore.DAY, 7 * SeriesCore.DAY)
 

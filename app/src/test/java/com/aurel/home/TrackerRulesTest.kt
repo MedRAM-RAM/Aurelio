@@ -45,14 +45,14 @@ class TrackerRulesTest {
         val taste = { b: String, p: String -> StremioCore.Taste(StremioCore.Taste.parse(b), StremioCore.Taste.parse(p)) }
         fun StremioCore.Taste.allows(s: StremioCore.Stream) = refusal(s) == null
         assertFalse(taste("3d, grp", "").allows(hevc)); assertTrue(taste("gr", "").allows(hevc)); assertTrue(taste("grp", "").allows(avc))
-        fun codecs(old: String) = StremioCore.Prefs(PickCore.fromOld(1080, 0, old, true, 1080))
+        fun codecs(old: String) = StremioCore.Prefs(PickCore.fromOld(1080, 0, old, true, 1080, true))
         assertNotNull(codecs("avc").refusal(hevc)); assertNull(codecs("avc").refusal(avc))
         assertEquals(hevc, StremioCore.rank(listOf(avc.copy(infoHash = "b".repeat(40)), hevc), codecs("hevc")).first())
         assertTrue(taste("", "OTHER").bonus(avc) > 0)
         assertFalse(StremioCore.Taste(noHdr = true).allows(stream("Movie.2024.2160p.WEB-DL.HDR10.x265")))
         val original = StremioCore.Taste(originalOnly = true)
         assertFalse(original.allows(stream("Movie.2024.TRUEFRENCH.1080p.WEB-DL.x264"))); assertTrue(original.allows(stream("Movie.2024.MULTI.FRENCH.1080p.WEB-DL.x264")))
-        assertNotNull(StremioCore.Prefs(PickCore.Choice(maxGb = 3)).refusal(avc)); assertNull(StremioCore.Prefs(PickCore.Choice(maxGb = 5)).refusal(avc))
+        assertNotNull(StremioCore.Prefs(PickCore.Choice().upToGb(3)).refusal(avc)); assertNull(StremioCore.Prefs(PickCore.Choice().upToGb(5)).refusal(avc))
         assertNotNull(StremioCore.Prefs().refusal(stream("Movie.2024.1080p.HDCAM.x264")))
     }
 

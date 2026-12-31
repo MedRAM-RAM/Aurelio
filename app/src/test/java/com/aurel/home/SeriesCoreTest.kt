@@ -71,12 +71,35 @@ class SeriesCoreTest {
     @Test fun aWholeAiredSeasonIsSearchedAsAPack() {
         val eps = listOf(ep(1, 1, -50), ep(1, 2, -49), ep(1, 3, -48), ep(2, 1, -20), ep(2, 2, -10), ep(2, 3, 5))
         val all = eps.map { it.key }.toSet()
-        assertEquals(listOf(1), SeriesCore.packSeasons(eps, all, emptySet(), emptySet(), now))
-        assertEquals("one episode in the library", emptyList<Int>(), SeriesCore.packSeasons(eps, all, setOf("1:2"), emptySet(), now))
-        assertEquals("one being downloaded", emptyList<Int>(), SeriesCore.packSeasons(eps, all, emptySet(), setOf("1:1"), now))
-        assertEquals("one not monitored", emptyList<Int>(), SeriesCore.packSeasons(eps, all - "1:3", emptySet(), emptySet(), now))
-        assertEquals("season 2 has not finished airing", listOf(1), SeriesCore.packSeasons(eps, all, emptySet(), emptySet(), now))
-        assertEquals("too small for a pack", emptyList<Int>(), SeriesCore.packSeasons(eps.take(2), all, emptySet(), emptySet(), now))
+        assertEquals("season 2 has not finished airing", listOf(SeriesCore.Season(1, 3)), SeriesCore.packSeasons(eps, all, now))
+        assertEquals("two missing episodes are fetched by themselves", emptyList<Any>(), SeriesCore.packSeasons(eps, all - "1:3", now))
+        assertEquals("too small for a pack", emptyList<Any>(), SeriesCore.packSeasons(eps.take(2), all, now))
+        val long = (1..10).map { ep(1, it, -40) }
+        assertEquals("some are here or on their way: the rest still comes as one", listOf(SeriesCore.Season(1, 10)), SeriesCore.packSeasons(long, long.drop(4).map { it.key }.toSet(), now))
+        val listed = long + Episode(1, 11, "", null)
+        assertEquals("an episode without a date, long after the last one", listOf(SeriesCore.Season(1, 10)), SeriesCore.packSeasons(listed, listed.map { it.key }.toSet(), now))
+        assertEquals("the season may still go on", emptyList<Any>(), SeriesCore.packSeasons((1..4).map { ep(1, it, -4) } + Episode(1, 5, "", null), setOf("1:1", "1:2", "1:3", "1:4"), now))
+    }
+
+    @Test fun readsTheEpisodesOutOfATorrentsFiles() {
+        fun f(vararg names: String) = names.mapIndexed { i, n -> Triple(i, n, 100L) }
+        assertEquals(mapOf("1:1" to 0, "1:2" to 1), SeriesCore.episodesIn(f("/d/Show S01/Show.S01E01.mkv", "/d/Show S01/Show.S01E02.mkv", "/d/Show S01/info.nfo", "/d/Show S01/Sample/sample-show.s01e01.mkv"), 1))
+        assertEquals("numbers only", mapOf("2:1" to 0, "2:2" to 1), SeriesCore.episodesIn(f("/d/Show Season 2/01 - Pilot.mkv", "/d/Show Season 2/02 - Next.mkv"), 2))
+        assertEquals("anime counts without a season", mapOf("1:1" to 0, "1:2" to 1), SeriesCore.episodesIn(f("/d/x/[G] Show - 01 [1080p].mkv", "/d/x/[G] Show - 02 [1080p].mkv"), 1))
+        assertEquals("the larger of two", mapOf("1:1" to 1), SeriesCore.episodesIn(listOf(Triple(0, "/d/a/S01E01.720p.mkv", 5L), Triple(1, "/d/b/S01E01.1080p.mkv", 9L)), 1))
+        assertEquals("another season stays another season", setOf("1:1", "3:1"), SeriesCore.episodesIn(f("/d/x/Show.S01E01.mkv", "/d/x/Show.S03E01.mkv"), 3).keys)
+    }
+
+    @Test fun oneThatNeverBeginsIsGivenUpSoonWhileOthersMove() {
+        fun v(minutes: Int, empty: Boolean) = SeriesCore.verdict(now, now - 10 * day, now - minutes * 60_000L, true, true, 6 * SeriesCore.HOUR, empty = empty)
+        assertEquals(SeriesCore.Verdict.OK, v(15, true)); assertEquals(SeriesCore.Verdict.STALLED, v(25, true)); assertEquals(SeriesCore.Verdict.OK, v(25, false))
+    }
+
+    @Test fun moreWaysToMonitor() {
+        val eps = listOf(ep(1, 1, -900), ep(1, 2, -893), ep(2, 1, -80), ep(2, 2, 5), ep(3, 1, 300))
+        fun pick(m: SeriesCore.Monitor) = SeriesCore.initialMonitored(m, eps, emptySet(), now)
+        assertEquals(setOf("1:1"), pick(SeriesCore.Monitor.PILOT)); assertEquals(setOf("2:1", "2:2", "3:1"), pick(SeriesCore.Monitor.LAST)); assertEquals(setOf("2:1", "2:2", "3:1"), pick(SeriesCore.Monitor.RECENT))
+        assertFalse(SeriesCore.monitorsNew(SeriesCore.Monitor.PILOT)); assertTrue(SeriesCore.monitorsNew(SeriesCore.Monitor.LAST))
     }
 
     // --- release choice ---------------------------------------------------------------------
@@ -107,15 +130,15 @@ class SeriesCoreTest {
 
     @Test fun sizeLimitAndPacks() {
         val found = streams(s('a', "Show.S01.1080p.WEB-DL", 40), s('b', "Show.S01E02.1080p.WEB-DL", 40))
-        assertEquals(listOf('a'), SeriesCore.acceptable(found, rules, emptySet(), packOnly = true).map { it.infoHash!![0] })
-        assertTrue(SeriesCore.acceptable(found, rules.copy(choice = PickCore.Choice(maxGb = 1)), emptySet()).isEmpty())
+        assertEquals(listOf('a'), SeriesCore.acceptable(found, rules, emptySet(), pack = SeriesCore.Season(1, 0)).map { it.infoHash!![0] })
+        assertTrue(SeriesCore.acceptable(found, rules.copy(choice = PickCore.Choice().upToGb(1)), emptySet()).isEmpty())
     }
 
     @Test fun aWholeSeasonTorrentWithoutAFileIndexIsNotTakenForOneEpisode() {
         val pack = StremioCore.parseStreams(JSONObject("""{"streams":[{"name":"T","title":"Show.S01.1080p.WEB-DL 👤 40","infoHash":"${"a".repeat(40)}"},
             {"name":"T","title":"Show.S01.1080p.WEB-DL 👤 40","infoHash":"${"b".repeat(40)}","fileIdx":3}]}"""), "Addon")
         assertEquals(listOf('b'), SeriesCore.acceptable(pack, rules, emptySet()).map { it.infoHash!![0] })
-        assertEquals(2, SeriesCore.acceptable(pack, rules, emptySet(), packOnly = true).size)
+        assertEquals(2, SeriesCore.acceptable(pack, rules, emptySet(), pack = SeriesCore.Season(1, 0)).size)
     }
 
     @Test fun oldEpisodesWithoutADateTakeTheDateOfALaterOne() {
@@ -127,8 +150,8 @@ class SeriesCoreTest {
 
     @Test fun aSeasonPackNeedsMoreSeedersThanAnEpisode() {
         val found = streams(s('a', "Show.S01.1080p.WEB-DL", 6), s('b', "Show.S01.1080p.WEB-DL", null), s('c', "Show.S01.1080p.WEB-DL", 40))
-        assertEquals("only a known, well-seeded pack", listOf('c'), SeriesCore.acceptable(found, rules, emptySet(), packOnly = true).map { it.infoHash!![0] })
-        assertEquals("a custom threshold", listOf('c', 'a'), SeriesCore.acceptable(found, rules.copy(packMinSeeders = 5), emptySet(), packOnly = true).map { it.infoHash!![0] })
+        assertEquals("only a known, well-seeded pack", listOf('c'), SeriesCore.acceptable(found, rules.copy(packMinSeeders = 10), emptySet(), pack = SeriesCore.Season(1, 0)).map { it.infoHash!![0] })
+        assertEquals("a custom threshold", listOf('c', 'a'), SeriesCore.acceptable(found, rules.copy(packMinSeeders = 5), emptySet(), pack = SeriesCore.Season(1, 0)).map { it.infoHash!![0] })
         val ep = streams(s('a', "Show.S01E02.1080p.WEB-DL", 6))
         assertEquals("an episode with the same seeders is fine", 1, SeriesCore.acceptable(ep, rules, emptySet()).size)
     }
@@ -144,7 +167,7 @@ class SeriesCoreTest {
         assertFalse(SeriesCore.needsUpgrade(MediaNameCore.Quality(resolution = 2160).score, r))
         assertFalse("unknown quality", SeriesCore.needsUpgrade(null, r))
         assertFalse("upgrades off", SeriesCore.needsUpgrade(100, r.copy(choice = PickCore.Choice(upgrade = false))))
-        assertFalse("no cutoff", SeriesCore.needsUpgrade(100, r.copy(choice = PickCore.fromOld(1080, 0, "any", true, 0))))
+        assertFalse("no cutoff", SeriesCore.needsUpgrade(100, r.copy(choice = PickCore.fromOld(1080, 0, "any", true, 0, false))))
     }
 
     @Test fun aSeriesCanOverrideTheSettingsButNeverAskForAboveTheMaximum() {

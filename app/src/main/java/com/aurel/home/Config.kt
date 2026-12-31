@@ -197,7 +197,7 @@ class Config(ctx: Context) {
         set(v) = prefs.edit().putString("subtitle_langs", v).apply()
 
     /** Which releases are taken for [type] ("movie" or "series"), in the user's order. */
-    fun choice(type: String): PickCore.Choice = PickCore.parse(prefs.getString(pickKey(type), null)) ?: oldChoice(type)
+    fun choice(type: String): PickCore.Choice = PickCore.parse(prefs.getString(pickKey(type), null), type == "movie") ?: oldChoice(type)
     fun setChoice(type: String, c: PickCore.Choice) = prefs.edit().putString(pickKey(type), c.json().toString()).apply()
     private fun pickKey(type: String) = if (type == "series") "pick_series" else "pick_movie"
 
@@ -205,7 +205,7 @@ class Config(ctx: Context) {
     private fun oldChoice(type: String): PickCore.Choice {
         val gb = prefs.getInt("stream_max_gb", 0)
         return PickCore.fromOld(prefs.getInt("stream_max_res", 1080), if (type == "series") prefs.getInt("episode_max_gb", gb) else gb,
-            prefs.getString("release_codec", "any")!!, prefs.getBoolean("series_upgrade", true), prefs.getInt("series_cutoff", 1080))
+            prefs.getString("release_codec", "any")!!, prefs.getBoolean("series_upgrade", true), prefs.getInt("series_cutoff", 1080), type == "movie")
     }
 
     /** Everything the settings say about the releases of [type]. */
@@ -291,7 +291,7 @@ class Config(ctx: Context) {
 
     /** Monitored series: a season pack needs at least this many seeders (episodes need [seriesMinSeeders]). */
     var seriesPackMinSeeders: Int
-        get() = prefs.getInt("series_pack_min_seeders", 10)
+        get() = prefs.getInt("series_pack_min_seeders", 3)
         set(v) = prefs.edit().putInt("series_pack_min_seeders", v).apply()
 
     /** Monitored titles: releases with fewer seeders than this are skipped. */

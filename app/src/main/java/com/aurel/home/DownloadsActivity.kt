@@ -275,7 +275,11 @@ class DownloadsActivity : MobileActivity() {
         card.addView(meter, design.lp(top = Space.SM, end = Space.MD))
         val foot = design.row()
         val line = design.text("", TypeStyle.LabelSmall, p.onSurfaceVariant).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum" }
-        val rate = design.text("", TypeStyle.LabelSmall).apply { maxLines = 1; fontFeatureSettings = "tnum" }
+        val rate = design.text("", TypeStyle.LabelSmall).apply {
+            maxLines = 1; fontFeatureSettings = "tnum"
+            // A speed alone is Latin in an isolated part: the line cannot tell its direction from its own text.
+            textDirection = if (design.rtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+        }
         foot.addView(line, design.lp(0, -2, 1f)); foot.addView(rate, design.lp(-2, -2, start = Space.MD))
         card.addView(foot, design.lp(top = Space.SM, end = Space.MD))
         lateinit var row: Row

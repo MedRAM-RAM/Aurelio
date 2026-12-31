@@ -33,13 +33,45 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         fun covers(season: Int, episode: Int) = all || season in seasons || SeriesCore.key(season, episode) in keys
     }
 
-    private fun coverage(id: String): Coverage {
+    private fun coverage(id: String, but: (JSONObject) -> Boolean = { false }): Coverage {
         val keys = HashSet<String>(); val seasons = HashSet<Int>(); var all = false
         for (r in running(id)) {
-            if (r.optBoolean("pack")) { if (r.isNull("season") || r.optInt("season", -1) < 0) all = true else seasons += r.optInt("season") }
+            if (but(r)) continue
+            // Its files are known: it brings exactly those. Until then a season's download stands for all of it.
+            if (r.optBoolean("pack") && (r.optJSONArray("eps")?.length() ?: 0) > 0) keys += r.strings("eps")
+            else if (r.optBoolean("pack")) { if (r.isNull("season") || r.optInt("season", -1) < 0) all = true else seasons += r.optInt("season") }
             else if (!r.isNull("season") && !r.isNull("episode")) keys += SeriesCore.key(r.optInt("season"), r.optInt("episode"))
         }
         return Coverage(keys, seasons, all)
+    }
+
+    /** How many episodes [season] has, as far as they are known; 0 when the show is not monitored. */
+    fun episodes(id: String, season: Int): Int = title(id)?.episodes().orEmpty().filter { it.optInt("s") == season && it.optLong("r") > 0 }.maxOfOrNull { it.optInt("e") } ?: 0
+
+    /**
+     * The episodes the season download [request] should bring: aired, wanted, and not here. One that another download brings
+     * is left to it, unless the tracker started that for this episode alone and it is [slow]: then it comes with its request.
+     */
+    fun wantedOf(id: String, season: Int, request: String, slow: (JSONObject) -> Boolean): Map<String, JSONObject?> {
+        val s = title(id) ?: return emptyMap()
+        val now = System.currentTimeMillis()
+        val singles = running(id).filter { !it.optBoolean("pack") && it.optBoolean("auto") && it.optInt("season", -1) == season && it.optString("state") == "downloading" && slow(it) }
+        val ids = singles.map { it.optString("id") } + request
+        val have = haveMap(s); val cov = coverage(id) { it.optString("id") in ids }
+        return s.episodes().filter { e ->
+            e.optInt("s") == season && (e.optBoolean("m") || e.optBoolean("force")) && SeriesCore.aired(e.episode(), now) && e.key() !in have && !cov.covers(season, e.optInt("e"))
+        }.associate { e -> e.key() to singles.firstOrNull { it.optInt("episode", -1) == e.optInt("e") } }
+    }
+
+    /** [hash] lacks episodes of [season]: it is not taken for the whole of it again, and the rest is looked for at once. */
+    fun notWhole(id: String, season: Int, hash: String) {
+        edit { root ->
+            val s = root.find(id) ?: return@edit
+            val all = s.optJSONObject("packSkip") ?: JSONObject().also { s.put("packSkip", it) }
+            all.put("$season", JSONArray((all.strings("$season") - hash + hash).takeLast(30)))
+            s.optJSONObject("packNext")?.remove("$season")
+        }
+        kick = true
     }
 
     // --- the episode list ---------------------------------------------------------------------------
@@ -68,7 +100,8 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
                         o.put("since", now).put("next", now).put("tries", 0)
                         if (!first) log("Wanted: ${meta.name} S%02dE%02d has aired".format(e.season, e.episode))
                     }
-                } else if (e.key in have || !o.optBoolean("m")) o.drop("since", "last", "why", "holdAt", "holdUntil", "holdFor", "rush").put("tries", 0)
+                } else if (e.key in have || !(o.optBoolean("m") || o.optBoolean("force"))) o.drop("since", "last", "why", "holdAt", "holdUntil", "holdFor", "rush").put("tries", 0)
+                if (e.key in have) o.remove("force")
                 out.put(o)
             }
             s.put("episodes", out).put("checkedAt", now)
@@ -81,19 +114,20 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
 
     // --- searching ----------------------------------------------------------------------------------
 
-    private class Job(val id: String, val name: String, val season: Int, val episode: Int?, val pack: Boolean, val haveScore: Int?, val fresh: Boolean, val next: Long,
+    private class Job(val id: String, val name: String, val season: Int, val episode: Int?, val pack: SeriesCore.Season?, val haveScore: Int?, val fresh: Boolean, val next: Long,
         /** When it came out, and since when a better release is waited for (0: not waiting, null: the user wants it now). */
         val released: Long? = null, val holdAt: Long? = 0)
 
     override fun search(now: Long) {
         val jobs = titles().filter { it.optBoolean("monitored", true) }.flatMap { jobsFor(it, now) }
-            .sortedWith(compareByDescending<Job> { it.pack }.thenByDescending { it.fresh }.thenBy { it.next })
+            .sortedWith(compareByDescending<Job> { it.pack != null }.thenByDescending { it.fresh }.thenBy { it.next })
             .take(MAX_SEARCHES)
         if (jobs.isEmpty()) return
         val ready = canDownload()
         for (job in jobs) {
-            // A season pack grabbed a moment ago covers the episodes queued behind it.
-            if (!job.pack && job.episode != null && coverage(job.id).covers(job.season, job.episode)) continue
+            // The season decides first: taken, it covers the episodes queued behind it; not decided yet, they wait for it.
+            if (job.pack == null && job.haveScore == null && title(job.id)?.let { waitsForPack(it, job.season, now) } == true) continue
+            if (job.pack == null && job.episode != null && coverage(job.id).covers(job.season, job.episode)) continue
             if (!ready) { note(job, Outcome("noclient", false), now); continue }
             runCatching { execute(job, now) }.onFailure { e -> log("Search for ${job.name} failed: ${e.message}"); note(job, Outcome("error", true), now) }
         }
@@ -106,7 +140,6 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         val have = haveMap(s)
         val cov = coverage(id)
         val rules = rules(s)
-        val monitored = eps.filter { it.optBoolean("m") }.map { it.key() }.toSet()
         val covered = eps.filter { cov.covers(it.optInt("s"), it.optInt("e")) }.map { it.key() }.toSet()
         val episodes = eps.map { it.episode() }
         val due = eps.filter { e ->
@@ -114,49 +147,66 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
                 e.optLong("since") > 0 && e.optLong("next") <= now && (cfg.seriesAuto || e.optBoolean("force"))
         }
         val jobs = mutableListOf<Job>()
-        val packSeasons = if (due.isEmpty() || !rules.packs) emptyList() else SeriesCore.packSeasons(episodes, monitored, have.keys, covered, now)
+        // An episode that comes slowly by itself still counts as missing: the season can bring it too.
+        val slow = if (due.isEmpty()) emptySet() else running(id).filter { !it.optBoolean("pack") && it.optBoolean("auto") && it.optDouble("lastProgress", 0.0) < MediaEngine.SLOW_PROGRESS }
+            .map { SeriesCore.key(it.optInt("season", -1), it.optInt("episode", -1)) }.toSet()
+        val wanted = eps.filter { (it.optBoolean("m") || it.optBoolean("force")) && it.key() !in have && (it.key() !in covered || it.key() in slow) }.map { it.key() }.toSet()
+        val packSeasons = if (due.isEmpty() || !rules.packs) emptyList() else SeriesCore.packSeasons(episodes, wanted, now)
         val packNext = s.optJSONObject("packNext")
-        for (season in packSeasons) {
+        for (whole in packSeasons) {
+            val season = whole.number
             if (due.none { it.optInt("s") == season }) continue
-            if ((packNext?.optLong(season.toString()) ?: 0L) > now) continue
-            jobs += Job(id, name, season, null, true, null, true, 0, episodes.filter { it.season == season }.mapNotNull { it.released }.maxOrNull(),
+            // Without an answer kept with it, the time is from 1.1.3 or older, which took far fewer packs: ask again now.
+            if ((packNext?.optLong(season.toString()) ?: 0L) > now && s.optJSONObject("packLast")?.has(season.toString()) == true) continue
+            jobs += Job(id, name, season, null, whole, null, true, 0, episodes.filter { it.season == season }.mapNotNull { it.released }.maxOrNull(),
                 if (due.any { it.optInt("s") == season && it.optBoolean("rush") }) null else s.optJSONObject("packHold")?.optLong(season.toString()) ?: 0L)
         }
         for (e in due) {
             val ep = e.episode()
-            jobs += Job(id, name, ep.season, ep.episode, false, null, ep.released?.let { now - it < 7 * SeriesCore.DAY } == true, e.optLong("next"),
+            if (waitsForPack(s, ep.season, now)) continue
+            jobs += Job(id, name, ep.season, ep.episode, null, null, ep.released?.let { now - it < 7 * SeriesCore.DAY } == true, e.optLong("next"),
                 ep.released, if (e.optBoolean("rush")) null else e.optLong("holdAt"))
         }
         if (rules.choice.upgrade && cfg.seriesAuto) for (e in eps) {
             val k = e.key()
             if (k !in have || k in covered || !e.optBoolean("m") || e.optLong("up") > now || !SeriesCore.upgradeWindow(e.episode(), now)) continue
             val score = have[k]
-            if (SeriesCore.needsUpgrade(score, rules)) jobs += Job(id, name, e.optInt("s"), e.optInt("e"), false, score, false, e.optLong("up"))
+            if (SeriesCore.needsUpgrade(score, rules)) jobs += Job(id, name, e.optInt("s"), e.optInt("e"), null, score, false, e.optLong("up"))
         }
         return jobs
     }
+
+    /** The last search for the whole [season] left it open (no connection, or waiting for better): it is not fetched in pieces meanwhile. */
+    private fun waitsForPack(s: JSONObject, season: Int, now: Long) = cfg.seriesPacks &&
+        s.optJSONObject("packLast")?.optString("$season") in UNDECIDED && (s.optJSONObject("packNext")?.optLong("$season") ?: 0L) > now
 
     private fun execute(job: Job, now: Long) {
         val s = title(job.id) ?: return
         val body = JSONObject().put("season", job.season)
         job.episode?.let { body.put("episode", it) }
-        val r = grab(s, StremioCore.videoId(job.id, job.season, job.episode ?: 1), body, job.haveScore, job.pack, job.released, job.holdAt)
+        val r = grab(s, StremioCore.videoId(job.id, job.season, job.episode ?: 1), body, job.haveScore, job.pack, job.released, job.holdAt,
+            if (job.pack != null) s.optJSONObject("packSkip")?.strings("${job.season}").orEmpty().toSet() else emptySet())
         if (r.release != null) log("${if (job.haveScore != null) "Upgrading" else "Grabbed"} ${s.optString("name")} ${label(job)}: ${r.release}")
         note(job, r, now)
     }
 
-    private fun label(job: Job) = if (job.pack) "season ${job.season}" else "S%02dE%02d".format(job.season, job.episode ?: 0)
+    private fun label(job: Job) = if (job.pack != null) "season ${job.season}" else "S%02dE%02d".format(job.season, job.episode ?: 0)
 
     /** Records an attempt: when to look again, and why nothing was grabbed. */
     private fun note(job: Job, r: Outcome, now: Long) = edit { root ->
         val last = r.last
         val s = root.find(job.id) ?: return@edit
-        if (job.pack) {
+        if (job.pack != null) {
             val m = s.optJSONObject("packNext") ?: JSONObject().also { s.put("packNext", it) }
             // No client or no connection says nothing about the pack: ask again soon.
             m.put(job.season.toString(), now + when { last == "grabbed" -> SeriesCore.HOUR; last == "waiting" -> PickCore.holdDelay(r.until, now); r.counted -> SeriesCore.PACK_RETRY_MS; else -> SeriesCore.SEARCH_MS })
             val hold = s.optJSONObject("packHold") ?: JSONObject().also { s.put("packHold", it) }
             if (last == "waiting" && !hold.has(job.season.toString())) hold.put(job.season.toString(), now)
+            (s.optJSONObject("packLast") ?: JSONObject().also { s.put("packLast", it) }).put(job.season.toString(), last)
+            // The answer is its episodes' answer too, except that nobody has the whole of it: then they are looked for one by one.
+            if (!r.counted) for (e in s.episodes()) if (e.optInt("s") == job.season && e.optLong("since") > 0 && (e.optBoolean("m") || e.optBoolean("force"))) {
+                e.keep(r, now)
+            }
             return@edit
         }
         val e = s.episodes().firstOrNull { it.optInt("s") == job.season && it.optInt("e") == job.episode } ?: return@edit
@@ -311,6 +361,8 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
     }
 
     /** Aired, monitored and missing, across all series: what is still being looked for. */
+    private companion object { val UNDECIDED = setOf("waiting", "offline", "noclient", "busy") }
+
     override fun wantedJson(): JSONObject {
         val now = System.currentTimeMillis()
         val out = JSONArray()
