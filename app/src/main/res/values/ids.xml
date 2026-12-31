@@ -4,4 +4,6 @@
     <item name="checked_state" type="id" />
     <item name="group_item" type="id" />
     <item name="move_down" type="id" />
+    <item name="dip" type="id" />
+    <item name="swipe_remove" type="id" />
 </resources>

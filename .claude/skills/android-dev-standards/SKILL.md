@@ -12,7 +12,7 @@ file; this file outranks the third-party skills.
 
 | Area | What the project uses | Rule |
 |---|---|---|
-| UI | Native Views (`MobileUi`, `*Activity.kt`, `UiTokens.kt`), Aurel Player's look | No Compose, no web views. |
+| UI | Native Views (`MobileUi`, `*Activity.kt`, `UiTokens.kt`, `UiMotion.kt`, `UiTicks.kt`), the look in `AGENTS.md` | No Compose, no web views. |
 | Language | Kotlin only | |
 | Libraries | Android SDK, Kotlin stdlib, `libtorrent4j` | Add none without the owner's yes. |
 | Async | Threads and executors | All network, file and torrent work off the main thread. |

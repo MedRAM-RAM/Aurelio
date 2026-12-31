@@ -17,6 +17,30 @@ class Config(ctx: Context) {
         set(v) = prefs.edit().putString("language", LocaleCore.normalize(v)).apply()
 
 
+    /** Colours of the app (see [LookCore]). */
+    var look: Look
+        get() = LookCore.lookOf(prefs.getString("look", null))
+        set(v) = prefs.edit().putString("look", v.name).apply()
+
+    var shade: Shade
+        get() = LookCore.shadeOf(prefs.getString("shade", null))
+        set(v) = prefs.edit().putString("shade", v.name).apply()
+
+    /** Movement on the screens; Android's own switch counts too (see [Motion]). */
+    var motion: Boolean
+        get() = prefs.getBoolean("motion", true)
+        set(v) = prefs.edit().putBoolean("motion", v).apply()
+
+    /** Discover: titles that are in the library already are left out of the shelves. */
+    var discoverHideOwned: Boolean
+        get() = prefs.getBoolean("discover_hide_owned", false)
+        set(v) = prefs.edit().putBoolean("discover_hide_owned", v).apply()
+
+    /** Posters: 0 small, 1 medium, 2 large. */
+    var posterSize: Int
+        get() = prefs.getInt("poster_size", 1).coerceIn(0, 2)
+        set(v) = prefs.edit().putInt("poster_size", v).apply()
+
     /** The Stremio addon that serves the library to Stremio on the home network (see [LibraryAddon]). */
     var libraryAddon: Boolean
         get() = prefs.getBoolean("library_addon", false)

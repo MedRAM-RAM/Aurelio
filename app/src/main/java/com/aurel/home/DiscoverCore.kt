@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** Discover's pure rules: sorting and filtering a list of titles, recent searches and the Watch later list. */
 object DiscoverCore {
-    enum class Sort { DEFAULT, NEWEST, OLDEST, NAME }
+    enum class Sort { DEFAULT, RATING, NEWEST, OLDEST, NAME }
     enum class Era { ANY, NEW, TENS, NOUGHTS, OLDER }
 
     fun eraOf(year: Int?): Era = when {
@@ -21,10 +21,75 @@ object DiscoverCore {
         val kept = if (era == Era.ANY) list else list.filter { it.year != null && eraOf(it.year) == era }
         return when (sort) {
             Sort.DEFAULT -> kept
+            Sort.RATING -> kept.sortedByDescending { it.rating ?: 0.0 }
             Sort.NEWEST -> kept.sortedWith(compareByDescending<StremioCore.MetaPreview> { it.year != null }.thenByDescending { it.year ?: 0 })
             Sort.OLDEST -> kept.sortedWith(compareByDescending<StremioCore.MetaPreview> { it.year != null }.thenBy { it.year ?: 0 })
             Sort.NAME -> kept.sortedBy { it.name.lowercase() }
         }
+    }
+
+    /** What the user narrows a list down to. [minRating] leaves out titles nobody rated as well. */
+    data class Filters(val sort: Sort = Sort.DEFAULT, val era: Era = Era.ANY, val minRating: Int = 0) {
+        val count get() = listOf(sort != Sort.DEFAULT, era != Era.ANY, minRating > 0).count { it }
+    }
+
+    fun refine(list: List<StremioCore.MetaPreview>, f: Filters, without: Set<String> = emptySet()): List<StremioCore.MetaPreview> =
+        apply(list.filter { it.id !in without && (f.minRating == 0 || (it.rating ?: 0.0) >= f.minRating) }, f.sort, f.era)
+
+    /** A row of Discover: a catalog, or one genre of it. */
+    data class Shelf(val url: String, val type: String, val id: String, val name: String, val addon: String, val genre: String?, val genres: List<String>, val genreRequired: Boolean) {
+        val key get() = "$url|$type|$id|$genre"
+        fun json(): JSONObject = JSONObject().put("url", url).put("type", type).put("id", id).put("name", name).put("addon", addon)
+            .put("genre", genre ?: JSONObject.NULL).put("genres", JSONArray(genres)).put("genreRequired", genreRequired)
+    }
+
+    /** From [Shelf.json], or from a catalog as the engine lists it. */
+    fun shelf(o: JSONObject) = Shelf(o.optString("url"), o.optString("type"), o.optString("id"), o.optString("name"), o.optString("addon"), o.text("genre"), o.strings("genres"), o.optBoolean("genreRequired"))
+
+    /** The rows of [genres] (at most [most]) in the first catalog for [type] that has them. */
+    fun genreShelves(catalogs: List<Shelf>, type: String, genres: List<String>, most: Int = 3): List<Shelf> =
+        catalogs.filter { it.type == type }.map { c -> genres.filter { it in c.genres }.take(most).map { c.copy(genre = it) } }.maxByOrNull { it.size }.orEmpty()
+
+    /** What people look for first, when nothing is known of this one. */
+    private val GENRES = listOf("Action", "Comedy", "Drama", "Thriller", "Sci-Fi", "Crime", "Adventure", "Animation", "Mystery", "Fantasy", "Horror", "Family", "Documentary", "Romance")
+    const val GENRE_SHELVES = 8
+
+    /**
+     * The rows for [type]: every catalog, then the genres of the first one that has them, those the user [liked] in front.
+     * A catalog that wants a genre gets its first one.
+     */
+    fun shelves(catalogs: List<Shelf>, type: String, liked: List<String> = emptyList()): List<Shelf> {
+        val mine = catalogs.filter { it.type == type }
+        val rows = mine.map { if (it.genreRequired) it.copy(genre = it.genres.firstOrNull()) else it }.filter { !it.genreRequired || it.genre != null }
+        // Years and the like are not genres.
+        val source = mine.firstOrNull { c -> !c.genreRequired && c.genres.any { g -> g.none(Char::isDigit) } } ?: return rows
+        val often = liked.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        val order = (often + GENRES + source.genres).distinct().filter { it in source.genres && it.none(Char::isDigit) }
+        return rows + order.take(GENRE_SHELVES).map { source.copy(genre = it) }
+    }
+
+    /** Titles for the top of the page: they need a picture behind them. */
+    fun heroes(list: List<StremioCore.MetaPreview>, without: Set<String> = emptySet(), most: Int = 6) =
+        list.filter { it.background != null && it.id !in without }.take(most)
+
+    /** Results as they are looked through: the very name first (without its article too), then names that begin with it, then the addons' own order. */
+    fun rank(list: List<StremioCore.MetaPreview>, query: String): List<StremioCore.MetaPreview> {
+        val q = MediaNameCore.normalize(query)
+        return list.sortedBy { m -> MediaNameCore.normalize(m.name).let { if (m.name.equals(query.trim(), true)) 0 else if (it == q) 1 else if (it.startsWith(q)) 2 else 3 } }
+    }
+
+    /** Titles like one with [genres]: each list holds those of one of its genres. Who shares more of them comes first, then the better rated. */
+    fun similar(id: String, genres: List<String>, lists: List<List<StremioCore.MetaPreview>>, most: Int = 20): List<StremioCore.MetaPreview> {
+        val hits = HashMap<String, Int>()
+        lists.forEach { l -> l.distinctBy { it.id }.forEach { hits.merge(it.id, 1, Int::plus) } }
+        fun score(m: StremioCore.MetaPreview) = maxOf(hits[m.id] ?: 0, m.genres.count { it in genres })
+        return lists.flatten().distinctBy { it.id }.filter { it.id != id }.sortedWith(compareByDescending(::score).thenByDescending { it.rating ?: 0.0 }).take(most)
+    }
+
+    /** One title out of [list] for someone who can't decide: a good one they don't have, if there is one. */
+    fun surprise(list: List<StremioCore.MetaPreview>, without: Set<String>, random: kotlin.random.Random): StremioCore.MetaPreview? {
+        val fresh = list.filter { it.id !in without }.ifEmpty { list }
+        return fresh.filter { (it.rating ?: 0.0) >= 7 }.ifEmpty { fresh }.randomOrNull(random)
     }
 
     /** Local Watch later search. Ignore accents, Arabic vowel marks and kashida. */
@@ -44,7 +109,7 @@ object DiscoverCore {
         return items.addAll(page.filter { seen.add(it.type to it.id) })
     }
 
-    const val HISTORY_MAX = 5
+    const val HISTORY_MAX = 8
 
     /** [query] goes first; an earlier copy (any letter case) is dropped and only the newest [HISTORY_MAX] stay. */
     fun remember(history: List<String>, query: String): List<String> {
@@ -68,7 +133,8 @@ object DiscoverCore {
 
     fun watchLaterToJson(saved: List<StremioCore.MetaPreview>): String = JSONArray(saved.map {
         JSONObject().put("id", it.id).put("type", it.type).put("name", it.name).apply {
-            it.year?.let { y -> put("year", y) }; it.poster?.let { p -> put("poster", p) }
+            it.year?.let { y -> put("year", y) }; it.poster?.let { p -> put("poster", p) }; it.rating?.let { r -> put("rating", r) }
+            it.background?.let { b -> put("background", b) }; if (it.genres.isNotEmpty()) put("genres", JSONArray(it.genres))
         }
     }).toString()
 
@@ -78,7 +144,8 @@ object DiscoverCore {
             val o = a.getJSONObject(i)
             val id = o.optString("id"); val name = o.optString("name")
             if (id.isEmpty() || name.isEmpty()) null
-            else StremioCore.MetaPreview(id, o.optString("type"), name, o.optInt("year", 0).takeIf { it > 0 }, o.optString("poster").ifEmpty { null }, null)
+            else StremioCore.MetaPreview(id, o.optString("type"), name, o.optInt("year", 0).takeIf { it > 0 }, o.optString("poster").ifEmpty { null }, null,
+                o.optDouble("rating").takeIf { it > 0 }, o.text("background"), o.strings("genres"))
         }
     }.getOrDefault(emptyList())
 

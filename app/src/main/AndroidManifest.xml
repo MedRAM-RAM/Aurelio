@@ -47,6 +47,7 @@
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/AppTheme">
 
         <activity
@@ -93,12 +94,12 @@
                 <data android:mimeType="application/x-bittorrent" />
             </intent-filter>
         </activity>
-        <activity android:name=".DownloadActivity" android:exported="false"
+        <activity android:name=".DownloadActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/dl_details" android:parentActivityName=".DownloadsActivity" />
-        <activity android:name=".OrganizerActivity" android:exported="false"
+        <activity android:name=".OrganizerActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/org_title" android:parentActivityName=".SettingsActivity" />
-        <activity android:name=".MediaSettingsActivity" android:exported="false" android:parentActivityName=".SettingsActivity" />
-        <activity android:name=".AddonsActivity" android:exported="true"
+        <activity android:name=".MediaSettingsActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".AddonsActivity" android:theme="@style/AppTheme.Page" android:exported="true"
             android:label="@string/addons_title" android:parentActivityName=".SettingsActivity" android:launchMode="singleTop">
             <!-- "Install" links on addon pages. The address is only shown; the user adds it. -->
             <intent-filter>
@@ -109,9 +110,12 @@
                 <data android:scheme="nuvio" />
             </intent-filter>
         </activity>
-        <activity android:name=".MonitoredActivity" android:exported="false"
+        <activity android:name=".MonitoredActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/series_title" android:parentActivityName=".LibraryActivity" />
-        <activity android:name=".TitleActivity" android:exported="false"
+        <!-- One list of Discover in full. -->
+        <activity android:name=".CatalogActivity" android:theme="@style/AppTheme.Page" android:exported="false"
+            android:label="@string/nav_discover" android:parentActivityName=".DiscoverActivity" />
+        <activity android:name=".TitleActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/nav_discover" android:parentActivityName=".DiscoverActivity" />
 
         <receiver android:name=".ServerWidget" android:exported="true" android:label="@string/app_name">
@@ -122,7 +126,7 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <activity android:name=".TraktActivity" android:exported="false" android:label="@string/trakt_title" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".TraktActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:label="@string/trakt_title" android:parentActivityName=".SettingsActivity" />
         <activity android:name=".TraktCallbackActivity" android:exported="true" android:launchMode="singleTask" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -138,13 +142,12 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        <activity android:name=".SettingsActivity" android:exported="false"
+        <activity android:name=".SettingsActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/label_settings" android:parentActivityName=".MainActivity" />
 
         <activity android:name=".LockActivity" android:exported="false"
             android:label="@string/label_lock" android:launchMode="singleTop"
-            android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"
-            android:enableOnBackInvokedCallback="true" />
+            android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
 
         <!-- Aurel Player on this phone signs in through it; callers are checked by signature. -->
         <provider android:name=".PlayerProvider" android:authorities="com.medram.ytstor.player" android:exported="true"

@@ -22,7 +22,7 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
     private fun post(id: Int, title: String, text: String, screen: Class<*>) {
         if (!allowed()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL, strings.getString(R.string.notice_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (Tab.of(screen) != null) Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
         runCatching { nm.notify(id, n) }

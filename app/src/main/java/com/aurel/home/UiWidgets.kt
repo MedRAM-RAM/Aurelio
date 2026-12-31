@@ -1,43 +1,32 @@
 package com.aurel.home
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.animation.LinearInterpolator
-import android.view.animation.PathInterpolator
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import kotlin.math.abs
+import kotlin.math.sin
 
-/** Material motion curves. */
-object Motion {
-    val emphasized = PathInterpolator(0.2f, 0f, 0f, 1f)
-    val standard = PathInterpolator(0.2f, 0f, 0f, 1f)
-    val decelerate = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
-    val accelerate = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
-    const val SHORT = 150L
-    const val MEDIUM = 300L
-    const val LONG = 450L
-
-    /** False when the user turned animations off (developer options or accessibility). */
-    fun enabled() = ValueAnimator.areAnimatorsEnabled()
-}
-
-/**
- * A Material 3 switch: 52×32 dp track, thumb that grows when on. Purely visual; the row that
- * holds it is the accessible, clickable element.
- */
-@android.annotation.SuppressLint("ViewConstructor")
-class M3Switch(ctx: Context, private val p: Palette) : View(ctx) {
-    private val density = resources.displayMetrics.density
-    private val track = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * density }
-    private val thumb = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val check = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 2 * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
-    private var position = 0f
+/** A switch of 52×30 dp: solid when on. Purely visual; the row that holds it is what is pressed and read aloud. */
+@SuppressLint("ViewConstructor")
+class Toggle(ctx: Context, private val p: Palette) : View(ctx) {
+    private val d = resources.displayMetrics.density
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var at = 0f
     private var animator: ValueAnimator? = null
     var checked = false
         private set
@@ -48,144 +37,27 @@ class M3Switch(ctx: Context, private val p: Palette) : View(ctx) {
         if (on == checked && animator == null) return
         checked = on
         animator?.cancel(); animator = null
-        val target = if (on) 1f else 0f
-        if (!animate || !Motion.enabled() || !isAttachedToWindow) { position = target; invalidate(); return }
-        animator = ValueAnimator.ofFloat(position, target).apply {
-            duration = Motion.MEDIUM; interpolator = Motion.emphasized
-            addUpdateListener { position = it.animatedValue as Float; invalidate() }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { if (animator === a) animator = null }
-            })
-            start()
-        }
+        val was = at; val to = if (on) 1f else 0f
+        if (!animate || !isAttachedToWindow) { at = to; invalidate() }
+        else animator = Motion.run(Motion.MEDIUM, end = { animator = null }) { at = was + (to - was) * it; invalidate() }
     }
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((52 * density).toInt(), (32 * density).toInt())
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((52 * d).toInt(), (30 * d).toInt())
 
     override fun onDraw(canvas: Canvas) {
-        val d = density
-        val alphaScale = if (isEnabled) 1f else 0.38f
+        val part = if (isEnabled) 1f else 0.38f
         val w = width.toFloat(); val h = height.toFloat()
-        track.color = p.alpha(Palette.mix(p.surfaceHighest, p.primary, position), alphaScale)
-        canvas.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, track)
-        if (position < 1f) {
-            outline.color = p.alpha(p.outline, (1 - position) * alphaScale)
-            canvas.drawRoundRect(d, d, w - d, h - d, h / 2, h / 2, outline)
-        }
-        val radius = (8 + 4 * position) * d
-        val cx = (16 + 20 * position) * d
-        thumb.color = p.alpha(Palette.mix(p.outline, p.onPrimary, position), alphaScale)
-        canvas.drawCircle(cx, h / 2, radius, thumb)
-        if (position > 0.5f) {
-            check.color = p.alpha(p.primary, (position - 0.5f) * 2 * alphaScale)
-            val s = 5 * d
-            canvas.drawLine(cx - s * 0.8f, h / 2, cx - s * 0.2f, h / 2 + s * 0.6f, check)
-            canvas.drawLine(cx - s * 0.2f, h / 2 + s * 0.6f, cx + s * 0.9f, h / 2 - s * 0.6f, check)
-        }
-    }
-}
-
-/** A progress ring for vitals: a track and a rounded arc that animates to [setValue]. */
-@android.annotation.SuppressLint("ViewConstructor")
-class RingGauge(ctx: Context, private var trackColor: Int, private var arcColor: Int) : View(ctx) {
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 4.5f * density }
-    private val box = RectF()
-    private var shown = 0f
-    private var target = -1f
-    private var animator: ValueAnimator? = null
-
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-
-    /** [fraction] 0–1. Changes under half a percent are ignored to keep the screen idle. */
-    fun setValue(fraction: Float) {
-        val v = fraction.coerceIn(0f, 1f)
-        if (target >= 0 && kotlin.math.abs(v - target) < 0.005f) return
-        target = v
-        animator?.cancel()
-        if (!Motion.enabled() || !isAttachedToWindow) { shown = v; invalidate(); return }
-        animator = ValueAnimator.ofFloat(shown, v).apply {
-            duration = Motion.LONG; interpolator = Motion.emphasized
-            addUpdateListener { shown = it.animatedValue as Float; invalidate() }
-            start()
-        }
-    }
-
-    fun setColors(track: Int, arc: Int) {
-        if (track == trackColor && arc == arcColor) return
-        trackColor = track; arcColor = arc; invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        paint.strokeWidth = minOf(4.5f * density, minOf(width, height) / 9f)
-        val inset = paint.strokeWidth / 2 + density
-        box.set(inset, inset, width - inset, height - inset)
-        paint.color = trackColor
-        canvas.drawArc(box, 0f, 360f, false, paint)
-        if (shown > 0.001f) {
-            paint.color = arcColor
-            canvas.drawArc(box, -90f, 360f * shown, false, paint)
-        }
-    }
-
-    override fun onDetachedFromWindow() { animator?.cancel(); super.onDetachedFromWindow() }
-}
-
-/** A 4 dp linear progress indicator; indeterminate (a sliding segment) when [fraction] is null. */
-@android.annotation.SuppressLint("ViewConstructor")
-class LinearProgress(ctx: Context, private val track: Int, private val bar: Int) : View(ctx) {
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var phase = 0f
-    private var loop: ValueAnimator? = null
-    var fraction: Float? = null
-        set(v) { field = v; syncLoop(); invalidate() }
-
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (4 * density).toInt())
-
-    private fun syncLoop() {
-        val want = fraction == null && isAttachedToWindow && isShown && Motion.enabled()
-        if (want && loop == null) {
-            loop = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 1600; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
-                addUpdateListener { phase = it.animatedValue as Float; invalidate() }
-                start()
-            }
-        } else if (!want) { loop?.cancel(); loop = null }
-    }
-
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); syncLoop() }
-    override fun onDetachedFromWindow() { loop?.cancel(); loop = null; super.onDetachedFromWindow() }
-    override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); syncLoop() }
-    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); syncLoop() }
-
-    override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat(); val r = h / 2
-        val gap = 4 * density
-        val f = fraction
-        paint.color = bar
-        if (f != null) {
-            val end = w * f.coerceIn(0f, 1f)
-            if (end > 0) canvas.drawRoundRect(0f, 0f, end, h, r, r, paint)
-            paint.color = track
-            if (end + gap < w) canvas.drawRoundRect(end + gap, 0f, w, h, r, r, paint)
-            return
-        }
-        // Indeterminate: a segment that grows and slides across, with the track around it.
-        val head = Motion.standard.getInterpolation(phase) * (w + w * 0.4f) - w * 0.1f
-        val tail = Motion.accelerate.getInterpolation(phase) * (w + w * 0.4f) - w * 0.4f
-        val s = tail.coerceIn(0f, w); val e = head.coerceIn(0f, w)
-        if (e - s > 1) canvas.drawRoundRect(s, 0f, e, h, r, r, paint)
-        paint.color = track
-        if (s - gap > 0) canvas.drawRoundRect(0f, 0f, s - gap, h, r, r, paint)
-        if (e + gap < w) canvas.drawRoundRect(e + gap, 0f, w, h, r, r, paint)
+        fun fade(c: Int) = p.alpha(c, (c ushr 24) / 255f * part)
+        pen.color = fade(Palette.mix(p.alpha(p.onSurface, 0.2f), p.primary, at))
+        canvas.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, pen)
+        val along = (15 + 22 * at) * d
+        pen.color = fade(Palette.mix(p.onSurface, p.onPrimary, at))
+        canvas.drawCircle(if (layoutDirection == LAYOUT_DIRECTION_RTL) w - along else along, h / 2, (9 + 2 * at) * d, pen)
     }
 }
 
 /** Lays children out left to right, wrapping to new lines: button and chip rows that survive large fonts. */
-@android.annotation.SuppressLint("ViewConstructor")
+@SuppressLint("ViewConstructor")
 class FlowLayout(ctx: Context, private val hGap: Int, private val vGap: Int) : ViewGroup(ctx) {
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val maxW = MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight
@@ -219,83 +91,244 @@ class FlowLayout(ctx: Context, private val hGap: Int, private val vGap: Int) : V
     }
 }
 
-/** Equal-width tiles, measured at their natural text height before matching each row. */
-@android.annotation.SuppressLint("ViewConstructor")
-class AdaptiveGrid(ctx: Context, private val gap: Int) : ViewGroup(ctx) {
-    private val rows = mutableListOf<List<View>>()
-    private var columns = 2
+/** The track of a choice between a few words: one plate slides to what is chosen. */
+@SuppressLint("ViewConstructor")
+class SegmentedBar(ctx: Context, private val plate: Int, track: Int) : LinearLayout(ctx) {
+    private val d = resources.displayMetrics.density
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+    private val trackColor = track
+    private var left = Float.NaN
+    private var right = 0f
+    private var chosen = -1
+    private var animator: ValueAnimator? = null
 
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val width = MeasureSpec.getSize(widthSpec)
-        val density = resources.displayMetrics.density
-        val windowDp = width / density + 2 * Space.GUTTER
-        columns = when {
-            windowDp >= 840 -> 4
-            windowDp >= 600 -> 3
-            else -> 2
-        }
-        // At very large text sizes, retain enough width for values and action titles.
-        if (resources.configuration.fontScale >= 1.6f) columns = maxOf(1, columns - 1)
-        val visible = (0 until childCount).map(::getChildAt).filter { it.visibility != GONE }
-        rows.clear(); rows.addAll(visible.chunked(columns))
-        val cellWidth = ((width - (columns - 1) * gap) / columns).coerceAtLeast(0)
-        var height = 0
-        for (row in rows) {
-            row.forEach { it.measure(MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
-            val rowHeight = row.maxOf { it.measuredHeight }
-            row.forEach { it.measure(MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY)) }
-            height += rowHeight
-        }
-        height += gap * (rows.size - 1).coerceAtLeast(0)
-        setMeasuredDimension(resolveSize(width, widthSpec), resolveSize(height, heightSpec))
+    init { orientation = HORIZONTAL; setWillNotDraw(false); val pad = (4 * d).toInt(); setPadding(pad, pad, pad, pad) }
+
+    fun choose(index: Int) { val slide = chosen >= 0 && index >= 0; chosen = index; if (width > 0) settle(slide) }
+
+    private fun settle(slide: Boolean) {
+        val c = getChildAt(chosen) ?: run { left = Float.NaN; invalidate(); return }
+        val toL = c.left.toFloat(); val toR = c.right.toFloat()
+        animator?.cancel()
+        if (!slide || left.isNaN()) { left = toL; right = toR; invalidate(); return }
+        val l = left; val r = right
+        animator = Motion.run(Motion.MEDIUM) { left = l + (toL - l) * it; right = r + (toR - r) * it; invalidate() }
     }
 
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        var y = 0
-        for (row in rows) {
-            row.forEachIndexed { i, child ->
-                val x = i * (child.measuredWidth + gap)
-                val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x - child.measuredWidth else x
-                child.layout(left, y, left + child.measuredWidth, y + child.measuredHeight)
-            }
-            y += row.first().measuredHeight + gap
-        }
-    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (changed || left.isNaN()) settle(false) }
 
-    override fun generateDefaultLayoutParams() = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+    override fun onDraw(canvas: Canvas) {
+        pen.color = trackColor
+        box.set(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(box, 12 * d, 12 * d, pen)
+        if (left.isNaN()) return
+        pen.color = plate
+        box.set(left, paddingTop.toFloat(), right, (height - paddingBottom).toFloat())
+        canvas.drawRoundRect(box, 9 * d, 9 * d, pen)
+    }
 }
 
-/** A thin rounded progress bar: a track and a fill that follows [setValue]. */
-@android.annotation.SuppressLint("ViewConstructor")
-class LinearMeter(ctx: Context, private var trackColor: Int, private var fillColor: Int) : View(ctx) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val box = RectF()
-    private var fraction = 0f
+/** A page's scrolling part: what leaves it at the top and the bottom fades away instead of being cut. */
+class FadeScroll(ctx: Context) : ScrollView(ctx) {
+    private val listeners = mutableListOf<(Int) -> Unit>()
+    private val bottomFade = (28 * resources.displayMetrics.density).toInt()
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    /** How tall the fading at the top is: with nothing above the page it reaches behind the status bar. */
+    var topFade = bottomFade
+        set(v) { field = maxOf(v, bottomFade); setFadingEdgeLength(field) }
 
-    fun setValue(f: Float) {
-        val v = f.coerceIn(0f, 1f)
-        if (kotlin.math.abs(v - fraction) < 0.001f) return
-        fraction = v; invalidate()
+    init { isFillViewport = true; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(bottomFade) }
+
+    fun onScroll(f: (Int) -> Unit) { listeners += f }
+
+    // The page ends behind the main bar: what passes there is gone before it, also below the fading.
+    override fun dispatchDraw(canvas: Canvas) {
+        if (paddingBottom <= bottomFade) return super.dispatchDraw(canvas)
+        canvas.save(); canvas.clipRect(scrollX, scrollY, scrollX + width, scrollY + height - paddingBottom)
+        super.dispatchDraw(canvas)
+        canvas.restore()
     }
 
-    fun setColors(track: Int, fill: Int) {
-        if (track == trackColor && fill == fillColor) return
-        trackColor = track; fillColor = fill; invalidate()
+    override fun getBottomFadingEdgeStrength() = super.getBottomFadingEdgeStrength() * bottomFade / topFade
+
+    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); listeners.forEach { it(t) } }
+
+    /** How far below the visible part [v] begins, in pixels; negative once it is on the screen. */
+    fun below(v: View): Int {
+        var y = 0; var c: View = v
+        while (c !== this) { y += c.top; c = c.parent as? View ?: return Int.MAX_VALUE }
+        return y - scrollY - height
+    }
+}
+
+/** Cards side by side, one at a time: it always comes to rest on one. */
+@SuppressLint("ViewConstructor")
+class SnapRow(ctx: Context, private val gap: Int, private val moved: (Int) -> Unit) : android.widget.HorizontalScrollView(ctx) {
+    val line = LinearLayout(ctx).also { addView(it) }
+    private var flung = false
+    private var at = 0
+
+    init { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = false }
+
+    fun add(card: View, w: Int, h: Int) { line.addView(card, LinearLayout.LayoutParams(w, h).apply { if (line.childCount > 0) marginStart = gap }) }
+
+    private fun middle(i: Int) = line.left + line.getChildAt(i).let { it.left + it.width / 2 }
+    private fun nearest() = (0 until line.childCount).minByOrNull { abs(middle(it) - scrollX - width / 2) } ?: 0
+
+    private fun settle(velocity: Int) {
+        if (line.childCount == 0) return
+        val near = nearest(); val mid = scrollX + width / 2
+        val to = if (abs(velocity) < 400 * resources.displayMetrics.density) near
+            else (0 until line.childCount).filter { if (velocity > 0) middle(it) > mid else middle(it) < mid }.minByOrNull { abs(middle(it) - mid) } ?: near
+        smoothScrollTo(middle(to) - width / 2, 0)
+    }
+
+    override fun fling(velocityX: Int) { flung = true; settle(velocityX) }
+
+    @SuppressLint("ClickableViewAccessibility") // Scrolling only; the cards take the clicks.
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        flung = false
+        val r = super.onTouchEvent(e)
+        if (!flung && (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)) settle(0)
+        return r
+    }
+
+    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) {
+        super.onScrollChanged(l, t, ol, ot)
+        // The pictures move a little slower than their cards.
+        for (i in 0 until line.childCount) (line.getChildAt(i) as? ViewGroup)?.getChildAt(0)?.translationX = (scrollX + width / 2f - middle(i)) * 0.12f
+        nearest().let { if (it != at) { at = it; moved(it) } }
+    }
+}
+
+/** Which one of a few is shown: a tick for each, the present one tall and in the accent. */
+@SuppressLint("ViewConstructor")
+class PageTicks(ctx: Context, private val p: Palette, private val count: Int) : View(ctx) {
+    private val d = resources.displayMetrics.density
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = 2 * d }
+    private var place = 0f
+    private var animator: ValueAnimator? = null
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    fun go(i: Int) { val was = place; animator?.cancel(); animator = Motion.run(Motion.MEDIUM) { place = was + (i - was) * it; invalidate() } }
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((count * 8 * d).toInt(), (14 * d).toInt())
+    override fun onDraw(canvas: Canvas) {
+        for (i in 0 until count) {
+            val near = (1 - abs(i - place)).coerceIn(0f, 1f)
+            pen.color = Palette.mix(p.alpha(p.onSurface, 0.24f), p.tertiary, near)
+            val x = (i + 0.5f) * 8 * d; val at = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x else x
+            val half = (3 + 3 * near) * d
+            canvas.drawLine(at, height / 2f - half, at, height / 2f + half, pen)
+        }
+    }
+}
+
+/** A row that is pushed aside to take it away: past a good third of its width, or with a quick flick. */
+@SuppressLint("ViewConstructor")
+class SwipeRow(ctx: Context, private val p: Palette, val content: View, private val removeWord: String, private val enabled: () -> Boolean, private val removed: () -> Unit) : FrameLayout(ctx) {
+    private val d = resources.displayMetrics.density
+    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+    private val bin = IconView(ctx, Icon.Trash, p.error)
+    private var x0 = 0f; private var y0 = 0f
+    private var dragging = false
+    private var ready = false
+    private var speed: VelocityTracker? = null
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.alpha(p.error, 0.14f) }
+
+    init {
+        setWillNotDraw(false)
+        val s = (24 * d).toInt()
+        addView(bin, LayoutParams(s, s, Gravity.CENTER_VERTICAL or Gravity.LEFT).apply { leftMargin = s; rightMargin = s })
+        bin.visibility = INVISIBLE
+        addView(content, LayoutParams(-1, -2))
+        content.accessibilityDelegate = object : AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Button"
+                (host.getTag(R.id.checked_state) as? Boolean)?.let { info.isCheckable = true; info.isChecked = it }
+                if (enabled()) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.swipe_remove, removeWord))
+            }
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                if (action != R.id.swipe_remove) return super.performAccessibilityAction(host, action, args)
+                removed(); return true
+            }
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
-        val r = height / 2f
-        box.set(0f, 0f, width.toFloat(), height.toFloat())
-        paint.color = trackColor
-        canvas.drawRoundRect(box, r, r, paint)
-        if (fraction > 0f) {
-            val w = maxOf(height.toFloat(), width * fraction)
-            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-            if (rtl) box.set(width - w, 0f, width.toFloat(), height.toFloat()) else box.set(0f, 0f, w, height.toFloat())
-            paint.color = fillColor
-            canvas.drawRoundRect(box, r, r, paint)
+        val by = content.translationX
+        if (by == 0f) return
+        // The card itself lets the ground through: colour only the part it left behind.
+        canvas.save()
+        if (by > 0) canvas.clipRect(0f, 0f, by, height.toFloat()) else canvas.clipRect(width + by, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), Shape.LG * d, Shape.LG * d, pen)
+        canvas.restore()
+    }
+
+    private fun push(by: Float) {
+        content.translationX = by
+        content.alpha = 1f - 0.5f * (abs(by) / width.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val past = abs(by) > width * 0.38f
+        if (past != ready) { ready = past; if (dragging) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+        bin.visibility = if (abs(by) > 40 * d) VISIBLE else INVISIBLE
+        (bin.layoutParams as LayoutParams).let { lp ->
+            val side = Gravity.CENTER_VERTICAL or if (by > 0) Gravity.LEFT else Gravity.RIGHT
+            if (lp.gravity != side) { lp.gravity = side; bin.layoutParams = lp }
         }
+        val s = if (past) 1.25f else 0.8f + 0.2f * (abs(by) / (width * 0.38f)).coerceIn(0f, 1f)
+        bin.scaleX = s; bin.scaleY = s
+        invalidate()
+    }
+
+    fun reset() { content.animate().cancel(); dragging = false; ready = false; push(0f) }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; dragging = false; speed?.recycle(); speed = VelocityTracker.obtain(); follow(e) }
+            MotionEvent.ACTION_MOVE -> {
+                follow(e)
+                val dx = abs(e.rawX - x0)
+                if (!dragging && enabled() && dx > slop && dx > 1.6f * abs(e.rawY - y0)) { dragging = true; x0 = e.rawX; parent.requestDisallowInterceptTouchEvent(true) }
+            }
+        }
+        return dragging
+    }
+
+    /** On the screen's own coordinates: the row moves away under the finger. */
+    private fun follow(e: MotionEvent) { val c = MotionEvent.obtain(e); c.setLocation(e.rawX, e.rawY); speed?.addMovement(c); c.recycle() }
+
+    @SuppressLint("ClickableViewAccessibility") // The row has a "remove" action for that.
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!dragging) return false
+        follow(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> push(e.rawX - x0)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val by = content.translationX
+                speed?.computeCurrentVelocity(1000)
+                val v = speed?.xVelocity ?: 0f
+                val go = e.actionMasked == MotionEvent.ACTION_UP && (abs(by) > width * 0.38f || abs(v) > 900 * d && v * by > 0)
+                dragging = false; ready = false
+                val to = if (!go) 0f else if (by > 0) width.toFloat() else -width.toFloat()
+                Motion.run(if (go) 220 else Motion.MEDIUM, end = { if (go) removed() }) { push(by + (to - by) * it) }
+            }
+        }
+        return true
+    }
+}
+
+/** Stands where something is on its way. */
+@SuppressLint("ViewConstructor")
+class Skeleton(ctx: Context, private val p: Palette, private val radius: Int = Shape.MD) : View(ctx) {
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    override fun onDraw(canvas: Canvas) {
+        val moving = Motion.enabled() && isShown
+        // From left to right through all of them together: each one knows the time.
+        val part = if (moving) 0.5f + 0.5f * sin(SystemClock.uptimeMillis() % 1600 / 1600.0 * 2 * Math.PI - left / resources.displayMetrics.density / 90.0).toFloat() else 0.5f
+        pen.color = p.alpha(p.onSurface, 0.06f + 0.07f * part)
+        val r = radius * resources.displayMetrics.density
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, pen)
+        if (moving) postInvalidateDelayed(40)
     }
 }
