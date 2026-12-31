@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aurel</string>
-    <string name="notification_running">خادم Aurel يعمل</string>
+    <string name="app_name">Aurelio</string>
+    <string name="notification_running">خادم Aurelio يعمل</string>
     <!-- Arabic. Kept for older layouts; the live screens use the keys below. -->
     <string name="logs">السجلات</string>
     <string name="phantom_tip">أندرويد 12 وما بعده يوقف التطبيقات التي تشغّل عمليات فرعية كثيرة. نفّذ هذا مرة واحدة من حاسوب:\n\nأندرويد 14 وما بعده: خيارات المطوّرين ← تعطيل قيود العمليات الفرعية\n\nأندرويد 12–13:\nadb shell device_config set_sync_disabled_for_tests persistent\nadb shell device_config put activity_manager max_phantom_processes 2147483647</string>
@@ -27,7 +27,7 @@
 
     <!-- Activity labels in the launcher, recents and the share sheet. -->
     <string name="label_settings">الإعدادات</string>
-    <string name="label_lock">Aurel</string>
+    <string name="label_lock">Aurelio</string>
 
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">هاتفك دافئ</string>
@@ -71,14 +71,14 @@
     <!-- \u200F (right-to-left mark) makes the pair read "SSH and SFTP" from the right. -->
 
     <!-- App lock screen. -->
-    <string name="lock_title">Aurel مقفل</string>
+    <string name="lock_title">Aurelio مقفل</string>
     <string name="lock_subtitle">أدخل رمز PIN للمتابعة.</string>
     <string name="lock_pin">رمز PIN</string>
     <string name="lock_wrong_pin">رمز PIN غير صحيح</string>
     <string name="lock_wait">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d ث.</string>
     <string name="lock_unlock">فتح القفل</string>
     <string name="lock_biometric">استخدام بصمة الإصبع أو الوجه</string>
-    <string name="lock_biometric_title">فتح قفل Aurel</string>
+    <string name="lock_biometric_title">فتح قفل Aurelio</string>
     <string name="lock_use_pin">استخدام رمز PIN</string>
 
     <string name="settings_language">اللغة</string>
@@ -93,7 +93,7 @@
     <string name="settings_start_on_boot_body">إعادة تشغيل الخادم عند إعادة تشغيل هذا الهاتف</string>
     <string name="settings_services">الاتصالات</string>
     <string name="settings_app_lock">قفل التطبيق</string>
-    <string name="settings_app_lock_body">طلب رمز PIN قبل أن يتمكن أي شخص من فتح Aurel على هذا الهاتف.</string>
+    <string name="settings_app_lock_body">طلب رمز PIN قبل أن يتمكن أي شخص من فتح Aurelio على هذا الهاتف.</string>
     <string name="settings_pin_lock">القفل برمز PIN</string>
     <string name="settings_pin_lock_body">من 4 إلى 8 أرقام</string>
     <string name="settings_change_pin">تغيير رمز PIN</string>
@@ -123,13 +123,13 @@
     <string name="settings_about">حول</string>
     <string name="settings_updates">تحديثات التطبيق</string>
     <string name="settings_updates_body">ما الجديد والنسخ التجريبية والتنزيل التلقائي</string>
-    <string name="settings_version">Aurel %1$s\nهاتفك القديم صار خادمًا منزليًا.</string>
-    <string name="settings_battery_ok">تحسين البطارية متوقف لتطبيق Aurel</string>
+    <string name="settings_version">Aurelio %1$s\nهاتفك القديم صار خادمًا منزليًا.</string>
+    <string name="settings_battery_ok">تحسين البطارية متوقف لتطبيق Aurelio</string>
     <string name="settings_battery_action">اسمح به ليستمر خادمك في العمل والشاشة مطفأة</string>
     <string name="settings_allowed">مسموح</string>
     <string name="settings_action_needed">مطلوب إجراء</string>
     <string name="settings_set_pin">تعيين رمز PIN</string>
-    <string name="settings_pin_sheet_body">استخدم من 4 إلى 8 أرقام. ستحتاج إليه لفتح Aurel على هذا الهاتف.</string>
+    <string name="settings_pin_sheet_body">استخدم من 4 إلى 8 أرقام. ستحتاج إليه لفتح Aurelio على هذا الهاتف.</string>
     <string name="settings_current_pin">رمز PIN الحالي</string>
     <string name="settings_new_pin">رمز PIN الجديد</string>
     <string name="settings_confirm_pin">تأكيد رمز PIN الجديد</string>
@@ -141,7 +141,7 @@
     <string name="settings_pin_changed">تم تغيير رمز PIN</string>
     <string name="settings_app_lock_on">قفل التطبيق مفعّل</string>
     <string name="settings_lock_off_title">إيقاف قفل التطبيق؟</string>
-    <string name="settings_lock_off_body">أدخل رمز PIN للتأكيد. بعدها يستطيع أي شخص معه هذا الهاتف فتح Aurel.</string>
+    <string name="settings_lock_off_body">أدخل رمز PIN للتأكيد. بعدها يستطيع أي شخص معه هذا الهاتف فتح Aurelio.</string>
     <string name="settings_pin">رمز PIN</string>
     <string name="settings_turn_off">إيقاف</string>
     <string name="settings_app_lock_off">قفل التطبيق متوقف</string>
@@ -233,9 +233,9 @@
     <string name="lib_folder_movies">الأفلام</string>
     <string name="lib_folder_shows">المسلسلات</string>
     <string name="lib_folder_default">الافتراضي (AurelMedia)</string>
-    <string name="lib_folder_app_only">يُحذف إذا أُزيل Aurel</string>
+    <string name="lib_folder_app_only">يُحذف إذا أُزيل Aurelio</string>
     <string name="lib_folder_note">لا تُنقل الملفات الموجودة. يجب أن يختلف كل مجلد عن الآخر، ولا يجوز أن يكون مجلد الأفلام أو المسلسلات داخل مجلد تحميل.</string>
-    <string name="lib_folder_access">اسمح بالوصول إلى الملفات ليستخدم Aurel المجلد %1$s</string>
+    <string name="lib_folder_access">اسمح بالوصول إلى الملفات ليستخدم Aurelio المجلد %1$s</string>
     <string name="lib_folder_cant">تعذّر إنشاء %1$s</string>
     <string name="lib_folder_clash">هذا المجلد مستخدم لغرض آخر، أو أن الأفلام والمسلسلات ستصبح داخل مجلد تحميل</string>
     <string name="lib_folder_set">يُستخدم الآن %1$s. لم تُنقل الملفات الموجودة.</string>
@@ -485,7 +485,7 @@
     <string name="series_monitor">متابعة هذا المسلسل</string>
     <string name="series_monitored">متابَع</string>
     <string name="series_monitor_title">متابعة %1$s</string>
-    <string name="series_monitor_ask">أي الحلقات تريد أن يجلبها Aurel تلقائيًا؟</string>
+    <string name="series_monitor_ask">أي الحلقات تريد أن يجلبها Aurelio تلقائيًا؟</string>
     <string name="series_mode_all">كل الحلقات</string>
     <string name="series_mode_all_body">كل حلقة عُرضت وليست عندك، وكل حلقة جديدة</string>
     <string name="series_mode_future">الحلقات الجديدة فقط</string>
@@ -528,7 +528,7 @@
     <string name="series_last_grabbed">عُثر على إصدار</string>
     <string name="series_last_busy">قيد التحميل أصلًا</string>
     <string name="series_empty">لا شيء متابَع</string>
-    <string name="series_empty_body">افتح فيلماً أو مسلسلاً في «اكتشف» واضغط «متابعة»، فيبحث Aurel عنه وينزّله تلقائياً.</string>
+    <string name="series_empty_body">افتح فيلماً أو مسلسلاً في «اكتشف» واضغط «متابعة»، فيبحث Aurelio عنه وينزّله تلقائياً.</string>
     <string name="series_server_off">تعمل المتابعة والخادم يعمل. شغّله من النظرة العامة.</string>
     <string name="series_chip_calendar">التقويم</string>
     <string name="series_chip_wanted">المطلوب</string>
@@ -548,13 +548,13 @@
     <string name="series_wanted_upgrade">ترقية</string>
     <string name="series_not_looked">لم يُبحث بعد</string>
     <string name="series_hist_empty">لا يوجد سجل بعد</string>
-    <string name="series_hist_empty_body">يظهر هنا كل ما ينزّله Aurel.</string>
-    <string name="series_hist_auto">وجده Aurel</string>
+    <string name="series_hist_empty_body">يظهر هنا كل ما ينزّله Aurelio.</string>
+    <string name="series_hist_auto">وجده Aurelio</string>
     <string name="series_reason_stalled">تعثّر: لم يصل شيء لساعات</string>
     <string name="series_reason_missing">اختفى من عميل التورنت</string>
     <string name="series_reason_removed">حذفته أنت</string>
     <string name="series_blocklist">القائمة المحظورة</string>
-    <string name="series_blocklist_body">نسخ لن يأخذها Aurel مجدداً لهذا العنوان</string>
+    <string name="series_blocklist_body">نسخ لن يأخذها Aurelio مجدداً لهذا العنوان</string>
     <string name="series_allow_again">السماح مجددًا</string>
     <string name="series_import_library">المسلسلات من مكتبتك</string>
     <string name="series_import_library_body">الحصول على الحلقات الناقصة والجديدة لمسلسلاتك</string>
@@ -588,11 +588,11 @@
     <string name="series_set_pack_seeders">أقل عدد مصادر لحزمة الموسم</string>
     <string name="series_set_pack_seeders_body">إن كانت أقل تُحمَّل الحلقات واحدة واحدة</string>
     <string name="update_auto">تنزيل التحديثات تلقائيًا</string>
-    <string name="update_auto_body">ينزّل Aurel الإصدار الجديد ويتحقق منه في الخلفية. التثبيت يطلب موافقتك دائمًا.</string>
+    <string name="update_auto_body">ينزّل Aurelio الإصدار الجديد ويتحقق منه في الخلفية. التثبيت يطلب موافقتك دائمًا.</string>
     <string name="update_auto_off">متوقف</string>
     <string name="update_auto_wifi">شبكات Wi-Fi غير المحدودة فقط</string>
     <string name="update_auto_any">على أي شبكة</string>
-    <string name="update_ready_title">Aurel %1$s جاهز للتثبيت</string>
+    <string name="update_ready_title">Aurelio %1$s جاهز للتثبيت</string>
     <string name="update_ready_body">اضغط لتثبيت التحديث</string>
     <string name="discover_later">لاحقًا</string>
     <string name="discover_clear_history">مسح</string>
@@ -635,7 +635,7 @@
     <string name="trakt_paste_body">يعرض Trakt رمزًا في صفحته: الصقه هنا.</string>
     <string name="trakt_code">الرمز</string>
     <string name="trakt_disconnect">تسجيل الخروج</string>
-    <string name="trakt_disconnect_body">ينسى Aurel حساب Trakt هذا على هذا الهاتف.</string>
+    <string name="trakt_disconnect_body">ينسى Aurelio حساب Trakt هذا على هذا الهاتف.</string>
     <string name="trakt_discover">استكشف</string>
     <string name="trakt_shelves">صفوف Trakt</string>
     <string name="trakt_shelves_body">تظهر في «استكشف» صفوف الأكثر رواجًا وقريبًا، وعند تسجيل الدخول «مقترح لك».</string>
@@ -645,9 +645,9 @@
     <string name="trakt_list_ready">قائمة Download جاهزة في Trakt</string>
     <string name="trakt_watch">المشاهدة</string>
     <string name="trakt_scrobble">أرسل ما أشاهده إلى Trakt</string>
-    <string name="trakt_scrobble_body">تُرسَل الأفلام والحلقات التي تُعرض في مشغّلات أخرى على هذا الهاتف، مثل Stremio أو Nuvio، إلى Trakt أثناء عمل Aurel.</string>
+    <string name="trakt_scrobble_body">تُرسَل الأفلام والحلقات التي تُعرض في مشغّلات أخرى على هذا الهاتف، مثل Stremio أو Nuvio، إلى Trakt أثناء عمل Aurelio.</string>
     <string name="trakt_access">الوصول إلى الإشعارات</string>
-    <string name="trakt_access_body">يطلبه أندرويد ليعرف Aurel أي عنوان يُعرض. لا يقرأ أي إشعار.</string>
+    <string name="trakt_access_body">يطلبه أندرويد ليعرف Aurelio أي عنوان يُعرض. لا يقرأ أي إشعار.</string>
     <string name="trakt_access_on">مفعّل</string>
     <string name="trakt_access_off">متوقف</string>
     <string name="backup_title">النسخ الاحتياطي</string>
@@ -658,10 +658,10 @@
     <string name="backup_saved">حُفظت النسخة الاحتياطية</string>
     <string name="backup_restored">اُستعيدت النسخة الاحتياطية</string>
     <string name="backup_restored_partly">تمت الاستعادة؛ تعذّرت إضافة %1$d من الإضافات</string>
-    <string name="widget_description">يعرض هل يعمل Aurel وما الذي يُنزَّل.</string>
-    <string name="widget_running">Aurel يعمل</string>
-    <string name="widget_stopped_title">Aurel متوقف</string>
-    <string name="widget_stopped">افتح Aurel لتشغيل الخادم</string>
+    <string name="widget_description">يعرض هل يعمل Aurelio وما الذي يُنزَّل.</string>
+    <string name="widget_running">Aurelio يعمل</string>
+    <string name="widget_stopped_title">Aurelio متوقف</string>
+    <string name="widget_stopped">افتح Aurelio لتشغيل الخادم</string>
     <string name="widget_idle">لا شيء قيد التنزيل</string>
     <string name="lib_suggest">اقترح ما يناسب هذا الهاتف</string>
     <string name="lib_suggest_result">حتى %1$s، و%2$s لكل تنزيل.</string>
@@ -692,7 +692,7 @@
     <string name="reason_lower">في المكتبة نسخة أفضل</string>
     <string name="reason_duplicate">هذه النسخة موجودة في المكتبة</string>
     <string name="addons_configure">فتح صفحة إعدادات الإضافة</string>
-    <string name="addons_configure_body">اختر ما تريد هناك ثم اضغط Install: يفتح Aurel ويضيف العنوان الجديد.</string>
+    <string name="addons_configure_body">اختر ما تريد هناك ثم اضغط Install: يفتح Aurelio ويضيف العنوان الجديد.</string>
     <string name="addons_failing">لا تستجيب: %1$s</string>
     <string name="addons_resting">متوقفة لدقائق بعد أخطاء متكررة: %1$s</string>
     <string name="addons_fast">تستجيب خلال %1$.1f ث</string>
@@ -715,7 +715,7 @@
     <string name="lib_search_none">جرّب جزءاً أقصر من الاسم.</string>
     <string name="lib_sort_added">الأحدث في المكتبة</string>
     <string name="lib_waiting_none">لا شيء ينتظرك</string>
-    <string name="lib_waiting_none_body">تظهر هنا الملفات التي لا يتعرّف عليها Aurel.</string>
+    <string name="lib_waiting_none_body">تظهر هنا الملفات التي لا يتعرّف عليها Aurelio.</string>
     <string name="movie_import_library">الأفلام من مكتبتك</string>
     <string name="movie_import_library_body">البحث عن نسخ أفضل للأفلام التي لديك</string>
     <string name="movie_monitor">متابعة</string>
@@ -762,7 +762,7 @@
     <string name="title_delete">حذف من المكتبة</string>
     <string name="title_delete_ask">حذف %1$s؟</string>
     <string name="title_delete_body">تُحذف الملفات من هذا الهاتف نهائياً.</string>
-    <string name="title_delete_body_monitored">تُحذف الملفات من هذا الهاتف نهائياً، ويتوقف Aurel عن البحث عنها.</string>
+    <string name="title_delete_body_monitored">تُحذف الملفات من هذا الهاتف نهائياً، ويتوقف Aurelio عن البحث عنها.</string>
     <string name="title_deleted">حُذف: تحرّرت %1$s</string>
     <string name="title_find_subs">البحث عن ترجمة</string>
     <string name="title_fix">عنوان خاطئ؟ صحّحه</string>
@@ -807,11 +807,11 @@
     </plurals>
     <string name="state_channel">الخادم</string>
     <string name="steps_title">البداية</string>
-    <string name="steps_body">خطوات قليلة، ثم يبحث Aurel وينزّل وينظّم بدلاً عنك.</string>
+    <string name="steps_body">خطوات قليلة، ثم يبحث Aurelio وينزّل وينظّم بدلاً عنك.</string>
     <string name="steps_addon">إضافة مصدر</string>
-    <string name="steps_addon_body">إضافة Stremio تسرد النسخ المتاحة ويبحث فيها Aurel بدلاً عنك</string>
+    <string name="steps_addon_body">إضافة Stremio تسرد النسخ المتاحة ويبحث فيها Aurelio بدلاً عنك</string>
     <string name="steps_files">السماح بالوصول إلى الملفات</string>
-    <string name="steps_files_body">تبقى المكتبة في AurelMedia حتى لو أُزيل Aurel</string>
+    <string name="steps_files_body">تبقى المكتبة في AurelMedia حتى لو أُزيل Aurelio</string>
     <string name="steps_battery">العمل في الخلفية</string>
     <string name="steps_hide">إخفاء هذه الخطوات</string>
     <string name="err_not_waiting">لم يعد هذا الملف في الانتظار</string>
@@ -823,8 +823,8 @@
     <string name="err_pick_file">اختر ملفاً واحداً على الأقل</string>
     <string name="err_no_imdb">يمكن متابعة العناوين التي لها معرّف IMDb فقط</string>
     <string name="err_in_library">%1$s موجود في المكتبة بالفعل</string>
-    <string name="err_not_backup">هذا ليس نسخة احتياطية من Aurel</string>
-    <string name="err_new_backup">هذه النسخة الاحتياطية من إصدار أحدث من Aurel</string>
+    <string name="err_not_backup">هذا ليس نسخة احتياطية من Aurelio</string>
+    <string name="err_new_backup">هذه النسخة الاحتياطية من إصدار أحدث من Aurelio</string>
     <string name="title_minutes">%1$s دقيقة</string>
     <string name="series_reason_error">أبلغ عميل التورنت عن خطأ</string>
     <string name="steps_player">اربط Aurel Player</string>

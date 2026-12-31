@@ -1,6 +1,6 @@
-# YtsTor agent standards
+# Aurelio agent standards
 
-Guidelines for contributors and coding agents working on YtsTor (Kotlin, app id `com.medram.ytstor`,
+Guidelines for contributors and coding agents working on YtsTor (Kotlin, app id `com.medram.aurelio`, formerly YtsTor,
 code in package `com.aurel.home`). It is a server only: never add a video player.
 
 ## Architecture

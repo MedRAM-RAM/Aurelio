@@ -26,8 +26,9 @@ jobs:
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug
 
-  # What users get: signed with the debug key of this repository, by the owner's decision, and tagged "debug-<version>",
-  # which the in-app updater follows. main publishes stable versions; every other branch publishes beta versions only.
+  # What users get: the release APK, signed with the same key as Aurel Server (secrets AURELSERVER_KEYSTORE_BASE64, AURELSERVER_KEYSTORE_PASSWORD,
+  # AURELSERVER_KEY_ALIAS, AURELSERVER_KEY_PASSWORD; see docs/SIGNING.md) and tagged "v<version>", which the in-app updater follows.
+  # main publishes stable versions; every other branch publishes beta versions only.
   release:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -42,7 +43,18 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Build APK
-        run: ./gradlew assembleDebug
+        env:
+          KEYSTORE_B64: ${{ secrets.AURELSERVER_KEYSTORE_BASE64 }}
+          AURELSERVER_KEYSTORE_PASSWORD: ${{ secrets.AURELSERVER_KEYSTORE_PASSWORD }}
+          AURELSERVER_KEY_ALIAS: ${{ secrets.AURELSERVER_KEY_ALIAS }}
+          AURELSERVER_KEY_PASSWORD: ${{ secrets.AURELSERVER_KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] || { echo "Secret AURELSERVER_KEYSTORE_BASE64 is missing: see docs/SIGNING.md"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aurelio.jks"
+          export AUREL_KEYSTORE="$RUNNER_TEMP/aurelio.jks" AUREL_KEYSTORE_PASSWORD="$AURELSERVER_KEYSTORE_PASSWORD" \
+            AUREL_KEY_ALIAS="$AURELSERVER_KEY_ALIAS" AUREL_KEY_PASSWORD="$AURELSERVER_KEY_PASSWORD"
+          ./gradlew assembleRelease
+          rm -f "$RUNNER_TEMP/aurelio.jks"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,13 +70,13 @@ jobs:
             echo "$version is a stable version: only main publishes it."; exit 0
           fi
           # The same commit may run on a branch and on main.
-          if gh release view "debug-$version" > /dev/null 2>&1; then echo "debug-$version is already published"; exit 0; fi
-          file="aurel-$version-arm64-v8a-debug.apk"
-          cp app/build/outputs/apk/debug/*arm64-v8a*.apk "$file"
+          if gh release view "v$version" > /dev/null 2>&1; then echo "v$version is already published"; exit 0; fi
+          file="aurel-$version-arm64-v8a.apk"
+          cp app/build/outputs/apk/release/*arm64-v8a*.apk "$file"
           sha256sum "$file" > "$file.sha256"
           {
             cat RELEASE_NOTES.md
-            printf '\n---\nInstalls over any earlier debug-* release. It does not install over v1.1.0 or older, which have another key.\n'
+            printf '\n---\nAurelio has its own app id, signed with the same key as Aurel Server: it installs beside YtsTor and does not update it.\n'
           } > notes.md
-          gh release create "debug-$version" "$file" "$file.sha256" $kind \
-            --target "$GITHUB_SHA" --title "YtsTor $version" --notes-file notes.md
+          gh release create "v$version" "$file" "$file.sha256" $kind \
+            --target "$GITHUB_SHA" --title "Aurelio $version" --notes-file notes.md

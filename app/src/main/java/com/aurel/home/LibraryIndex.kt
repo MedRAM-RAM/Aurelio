@@ -91,13 +91,13 @@ object LibraryIndex {
     }
 
     fun manifest(): JSONObject = JSONObject()
-        .put("id", "com.aurel.home.library").put("version", "1.1.0").put("name", "YtsTor library")
-        .put("description", "Movies and shows from your YtsTor phone, played from your home network.")
+        .put("id", "com.aurel.home.library").put("version", "1.1.0").put("name", "Aurelio library")
+        .put("description", "Movies and shows from your Aurelio phone, played from your home network.")
         .put("types", JSONArray(listOf("movie", "series")))
         .put("idPrefixes", JSONArray(listOf("tt", "aurel:")))
         .put("resources", JSONArray(listOf("catalog", "stream", "subtitles",
             JSONObject().put("name", "meta").put("types", JSONArray(listOf("movie", "series"))).put("idPrefixes", JSONArray(listOf("aurel:"))))))
-        .put("catalogs", JSONArray(listOf("movie" to "YtsTor movies", "series" to "YtsTor shows").map { (t, n) ->
+        .put("catalogs", JSONArray(listOf("movie" to "Aurelio movies", "series" to "Aurelio shows").map { (t, n) ->
             JSONObject().put("type", t).put("id", "aurel-$t").put("name", n)
                 .put("extra", JSONArray().put(JSONObject().put("name", "search")).put(JSONObject().put("name", "skip")))
         }))
@@ -144,7 +144,7 @@ object LibraryIndex {
                 val f = video(items, type, id) ?: return JSONObject().put("streams", JSONArray())
                 val q = MediaNameCore.quality(f.name)
                 JSONObject().put("streams", JSONArray().put(JSONObject()
-                    .put("name", "YtsTor\n" + (q.label.ifEmpty { "Library" }))
+                    .put("name", "Aurelio\n" + (q.label.ifEmpty { "Library" }))
                     .put("title", f.name + "\n" + "%.2f GB".format(java.util.Locale.ROOT, f.length() / 1073741824.0))
                     .put("url", "$base/file/${enc(id)}/${enc(f.name)}")
                     // Plain http is never "web ready", whatever the file: Stremio then plays it through its own server.

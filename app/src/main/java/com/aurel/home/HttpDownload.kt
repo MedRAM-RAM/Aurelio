@@ -169,7 +169,7 @@ class HttpDownload(
             c.instanceFollowRedirects = false
             c.connectTimeout = 20_000
             c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", "YtsTor")
+            c.setRequestProperty("User-Agent", "Aurelio")
             c.setRequestProperty("Accept-Encoding", "identity")
             for ((name, value) in headers) {
                 if (at.host.equals(home, true) || !(name.equals("Cookie", true) || name.equals("Authorization", true))) c.setRequestProperty(name, value)
