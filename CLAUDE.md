@@ -6,10 +6,12 @@ Read AGENTS.md first.
 - `.github/workflows/build.yml` runs the unit tests and lint on every push. Releases are signed with the debug key in the
   repository (`app/debug.keystore`): the owner decided on 30 December 2026 to stay on that signature and make no other key.
   Never change that key, or no installed app can update.
-- The release is `debug-<versionName>` (asset `aurel-<version>-arm64-v8a-debug.apk` + `.sha256`): from `main` on every push with a
-  new version, from other branches with `[debug]` in the commit message. A beta number (1.1.12) becomes a pre-release.
-  The in-app updater (`Updater`, `UpdateUi`) of such an app follows exactly those tags and that asset name; betas only when they are switched on.
-- `v1.1.0` and older have another key; `debug-*` does not install over them. The `v*` path of the workflow is unused without a key.
+- The release is `debug-<versionName>` (asset `aurel-<version>-arm64-v8a-debug.apk` + `.sha256`). A beta number (1.1.21) is a
+  pre-release, published from any branch; a stable number is published from `main` only. The in-app updater (`Updater`,
+  `UpdateUi`) follows exactly those tags and that asset name; betas only when they are switched on.
+- **Owner's standing order:** every app update is pushed to the working branch with a new beta version; give the user that
+  release's link. Merge into `main` and publish the stable only when the owner says so.
+- `v1.1.0` and older have another key; `debug-*` does not install over them.
 - Always bump `versionCode` and `versionName` in `app/build.gradle.kts` before a build.
 - **Release notes = only this release's app changes**, in English only, in `RELEASE_NOTES.md` as
   `What's new in <version>`; add the same to `CHANGELOG.md`. Never include site, deployment or admin changes.
