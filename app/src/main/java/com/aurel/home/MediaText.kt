@@ -53,7 +53,7 @@ fun Context.whyText(o: JSONObject): String {
 /** What keeps a release from being taken ([PickCore.Refusal]). */
 fun Context.refusalText(key: String): String = getString(when (runCatching { PickCore.Refusal.valueOf(key.uppercase()) }.getOrNull()) {
     PickCore.Refusal.CAMERA -> R.string.why_camera; PickCore.Refusal.RESOLUTION -> R.string.why_resolution; PickCore.Refusal.CODEC -> R.string.why_codec
-    PickCore.Refusal.SIZE -> R.string.why_size; PickCore.Refusal.HDR -> R.string.why_hdr; PickCore.Refusal.DUBBED -> R.string.why_dubbed
+    PickCore.Refusal.SIZE -> R.string.why_size; PickCore.Refusal.SMALL -> R.string.why_small; PickCore.Refusal.HDR -> R.string.why_hdr; PickCore.Refusal.DUBBED -> R.string.why_dubbed
     PickCore.Refusal.WORD -> R.string.why_word; PickCore.Refusal.SEEDERS -> R.string.why_seeders; PickCore.Refusal.BLOCKED -> R.string.why_blocked
     PickCore.Refusal.WHOLE_SEASON -> R.string.why_season; PickCore.Refusal.NOT_BETTER -> R.string.why_not_better; null -> R.string.series_last_unsuitable
 })
@@ -74,6 +74,9 @@ fun Context.duration(minutes: Int): String = when {
 
 /** A size limit: "4 GB", or none. */
 fun Context.gigabytes(n: Int): String = if (n == 0) getString(R.string.lib_no_limit) else "$n GB"
+
+/** "700 MB", "1.5 GB"; the number and its unit stay together. */
+fun megabytes(n: Int): String = "\u2066" + (if (n < 1024) "$n\u00A0MB" else java.math.BigDecimal(n / 1024.0).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "\u00A0GB") + "\u2069"
 
 /** The state of a download started by Aurel. */
 fun requestState(state: String): Pair<Tone, Int> = when (state) {
@@ -103,13 +106,8 @@ fun Context.stateText(s: DownloadsCore.State): String = getString(when (s) {
 })
 
 /** The time a download still needs, in its two largest units; null when unknown. */
-fun Context.leftText(seconds: Long): String? = when {
-    seconds < 0 || seconds >= 100L * 86400 -> null
-    seconds < 60 -> getString(R.string.left_s, seconds.toInt())
-    seconds < 3600 -> getString(R.string.left_min, (seconds / 60).toInt())
-    seconds < 86400 -> getString(R.string.left_h, (seconds / 3600).toInt(), (seconds % 3600 / 60).toInt())
-    else -> getString(R.string.left_d, (seconds / 86400).toInt(), (seconds % 86400 / 3600).toInt())
-}
+fun Context.leftText(seconds: Long): String? = DownloadsCore.etaText(seconds,
+    DownloadsCore.Units(getString(R.string.dl_unit_s), getString(R.string.dl_unit_min), getString(R.string.dl_unit_h), getString(R.string.dl_unit_d))).ifEmpty { null }
 
 /** The colours of a download's ticks: what is done, and the one that stands where it is now. */
 fun MobileUi.paintTicks(t: TickLine, i: DownloadsCore.Item) {

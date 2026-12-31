@@ -204,11 +204,30 @@ object StremioCore {
         val torrent get() = infoHash != null
         /** The release name: the filename hint, else the stream title's first line. */
         val release get() = filename ?: title.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-        val seasonPack get() = MediaNameCore.parse(release).isSeasonPack ||
-            (title.lineSequence().firstOrNull()?.let { MediaNameCore.parse(it).isSeasonPack } == true)
+        /** The torrent's own name, which an addon gives on the title's first line. */
+        private val torrentName get() = title.lineSequence().firstOrNull { it.isNotBlank() }?.trim { !it.isLetterOrDigit() && it !in "[]()" }.orEmpty()
 
-        fun magnet(): String? = infoHash?.let { h ->
-            "magnet:?xt=urn:btih:$h" + (if (release.isNotEmpty()) "&dn=${enc(release)}" else "") +
+        /** Several episodes in one torrent, and which; null for one episode or a movie. */
+        val pack: MediaNameCore.Pack? by lazy { MediaNameCore.pack(torrentName) ?: MediaNameCore.pack(release) ?: if (guessedPack) MediaNameCore.Pack(null) else null }
+
+        /** The name says nothing of an episode, but the file in it is one: most likely the whole season. */
+        val guessedPack: Boolean by lazy {
+            fileIdx != null && filename != null && torrentName != filename && MediaNameCore.pack(torrentName) == null &&
+                MediaNameCore.parse(filename).episodes.size == 1 && !MediaNameCore.parse(torrentName).isEpisode
+        }
+        val seasonPack get() = pack != null
+
+        /** What to call a download of the whole torrent: the file an addon names is one episode of it. */
+        val packName get() = torrentName.takeIf { MediaNameCore.pack(it) != null || guessedPack } ?: release
+
+        /** Who released it, by its names (see [MediaNameCore.groups]). */
+        val groups: Set<String> by lazy { MediaNameCore.groups(torrentName) + filename?.let(MediaNameCore::groups).orEmpty() }
+
+        /** The site the torrent is from, when the addon says. */
+        val site: String? by lazy { SITE.find(title)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() } }
+
+        fun magnet(called: String = release): String? = infoHash?.let { h ->
+            "magnet:?xt=urn:btih:$h" + (if (called.isNotEmpty()) "&dn=${enc(called)}" else "") +
                 trackers.joinToString("") { "&tr=${enc(it)}" }
         }
 
@@ -216,10 +235,12 @@ object StremioCore {
             .put("infoHash", infoHash ?: JSONObject.NULL).put("fileIdx", fileIdx ?: JSONObject.NULL).put("url", url ?: JSONObject.NULL)
             .put("filename", filename ?: JSONObject.NULL).put("trackers", JSONArray(trackers)).put("seeders", seeders ?: JSONObject.NULL)
             .put("size", sizeBytes ?: JSONObject.NULL).put("quality", quality.label).put("resolution", quality.resolution)
-            .put("score", quality.score).put("seasonPack", seasonPack).put("rank", rank).put("release", release)
+            .put("score", quality.score).put("seasonPack", seasonPack).put("site", site ?: JSONObject.NULL).put("rank", rank).put("release", release)
     }
 
     private val SEEDERS = Regex("""(?:👤|seeders?:?|seeds?:?|S:)\s*(\d{1,7})""", RegexOption.IGNORE_CASE)
+    // "⚙️ YTS" (Torrentio), "🔎 1337x" (Comet), "🔗 EZTV" (MediaFusion)
+    private val SITE = Regex("""(?:⚙|🔎|🔗|🌐)\uFE0F?\s*([^\n👤💾🌐🔗]{2,30})""")
     private val SIZE = Regex("""(\d+(?:[.,]\d+)?)\s*(TB|GB|MB|GiB|MiB|TiB)\b""", RegexOption.IGNORE_CASE)
     private val HASH = Regex("""^[0-9a-fA-F]{40}$""")
 
@@ -288,10 +309,11 @@ object StremioCore {
             return if (blocked.any { w.has(it) }) PickCore.Refusal.WORD else null
         }
 
+        /** How many of the words that put a release first it has. */
         fun bonus(s: Stream): Int {
             if (preferred.isEmpty()) return 0
             val w = words(s)
-            return minOf(2, preferred.count { w.has(it) }) * 60
+            return preferred.count { w.has(it) }
         }
 
         companion object {
@@ -303,38 +325,57 @@ object StremioCore {
         }
     }
 
-    data class Prefs(val choice: PickCore.Choice = PickCore.Choice(), val torrentOnly: Boolean = false, val taste: Taste = Taste()) {
-        /** Why the user's settings do not allow [s], or null: never a camera recording, nothing left out, nothing over the limit. */
+    data class Prefs(val choice: PickCore.Choice = PickCore.Choice(), val torrentOnly: Boolean = false, val taste: Taste = Taste(),
+        /** Looking for a season of this many episodes: a torrent's whole size is then shared between them. */
+        val episodes: Int = 0) {
+        /** The size of the movie or of one episode. */
+        fun size(s: Stream): Long? = if (episodes > 1 && s.fileIdx == null && s.seasonPack) s.sizeBytes?.div(episodes) else s.sizeBytes
+
+        /** Why the user's settings do not allow [s], or null: never a camera recording, nothing left out, nothing outside the sizes. */
         fun refusal(s: Stream): PickCore.Refusal? = when {
             s.quality.source == "CAM" -> PickCore.Refusal.CAMERA
             choice.rank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.RESOLUTION
             choice.codecRank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.CODEC
-            choice.maxGb > 0 && s.sizeBytes != null && s.sizeBytes > choice.maxGb * (1L shl 30) -> PickCore.Refusal.SIZE
-            else -> taste.refusal(s)
+            else -> choice.size(s.quality).refusal(size(s)) ?: taste.refusal(s)
         }
     }
 
     /**
      * Best first: what the settings do not allow goes last, by its quality alone (a screen still shows it), and dead torrents after live ones.
-     * Then the user's order: the resolution, and within one the codec, after which the words, the source and the
-     * seeders decide. A release that hardly anyone shares goes behind the others of its resolution.
+     * Then the user's order: the resolution, and within one the codec, the words, the group and the site, after which the
+     * size, the source and the seeders decide. A release that hardly anyone shares, by itself or next to the others of
+     * its resolution, goes behind them: the best name is no use when it doesn't download.
      */
     fun rank(streams: List<Stream>, prefs: Prefs): List<Stream> {
-        class Ranked(val s: Stream, val fits: Boolean, val score: Int)
+        class Ranked(val s: Stream, val fits: Boolean) {
+            val place = if (fits) prefs.choice.rank(s.quality) else 0
+            val codec = if (fits) prefs.choice.codecRank(s.quality) else 0
+            val words = if (fits) prefs.taste.bonus(s) else 0
+            val group = if (fits) prefs.choice.groupRank(s) else 0
+            val site = if (fits) prefs.choice.siteRank(s) else 0
+            var score = 0
+        }
         fun seedScore(s: Stream) = when (val n = s.seeders) { null -> 0; 0 -> -400; else -> minOf(60, (Math.log10(n.toDouble() + 1) * 25).toInt()) }
         val c = prefs.choice
-        return streams.asSequence().filter { !prefs.torrentOnly || it.torrent }.distinctBy { it.infoHash?.let { h -> "$h:${it.fileIdx}" } ?: it.url }
-            .map { Ranked(it, prefs.refusal(it) == null, it.quality.score + seedScore(it) + prefs.taste.bonus(it) + if (c.fixedFirst && it.quality.proper) FIXED else 0) }
-            .sortedWith(
-                compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
-                    .thenBy { if (it.fits) c.rank(it.s.quality) else 0 }.thenBy { if (it.s.seeders in 1..THIN) 1 else 0 }.thenBy { if (it.fits) c.codecRank(it.s.quality) else 0 }
-                    .thenByDescending { it.score }.thenByDescending { it.s.seeders ?: 0 }
-            ).map { it.s }.toList()
+        val all = streams.filter { !prefs.torrentOnly || it.torrent }.distinctBy { it.infoHash?.let { h -> "$h:${it.fileIdx}" } ?: it.url }.map { s ->
+            Ranked(s, prefs.refusal(s) == null).apply {
+                score = s.quality.score + seedScore(s) - (if (fits) c.size(s.quality).distance(prefs.size(s)) else 0) + if (c.fixedFirst && s.quality.proper) FIXED else 0
+            }
+        }
+        val most = all.filter { it.fits }.groupBy { it.place }.mapValues { (_, r) -> r.maxOf { it.s.seeders ?: 0 } }
+        fun thin(r: Ranked) = r.s.seeders != null && r.s.seeders <= maxOf(THIN, minOf(THIN_NEXT_TO_MANY, (most[r.place] ?: 0) / 10))
+        return all.sortedWith(
+            compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
+                .thenBy { it.place }.thenBy { if (thin(it)) 1 else 0 }.thenBy { it.codec }.thenByDescending { it.words }.thenBy { it.group }.thenBy { it.site }
+                .thenByDescending { it.score }.thenByDescending { it.s.seeders ?: 0 }
+        ).map { it.s }
     }
 
     /** More than any difference of source and seeders. */
     private const val FIXED = 200
     private const val THIN = 2
+    /** Next to a release with a hundred seeders or more, one with this many is slow. */
+    private const val THIN_NEXT_TO_MANY = 19
 
     /** "tt0944947:1:2" for an episode, "tt0133093" for a movie. */
     fun videoId(id: String, season: Int?, episode: Int?) = if (season != null && episode != null) "$id:$season:$episode" else id

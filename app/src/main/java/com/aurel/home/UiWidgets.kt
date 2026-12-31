@@ -141,6 +141,7 @@ class FadeScroll(ctx: Context) : ScrollView(ctx) {
     init { isFillViewport = true; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(bottomFade) }
 
     fun onScroll(f: (Int) -> Unit) { listeners += f }
+    fun offScroll(f: (Int) -> Unit) { listeners -= f }
 
     // The page ends behind the main bar: what passes there is gone before it, also below the fading.
     override fun dispatchDraw(canvas: Canvas) {
@@ -152,7 +153,7 @@ class FadeScroll(ctx: Context) : ScrollView(ctx) {
 
     override fun getBottomFadingEdgeStrength() = super.getBottomFadingEdgeStrength() * bottomFade / topFade
 
-    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); listeners.forEach { it(t) } }
+    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); listeners.toList().forEach { it(t) } }
 
     /** How far below the visible part [v] begins, in pixels; negative once it is on the screen. */
     fun below(v: View): Int {

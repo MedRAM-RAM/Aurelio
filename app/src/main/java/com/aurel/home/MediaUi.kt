@@ -126,13 +126,13 @@ class PosterWall(private val ui: MobileUi) {
     private class Row(val view: LinearLayout) { val pictures = mutableListOf<Pair<ImageView, String>>(); var on = false }
     private val rows = mutableListOf<Row>()
     private val at = IntArray(2)
-    private val moved = android.view.ViewTreeObserver.OnScrollChangedListener(::show)
+    private val moved = { _: Int -> show() }
 
     init {
         view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post(::show) }
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { v.viewTreeObserver.addOnScrollChangedListener(moved) }
-            override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnScrollChangedListener(moved) }
+            override fun onViewAttachedToWindow(v: View) { ui.scroll?.onScroll(moved) }
+            override fun onViewDetachedFromWindow(v: View) { ui.scroll?.offScroll(moved) }
         })
     }
 
@@ -228,10 +228,12 @@ fun MobileUi.posterLine(poster: String?, title: String, sub: String?, value: Str
     return r.view
 }
 
-/** The question asked every time a show is added: which episodes to monitor. [pick] gets the mode's key ("all", "future", "missing", "first", "none"). */
+/** The question asked every time a show is added: which episodes to monitor. [pick] gets the mode's key ([SeriesCore.Monitor]). */
 fun MobileUi.chooseMonitor(title: String, subtitle: String? = activity.getString(R.string.series_monitor_ask), pick: (String) -> Unit) {
     val modes = listOf("all" to (R.string.series_mode_all to R.string.series_mode_all_body), "future" to (R.string.series_mode_future to R.string.series_mode_future_body),
-        "missing" to (R.string.series_mode_missing to R.string.series_mode_missing_body), "first" to (R.string.series_mode_first to R.string.series_mode_first_body),
+        "missing" to (R.string.series_mode_missing to R.string.series_mode_missing_body), "recent" to (R.string.series_mode_recent to R.string.series_mode_recent_body),
+        "last" to (R.string.series_mode_last to R.string.series_mode_last_body), "first" to (R.string.series_mode_first to R.string.series_mode_first_body),
+        "pilot" to (R.string.series_mode_pilot to R.string.series_mode_pilot_body),
         "none" to (R.string.series_mode_none to R.string.series_mode_none_body))
     choose(title, modes.map { activity.getString(it.second.first) to activity.getString(it.second.second) }, -1, subtitle) { i -> pick(modes[i].first) }
 }

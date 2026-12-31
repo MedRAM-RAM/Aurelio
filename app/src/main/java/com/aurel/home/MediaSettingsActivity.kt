@@ -99,8 +99,10 @@ class MediaSettingsActivity : MobileActivity() {
         val auto = design.group(content, getString(R.string.series_set_title), getString(R.string.series_set_body))
         auto.switch(Icon.Search, R.string.series_set_auto, R.string.series_set_auto_body, cfg.seriesAuto) { cfg.seriesAuto = it }
         auto.pick(Icon.Network, R.string.series_set_seeders, R.string.series_set_seeders_body, listOf(1, 2, 5, 10, 25).map { it to "$it" }, cfg.seriesMinSeeders) { cfg.seriesMinSeeders = it }
-        auto.switch(Icon.Layers, R.string.series_set_packs, R.string.series_set_packs_body, cfg.seriesPacks) { cfg.seriesPacks = it; draw() }
-        if (cfg.seriesPacks) auto.pick(Icon.Network, R.string.series_set_pack_seeders, R.string.series_set_pack_seeders_body, listOf(5, 10, 25, 50, 100).map { it to "$it" }, cfg.seriesPackMinSeeders) { cfg.seriesPackMinSeeders = it }
+        if (kind == "movie") return
+        val seasons = design.group(content, getString(R.string.series_set_seasons))
+        seasons.switch(Icon.Layers, R.string.series_set_packs, R.string.series_set_packs_body, cfg.seriesPacks) { cfg.seriesPacks = it; draw() }
+        if (cfg.seriesPacks) seasons.pick(Icon.Network, R.string.series_set_pack_seeders, R.string.series_set_pack_seeders_body, listOf(1, 3, 5, 10, 25, 50).map { it to "$it" }, cfg.seriesPackMinSeeders) { cfg.seriesPackMinSeeders = it }
     }
 
     /** Suggests a resolution and size limit from the screen and the free space, and applies them if the user agrees. */
@@ -110,7 +112,7 @@ class MediaSettingsActivity : MobileActivity() {
             val s = QualityCore.suggest(minOf(m.widthPixels, m.heightPixels), r.getOrDefault(0L))
             val gb = if (type == "movie") s.maxGb else s.episodeGb
             design.confirm(getString(R.string.lib_suggest), getString(R.string.lib_suggest_result, if (s.resolution >= 2160) "4K" else "${s.resolution}p", gigabytes(gb)), getString(R.string.lib_suggest_apply)) {
-                cfg.setChoice(type, cfg.choice(type).copy(resolutions = PickCore.upTo(s.resolution), maxGb = gb, cutoff = s.resolution)); draw()
+                cfg.setChoice(type, cfg.choice(type).copy(resolutions = PickCore.upTo(s.resolution), cutoff = s.resolution).upToGb(gb)); draw()
             }
         }
     }
@@ -131,7 +133,7 @@ class MediaSettingsActivity : MobileActivity() {
             }
             return
         }
-        val own = t.optBoolean("own"); val choice = t.optJSONObject("pick")?.let(PickCore::parse) ?: cfg.choice(titleType)
+        val own = t.optBoolean("own"); val choice = t.optJSONObject("pick")?.let { PickCore.parse(it, titleType == "movie") } ?: cfg.choice(titleType)
         val g = design.group(content)
         (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
         g.switch(Icon.Tune, R.string.pick_own, R.string.pick_own_body, own) { on -> saveTitle(if (on) choice else null, redraw = true) }

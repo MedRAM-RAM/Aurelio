@@ -1,4 +1,4 @@
-## What's new in 1.1.31
+## What's new in 1.1.33
 
 - A completely new look: moving lights behind the pages, dials and lines made of fine ticks, and pages that open out of what you tap and close back into it.
 - Ten looks to choose from in Settings, each in dark and light, or as the phone is set. All motion can be switched off.

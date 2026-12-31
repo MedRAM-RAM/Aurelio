@@ -134,7 +134,7 @@ object OrganizerCore {
         if (req != null) {
             if (!req.series) return req.copy(season = null, episodes = emptyList())
             val season = parsed.season ?: req.season ?: (if (parsed.isEpisode) 1 else null)
-            val episodes = parsed.episodes.ifEmpty { if (req.episodes.isNotEmpty() && (season == req.season)) req.episodes else emptyList() }
+            val episodes = parsed.episodes.ifEmpty { if (req.episodes.isNotEmpty() && (season == req.season)) req.episodes else if (req.season != null) parsed.absolute else emptyList() }
             return req.copy(season = season, episodes = episodes)
         }
         if (parsed.title.isEmpty()) return null

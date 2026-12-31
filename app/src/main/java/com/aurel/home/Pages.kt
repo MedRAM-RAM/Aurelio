@@ -204,6 +204,8 @@ open class MobileActivity : Activity() {
         }
     }
 
+    // For Android 12 and older; newer ones ask [listenForBack].
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = back()
 

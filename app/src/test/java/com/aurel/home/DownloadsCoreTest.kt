@@ -81,6 +81,7 @@ class DownloadsCoreTest {
         assertEquals("0 KB/s", DownloadsCore.speedText(0))
         assertEquals("45 s", DownloadsCore.etaText(45)); assertEquals("12 min", DownloadsCore.etaText(720))
         assertEquals("3 h 20 min", DownloadsCore.etaText(12000)); assertEquals("2 d 4 h", DownloadsCore.etaText(2 * 86400 + 4 * 3600)); assertEquals("", DownloadsCore.etaText(-1))
+        assertEquals("15 د", DownloadsCore.etaText(900, DownloadsCore.Units("ث", "د", "س", "ي")))
     }
 
     private fun item(n: String, s: State, size: Long = 100, done: Long = 0, speed: Long = 0, q: Int = 0) =

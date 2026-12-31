@@ -82,10 +82,12 @@ class DownloaderTest {
         var d = Downloader(state) { media.path }
         d.start()
         // A magnet that names the seeder as a peer: the file list comes from it, then only the second file.
-        val magnet = "magnet:?xt=urn:btih:${info.infoHash().toHex()}&x.pe=127.0.0.1:${seeder.swig().listen_port()}"
+        val magnet = "magnet:?xt=urn:btih:${info.infoHash().toHex()}&x.pe=127.0.0.1:${seeder.swig().listen_port()}&dn=a.mkv"
         d.add(magnet, fileIdx = 1)
         waitFor("the picked file") { d.list().single().complete }
         val done = d.list().single()
+        // The one file picked names it, not what the magnet said.
+        waitFor("the file's name", 10) { d.list().single().name == "b.mkv" }
         assertEquals(listOf(false, true), done.files.map { it.selected })
         assertArrayEquals(second, File(media, "pack/b.mkv").readBytes())
         assertTrue(File(media, "pack/a.mkv").length() < first.size)
@@ -95,6 +97,9 @@ class DownloaderTest {
         d = Downloader(state) { media.path }
         d.start()
         waitFor("it is still complete", 20) { d.list().single().complete }
+        // All of it wanted: called what the torrent is.
+        d.add(magnet)
+        waitFor("the torrent's own name") { d.list().single().name == "pack" }
         d.remove(info.infoHash().toHex(), deleteFiles = true)
         waitFor("the files go", 10) { !File(media, "pack/b.mkv").exists() }
         d.stop()

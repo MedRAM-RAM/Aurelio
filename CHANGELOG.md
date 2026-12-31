@@ -1,4 +1,4 @@
-# YtsTor 1.1.31 | Android 9+ · ARM64
+# YtsTor 1.1.33 | Android 9+ · ARM64
 
 - A completely new look: moving lights behind the pages, dials and lines made of fine ticks, and pages that open out of what you tap and close back into it.
 - Ten looks to choose from in Settings, each in dark and light, or as the phone is set. All motion can be switched off.
@@ -12,6 +12,24 @@
 - Discover: every shelf opens as an endless wall you can narrow down by genre, rating and years, and sort. "Surprise me" picks one for you.
 - Discover: long press a title to download it, monitor it or save it for later. Choose the poster size, and hide what you already have.
 - A title's page shows more like it.
+
+# YtsTor 1.1.32 | Android 9+ · ARM64
+
+- A whole season in one download is now named after the season, not after one of its episodes. A download already in the list gets its proper name too.
+- The speed line under a download reads in the right order in Arabic, with the time left and the number of connections translated.
+
+# YtsTor 1.1.31 | Android 9+ · ARM64
+
+- A season that has finished airing now comes as one download. Before, the app often didn't recognise the season among the results or found it too thinly shared, and started its episodes one by one, two at a time.
+- Only the episodes you lack are taken from it. An episode that was crawling by itself comes with the season instead, and one the season doesn't have is looked for on its own.
+- A download that never begins is replaced after 20 minutes while others are moving, and one that only trickles no longer counts as moving.
+- Prefer the release groups and torrent sites you like, in your order. YTS goes first for movies and MeGusta for shows, and you can add any other name.
+- Set the smallest, the preferred and the largest size on one slider, for each resolution.
+- Torrentio is added as a source, with nothing filtered: your settings decide what is taken. You can remove it under Addons.
+- The options for whole seasons are now in the Shows tab only.
+- New ways to follow a show: recent and new episodes, the latest season, or the first episode only.
+- A title you stop monitoring is no longer added again by the list it came from.
+- Your earlier size limit is kept as the largest size.
 
 # YtsTor 1.1.3 | Android 9+ · ARM64
 
