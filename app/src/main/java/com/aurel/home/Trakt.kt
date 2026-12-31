@@ -106,7 +106,7 @@ class Trakt(private val cfg: Config) {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000; conn.readTimeout = 30_000; conn.requestMethod = method
         conn.setRequestProperty("Content-Type", "application/json"); conn.setRequestProperty("Accept", "application/json")
-        conn.setRequestProperty("User-Agent", "Aurel/1.0"); conn.setRequestProperty("trakt-api-version", "2")
+        conn.setRequestProperty("User-Agent", "Aurelio/1.0"); conn.setRequestProperty("trakt-api-version", "2")
         conn.setRequestProperty("trakt-api-key", cfg.traktClientId)
         token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
         try {

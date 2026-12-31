@@ -292,7 +292,7 @@ object Updater {
         // Android 10 leaves signingInfo empty for archives unless GET_SIGNATURES is asked for too.
         val info = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES)
             ?: throw IOException("That file isn't an Android app")
-        if (info.packageName != ctx.packageName) throw IOException("That APK is ${info.packageName}, not Aurel")
+        if (info.packageName != ctx.packageName) throw IOException("That APK is ${info.packageName}, not Aurelio")
         val mine = installed(ctx)
         if (info.versionName != version) throw IOException("APK version does not match the release")
         if (info.longVersionCode <= mine.longVersionCode) {
@@ -386,7 +386,7 @@ object Updater {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
-        conn.setRequestProperty("User-Agent", "Aurel/${installed(ctx).versionName}")
+        conn.setRequestProperty("User-Agent", "Aurelio/${installed(ctx).versionName}")
         conn.setRequestProperty("Accept", if ("api.github.com" in url) "application/vnd.github+json" else "application/octet-stream")
         val code = conn.responseCode
         if (code != 200) {

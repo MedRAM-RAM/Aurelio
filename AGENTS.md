@@ -1,6 +1,6 @@
-# YtsTor agent standards
+# Aurelio agent standards
 
-Guidelines for contributors and coding agents working on YtsTor (Kotlin, app id `com.medram.ytstor`,
+Guidelines for contributors and coding agents working on YtsTor (Kotlin, app id `com.medram.aurelio`, formerly YtsTor,
 code in package `com.aurel.home`). It is a server only: never add a video player.
 
 ## Architecture
@@ -45,7 +45,8 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   `Downloads/Shows`, `Movies`, `Shows` (default under `AurelMedia`); the API names them under `/media`.
   A download's kind is decided before it starts (Discover: the title's type; Downloads tab: from the name).
 - `Organizer` + `OrganizerCore` file finished downloads into `Movies` and `Shows` with Jellyfin names; loose video files in
-  `Movies` and `Shows` get their own title folder too. `Library` looks up folders without an IMDb id and keeps what it
+  `Movies` and `Shows` get their own title folder too, and movies or shows put straight into AurelMedia are filed like downloads
+  (`MediaDirs.scanRoots`, `skippedIn`). `Library` looks up folders without an IMDb id and keeps what it
   found (`identified.json`); the title keeps its id, so watch history stays. Copies are size-checked before the download is deleted.
   Every run is journaled for undo; replaced files go to `.aurel-trash/<run>/` for 7 days.
 - `SeriesTracker` + `SeriesCore` (series.json): monitored shows, Sonarr style. Every 30 min a show's episodes are read again (an
