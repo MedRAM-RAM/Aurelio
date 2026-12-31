@@ -72,6 +72,59 @@ object MediaNameCore {
         val isSeries get() = isEpisode || isSeasonPack
     }
 
+    /** What a torrent's name says it holds of a show; null [seasons]: it doesn't say which, null [episodes]: all of them. */
+    data class Pack(val seasons: IntRange?, val episodes: IntRange? = null) {
+        /** Whether it has the whole [season] of [count] episodes (0: not known). */
+        fun holds(season: Int, count: Int) = (seasons == null || season in seasons) && (episodes == null || (episodes.first <= 1 && episodes.last >= count))
+    }
+
+    // "Серии: 1-10 из 10", "01-08 of 08"
+    private val PART_OF = Regex("""(?i)(?<!\d)(\d{1,3})\s*[-–~]\s*(\d{1,3})\s*(?:из|з|of|de)\s*(\d{1,3})(?!\d)""")
+    private val SEASON_LABEL = Regex("""(?i)(?:[Сс]езоны?|season|temporada|saison)\s*:?\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?(?!\d)""")
+    // "EP (01-08)", "Ep01-08", "Серии: 1-8"
+    private val EP_RANGE = Regex("""(?i)(?:(?<![a-z])(?:e|eps?|episodes?|cap)|[Сс]ерии)\s*[:.]?\s*\(?\[?(\d{1,3})\s*[-–~]\s*(?:e|ep)?\s*(\d{1,3})(?!\d)""")
+    // "- 01 ~ 12 [1080p][BATCH]"
+    private val TILDE = Regex("""(?<!\d)(\d{1,3})\s*~\s*(\d{1,3})(?!\d)""")
+    private val BATCH = Regex("""(?i)(?<![a-z])batch(?![a-z])""")
+    private val DASH = Regex("""(?<![\d.])(\d{1,3})\s*[-–]\s*(\d{1,3})(?![\d.])""")
+
+    /** Whether [name] is that of several episodes, and which; null when it is one episode, a movie, or doesn't say. */
+    fun pack(name: String): Pack? {
+        if (name.isBlank()) return null
+        fun range(m: MatchResult) = (m.groupValues[1].toInt()..m.groupValues[2].toInt()).takeIf { it.last > it.first }
+        val parsed = parse(name)
+        val label = SEASON_LABEL.find(name)?.let { m -> m.groupValues[1].toInt().let { it..(m.groupValues[2].toIntOrNull() ?: it) } }
+        val seasons = label ?: parsed.season?.let { it..it }
+        PART_OF.find(name)?.let(::range)?.let { return Pack(seasons, it) }
+        if (parsed.multiSeason && parsed.episodes.isEmpty()) {
+            val m = MULTI_SEASON.find(spaced(name))?.groupValues?.drop(1)?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            return Pack(if (m.size == 2 && m[1] > m[0]) m[0]..m[1] else null)
+        }
+        if (parsed.episodes.size >= 3) return Pack(seasons, parsed.episodes.min()..parsed.episodes.max())
+        val said = EP_RANGE.find(name) ?: TILDE.find(name) ?: if (BATCH.containsMatchIn(name)) DASH.find(name) else null
+        said?.let(::range)?.let { return Pack(seasons, it) }
+        if (parsed.isSeasonPack || (label != null && !parsed.isEpisode)) return Pack(seasons)
+        return if (BATCH.containsMatchIn(name)) Pack(seasons) else null
+    }
+
+    private val BRACKETS = Regex("""[\[(]([^\[\]()]{2,20})[\])]""")
+
+    /** A group's name as it is compared: letters and digits only. */
+    fun plain(s: String) = s.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
+
+    /**
+     * Who may have released [name], as [plain] writes it: what follows the last dash, what is in brackets, or the last
+     * word. Never a word from the middle, which could be part of the title.
+     */
+    fun groups(name: String): Set<String> {
+        val stem = stripExt(name.trim())
+        val bare = BRACKETS.replace(stem, " ").trim()
+        val out = BRACKETS.findAll(stem).mapTo(LinkedHashSet()) { plain(it.groupValues[1]) }
+        out += plain(bare.substringAfterLast('-', "").trim().substringBefore(' '))
+        out += plain(bare.substringAfterLast(' ').substringAfterLast('.'))
+        return out.filterTo(LinkedHashSet()) { it.length >= 2 }
+    }
+
     fun extension(name: String): String = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     fun isVideo(name: String) = extension(name) in VIDEO_EXT
     fun isSubtitle(name: String) = extension(name) in SUBTITLE_EXT

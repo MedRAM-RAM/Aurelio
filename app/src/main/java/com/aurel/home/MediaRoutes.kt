@@ -95,9 +95,11 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val videoId = if (type == "series") StremioCore.videoId(id, r.query["season"]?.toIntOrNull() ?: 1, if (packs) 1 else r.query["episode"]?.toIntOrNull() ?: 1) else id
         val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
         val found = stremio.streams(type, videoId)
-        val ranked = StremioCore.rank(found.streams, rules.prefs).filter { !packs || it.seasonPack }
+        val season = r.query["season"]?.toIntOrNull() ?: 1
+        val whole = if (packs) SeriesCore.Season(season, engine.series.episodes(id, season)) else null
+        val ranked = StremioCore.rank(found.streams, rules.prefs(whole)).filter { !packs || it.seasonPack }
         fun usable(s: StremioCore.Stream) = s.torrent || s.url != null
-        val why = ranked.associateWith { SeriesCore.refusal(it, rules, packOnly = packs) }
+        val why = ranked.associateWith { SeriesCore.refusal(it, rules, pack = whole) }
         return Response.json(JSONObject()
             .put("streams", JSONArray(ranked.take(80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
             .put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)

@@ -24,7 +24,7 @@ object SeriesCore {
 
     /** What to monitor when a series is added. */
     enum class Monitor(val key: String) {
-        ALL("all"), FUTURE("future"), MISSING("missing"), FIRST("first"), NONE("none");
+        ALL("all"), FUTURE("future"), MISSING("missing"), RECENT("recent"), LAST("last"), FIRST("first"), PILOT("pilot"), NONE("none");
 
         companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: FUTURE }
     }
@@ -61,6 +61,9 @@ object SeriesCore {
             Monitor.FUTURE -> regular.filter { !aired(it, now) && it.key !in have }
             Monitor.MISSING -> regular.filter { it.key !in have }
             Monitor.FIRST -> regular.filter { it.season == (regular.minOfOrNull { e -> e.season } ?: 1) }
+            Monitor.RECENT -> regular.filter { it.released == null || it.released > now - RECENT_MS }
+            Monitor.LAST -> (regular.filter { aired(it, now) }.maxOfOrNull { it.season } ?: 1).let { last -> regular.filter { it.season >= last } }
+            Monitor.PILOT -> regular.minWithOrNull(compareBy({ it.season }, { it.episode })).let(::listOfNotNull)
             Monitor.NONE -> emptyList()
         }
         return pick.map { it.key }.toSet()
@@ -81,8 +84,11 @@ object SeriesCore {
         return sorted.map { out.getValue(it.key) }
     }
 
+    /** How far back "recent" goes. */
+    const val RECENT_MS = 90 * DAY
+
     /** Whether episodes that show up later in the list are monitored on their own. */
-    fun monitorsNew(mode: Monitor) = mode == Monitor.ALL || mode == Monitor.FUTURE || mode == Monitor.MISSING
+    fun monitorsNew(mode: Monitor) = mode != Monitor.FIRST && mode != Monitor.PILOT && mode != Monitor.NONE
 
     /** The status of one episode. [active] are keys covered by a running download; [upgradable] is judged by [needsUpgrade]. */
     fun status(e: Episode, monitored: Boolean, have: Boolean, active: Boolean, upgradable: Boolean, now: Long): Status = when {
@@ -111,14 +117,36 @@ object SeriesCore {
         }
     }
 
+    /** A season and how many episodes it has (0: not known). */
+    data class Season(val number: Int, val episodes: Int)
+
     /**
-     * Seasons worth one season-pack search instead of one search per episode: aired completely, at
-     * least [minEpisodes] episodes, and not one of them in the library or downloading.
+     * Seasons worth one season-pack search before one search per episode: aired completely, with at least [minEpisodes]
+     * episodes [wanted]. What the library already has, or another download brings, doesn't stand in the way: only the
+     * missing files of a pack are downloaded. An episode without a date is not counted once the season has been over for a while.
      */
-    fun packSeasons(episodes: List<Episode>, monitored: Set<String>, have: Set<String>, active: Set<String>, now: Long, minEpisodes: Int = 3): List<Int> =
-        episodes.filter { it.season > 0 }.groupBy { it.season }.filter { (_, eps) ->
-            eps.size >= minEpisodes && eps.all { aired(it, now) && it.key in monitored && it.key !in have && it.key !in active }
-        }.keys.sorted()
+    fun packSeasons(episodes: List<Episode>, wanted: Set<String>, now: Long, minEpisodes: Int = 3): List<Season> =
+        episodes.filter { it.season > 0 }.groupBy { it.season }.mapNotNull { (season, eps) ->
+            val dated = eps.filter { it.released != null }
+            val over = dated.isNotEmpty() && dated.all { aired(it, now) } && (dated.size == eps.size || dated.maxOf { it.released!! } < now - OVER_MS)
+            if (over && dated.count { it.key in wanted } >= minEpisodes) Season(season, dated.maxOf { it.episode }) else null
+        }.sortedBy { it.number }
+    private const val OVER_MS = 21 * DAY
+
+    /** The episodes in a torrent's [files] (its paths with their numbers): "s:e" to the file's number. The largest file of an episode counts. */
+    fun episodesIn(files: List<Triple<Int, String, Long>>, season: Int?): Map<String, Int> {
+        val out = HashMap<String, Pair<Int, Long>>()
+        for ((index, path, size) in files) {
+            if (!MediaNameCore.isVideo(path) || path.contains("sample", ignoreCase = true)) continue
+            val parts = path.split('/').filter { it.isNotEmpty() }
+            val name = MediaNameCore.parse(parts.last(), parts.getOrNull(parts.size - 2), parts.getOrNull(parts.size - 3))
+            for (e in name.episodes.ifEmpty { name.absolute }) {
+                val key = key(name.season ?: season ?: continue, e)
+                if (size > (out[key]?.second ?: -1)) out[key] = index to size
+            }
+        }
+        return out.mapValues { it.value.first }
+    }
 
     /** What the user's settings (or the title's own [choice]) allow. */
     data class Rules(
@@ -127,30 +155,32 @@ object SeriesCore {
         val torrentOnly: Boolean = false,
         /** Search a whole aired season as one pack first. */
         val packs: Boolean = true,
-        /** A pack is taken only with at least this many seeders (and a known count): most seasons have no well-seeded pack, and then episodes are fetched one by one. */
-        val packMinSeeders: Int = 10,
+        /** A pack is taken only with at least this many seeders (and a known count); without one, episodes are fetched one by one. */
+        val packMinSeeders: Int = 3,
         val taste: StremioCore.Taste = StremioCore.Taste(),
     ) {
-        val prefs get() = StremioCore.Prefs(choice, torrentOnly, taste)
+        val prefs get() = prefs(null)
+        fun prefs(pack: Season?) = StremioCore.Prefs(choice, torrentOnly, taste, pack?.episodes ?: 0)
     }
 
     /**
      * Why [s] may not be grabbed, or null: what the settings refuse, too few seeders, on the blocklist (hashes, lower
-     * case), or, with [haveScore], not better than the file in the library.
+     * case), or, with [haveScore], not better than the file in the library. With [pack] only a torrent of that whole season will do.
      */
-    fun refusal(s: StremioCore.Stream, rules: Rules, blocked: Set<String> = emptySet(), haveScore: Int? = null, packOnly: Boolean = false): PickCore.Refusal? =
-        rules.prefs.refusal(s) ?: when {
-            if (packOnly) s.seeders == null || s.seeders < rules.packMinSeeders else s.seeders != null && s.seeders < rules.minSeeders -> PickCore.Refusal.SEEDERS
+    fun refusal(s: StremioCore.Stream, rules: Rules, blocked: Set<String> = emptySet(), haveScore: Int? = null, pack: Season? = null): PickCore.Refusal? =
+        rules.prefs(pack).refusal(s) ?: when {
+            if (pack != null) s.seeders == null || s.seeders < rules.packMinSeeders else s.seeders != null && s.seeders < rules.minSeeders -> PickCore.Refusal.SEEDERS
             s.infoHash != null && s.infoHash.lowercase() in blocked -> PickCore.Refusal.BLOCKED
             // A whole-season torrent without a file index would be filed as one episode, whatever its files are.
-            if (packOnly) !s.seasonPack else s.torrent && s.seasonPack && s.fileIdx == null -> PickCore.Refusal.WHOLE_SEASON
+            if (pack != null) s.pack?.holds(pack.number, pack.episodes) != true else s.torrent && s.seasonPack && s.fileIdx == null -> PickCore.Refusal.WHOLE_SEASON
             haveScore != null && !rules.choice.beats(s.quality, haveScore) -> PickCore.Refusal.NOT_BETTER
             else -> null
         }
 
-    /** The releases that may be grabbed, best first. */
-    fun acceptable(streams: List<StremioCore.Stream>, rules: Rules, blocked: Set<String>, haveScore: Int? = null, packOnly: Boolean = false): List<StremioCore.Stream> =
-        StremioCore.rank(streams, rules.prefs).filter { refusal(it, rules, blocked, haveScore, packOnly) == null }
+    /** The releases that may be grabbed, best first; of the packs, those that say what they are before those that only look like one. */
+    fun acceptable(streams: List<StremioCore.Stream>, rules: Rules, blocked: Set<String>, haveScore: Int? = null, pack: Season? = null): List<StremioCore.Stream> =
+        StremioCore.rank(if (pack == null) streams else streams.filter { it.seasonPack }, rules.prefs(pack)).filter { refusal(it, rules, blocked, haveScore, pack) == null }
+            .let { ok -> if (pack == null) ok else ok.sortedBy { it.guessedPack } }
 
     /** A file in the library below the user's goal may be replaced by a better release. */
     fun needsUpgrade(haveScore: Int?, rules: Rules): Boolean = rules.choice.needsUpgrade(haveScore)
@@ -163,17 +193,20 @@ object SeriesCore {
 
     // --- downloads that go wrong -------------------------------------------------------------------
 
+    const val EMPTY_MS = 20 * 60_000L
+
     enum class Verdict { OK, MISSING, STALLED, ERROR }
 
     /**
      * Whether a download started by the tracker has failed: its torrent is gone from a client that is
-     * answering, its client gave up on it ([broken], with a disk that is fine), or nothing has moved for [stallMs].
+     * answering, its client gave up on it ([broken], with a disk that is fine), or nothing has moved for [stallMs]. One that
+     * never began ([empty], while other downloads do move) is not waited for that long: nobody shares it.
      */
-    fun verdict(now: Long, added: Long, progressAt: Long, torrentFound: Boolean, clientAnswering: Boolean, stallMs: Long, broken: Boolean = false): Verdict = when {
+    fun verdict(now: Long, added: Long, progressAt: Long, torrentFound: Boolean, clientAnswering: Boolean, stallMs: Long, broken: Boolean = false, empty: Boolean = false): Verdict = when {
         !clientAnswering -> Verdict.OK
         !torrentFound -> if (now - added > 10 * 60_000L) Verdict.MISSING else Verdict.OK
         broken && now - progressAt > 10 * 60_000L -> Verdict.ERROR
-        now - progressAt > stallMs -> Verdict.STALLED
+        now - progressAt > if (empty) minOf(stallMs, EMPTY_MS) else stallMs -> Verdict.STALLED
         else -> Verdict.OK
     }
 

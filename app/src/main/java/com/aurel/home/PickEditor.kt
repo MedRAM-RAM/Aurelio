@@ -3,6 +3,7 @@ package com.aurel.home
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -13,7 +14,7 @@ import kotlin.math.abs
 
 /**
  * Where the user arranges which releases are taken ([PickCore.Choice]): ready-made choices, a ladder of resolutions and
- * one of codecs (first choice on top, brightest), how long to wait for better, and an example that shows what comes of it.
+ * one of codecs (first choice on top, brightest), who released it, the size, how long to wait for better, and an example that shows what comes of it.
  * The settings and a title's own page use the same one. Every change is handed to [changed] at once.
  */
 class PickEditor(private val design: MobileUi, private val movie: Boolean, private var choice: PickCore.Choice,
@@ -53,12 +54,20 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         if (choice.codecs.isNotEmpty())
             view.addView(Ladder(PickCore.CODECS, choice.codecs, ::codec, { str(CODEC_BODY.getValue(it)) }) { change(choice.copy(codecs = it)) }, design.lp(top = Space.SM))
 
+        val who = design.group(view, str(R.string.pick_who), str(R.string.pick_who_body))
+        who.item(design.listRow(Icon.Star, str(R.string.pick_groups), str(R.string.pick_groups_body), value = names(choice.groups)) {
+            nameSheet(R.string.pick_groups, R.string.pick_groups_sheet, R.string.pick_group_add, PickCore.offeredGroups(movie), { choice.groups }, { GROUP_BODY[it]?.let { b -> str(b) } }) { change(choice.copy(groups = it)) }
+        }.view)
+        who.item(design.listRow(Icon.Globe, str(R.string.pick_sites), str(R.string.pick_sites_body), value = names(choice.sites)) {
+            nameSheet(R.string.pick_sites, R.string.pick_sites_sheet, R.string.pick_site_add, PickCore.offeredSites(movie), { choice.sites }, { null }) { change(choice.copy(sites = it)) }
+        }.view)
+        sizes()
+
         val more = design.group(view, str(R.string.pick_when))
         val waits = if (movie) PickCore.MOVIE_WAITS else PickCore.SHOW_WAITS
         more.item(design.listRow(Icon.Clock, str(R.string.pick_wait), str(R.string.pick_wait_body), value = wait(choice.waitMinutes)) {
             design.choose(str(R.string.pick_wait), waits.map { wait(it) to null }, waits.indexOf(choice.waitMinutes), str(R.string.pick_wait_sheet)) { change(choice.copy(waitMinutes = waits[it])) }
         }.view)
-        more.item(design.listRow(Icon.Storage, str(if (movie) R.string.set_max_movie else R.string.set_max_episode), null, value = activity.gigabytes(choice.maxGb)) { sizeSheet() }.view)
         more.item(design.switchRow(Icon.Check, str(R.string.pick_fixed), str(R.string.pick_fixed_body), choice.fixedFirst) { change(choice.copy(fixedFirst = it)) }.row.view)
         more.item(design.switchRow(Icon.Refresh, str(R.string.series_set_upgrade), str(R.string.series_set_upgrade_body), choice.upgrade) { change(choice.copy(upgrade = it)) }.row.view)
         if (choice.upgrade) {
@@ -77,21 +86,69 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         val rest = listOfNotNull(
             choice.codecs.firstOrNull()?.let { str(R.string.pick_sum_codec, codec(it)) },
             if (choice.waitMinutes > 0) str(R.string.pick_sum_wait, activity.duration(choice.waitMinutes)) else null,
-            if (choice.maxGb > 0) str(R.string.pick_sum_size, "${choice.maxGb}\u00A0GB") else null,
+            choice.groups.firstOrNull()?.let { str(R.string.pick_sum_codec, it) },
+            choice.size(choice.resolutions.first()).let { s -> if (s.like > 0) str(R.string.pick_sum_like, megabytes(s.like)) else if (s.max > 0) str(R.string.pick_sum_size, megabytes(s.max)) else null },
         )
         view.addView(design.text(line, TypeStyle.HeadlineSmall).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, design.lp(top = Space.LG))
         view.addView(design.text(if (rest.isEmpty()) str(R.string.pick_sum_plain) else rest.joinToString(" · ").replaceFirstChar(Char::titlecase), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.XS))
     }
 
-    private fun sizeSheet() {
-        val s = design.sheet(str(if (movie) R.string.set_max_movie else R.string.set_max_episode), str(R.string.lib_max_size_sheet))
-        val f = design.field(s.body, str(R.string.lib_gb), choice.maxGb.toString(), numeric = true)
-        s.actions(str(R.string.common_save)) {
-            val v = f.value.trim().toIntOrNull()
-            if (v == null || v !in 0..500) { f.error(str(R.string.lib_size_error)); return@actions false }
-            change(choice.copy(maxGb = v)); true
+    // --- the size ----------------------------------------------------------------------------------
+
+    /** The resolution whose sizes are shown; each has its own. */
+    private var sized = 0
+
+    private fun sizes() {
+        val named = choice.resolutions.filter { it > 0 }
+        if (sized !in named) sized = named.firstOrNull() ?: 0
+        view.addView(design.header(str(if (movie) R.string.pick_size_movie else R.string.pick_size_show), str(R.string.pick_size_body)))
+        if (named.size > 1) view.addView(design.segmented(named.map(::resolution), named.indexOf(sized), check = false) { sized = named[it]; draw() }.view, design.lp())
+        val card = design.card(padding = Space.MD); view.addView(card, design.lp(top = Space.XS))
+        val labels = listOf(R.string.pick_size_min, R.string.pick_size_like, R.string.pick_size_max).map { str(it) }
+        fun said(which: Int, s: PickCore.Size) = when (which) {
+            0 -> if (s.min > 0) megabytes(s.min) else str(R.string.lib_no_limit)
+            2 -> if (s.max > 0) megabytes(s.max) else str(R.string.lib_no_limit)
+            else -> if (s.like > 0) megabytes(s.like) else str(R.string.pick_size_any)
         }
-        s.show()
+        val now = choice.size(sized)
+        val values = List(3) { design.text(said(it, now), TypeStyle.TitleMedium, if (it == 1) p.onSurface else p.onSurfaceVariant) }
+        val clear = design.button(str(R.string.pick_size_clear), ButtonKind.Text, compact = true) { change(choice.withSize(sized, choice.size(sized).copy(like = 0))) }
+        val words = design.row().apply { gravity = Gravity.TOP; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        labels.forEachIndexed { i, label ->
+            words.addView(design.column().apply {
+                gravity = when (i) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }
+                addView(design.text(label, TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(-2, -2)); addView(values[i], design.lp(-2, -2))
+            }, design.lp(0, -2, 1f))
+        }
+        card.addView(words, design.lp(start = Space.XS, end = Space.XS))
+        card.addView(SizeBar(design, if (movie) PickCore.MOVIE_SIZES else PickCore.SHOW_SIZES, now, labels, ::said,
+            { s -> values.forEachIndexed { i, v -> v.setTextIfChanged(said(i, s)) } }) { change(choice.withSize(sized, it)) }, design.lp(top = Space.XS))
+        if (now.like > 0) card.addView(clear, design.lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+    }
+
+    // --- groups and sites ----------------------------------------------------------------------------
+
+    /** The first two, and how many more. */
+    private fun names(list: List<String>) = if (list.isEmpty()) str(R.string.pick_none) else list.take(2).joinToString("\u060C ".takeIf { design.rtl } ?: ", ") + if (list.size > 2) " +${list.size - 2}" else ""
+
+    private fun nameSheet(title: Int, body: Int, add: Int, offered: List<String>, now: () -> List<String>, about: (String) -> String?, set: (List<String>) -> Unit) {
+        val s = design.sheet(str(title), str(body))
+        val box = design.column(); s.body.addView(box, design.lp(top = Space.SM))
+        fun fill() {
+            box.removeAllViews()
+            val list = now()
+            box.addView(Ladder((list + offered).distinct(), list, { it }, about, R.string.pick_others, canEmpty = true) { set(it); fill() })
+        }
+        fill()
+        val f = design.field(s.body, str(add), "")
+        s.body.addView(design.button(str(R.string.pick_name_do), ButtonKind.Tonal, Icon.Plus) {
+            val name = f.value.trim()
+            if (MediaNameCore.plain(name).length < 2 || name.length > 30) { f.error(str(R.string.pick_name_error)); return@button }
+            f.error(null); f.edit.setText("")
+            val known = (now() + offered).firstOrNull { MediaNameCore.plain(it) == MediaNameCore.plain(name) } ?: name
+            if (known !in now()) { set(now() + known); fill() }
+        }, design.lp(-2, -2, top = Space.SM))
+        s.done(); s.show()
     }
 
     // --- the example -------------------------------------------------------------------------------
@@ -105,7 +162,7 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         var place = 0
         for (s in ranked) {
             val no = SeriesCore.refusal(s, r)
-            val name = listOfNotNull(resolution(PickCore.resolutionOf(s.quality)), codec(PickCore.codecOf(s.quality)), if (s.quality.hdr) "HDR" else null, DownloadsCore.sizeText(s.sizeBytes ?: 0)).joinToString(" · ")
+            val name = listOfNotNull(resolution(PickCore.resolutionOf(s.quality)), codec(PickCore.codecOf(s.quality)), s.title.substringAfterLast('-', "").takeIf { it.length in 3..8 && it != "DL.AV1" }, DownloadsCore.sizeText(s.sizeBytes ?: 0)).joinToString(" · ")
             val body = when {
                 no != null -> activity.refusalText(no.key).replaceFirstChar(Char::titlecase)
                 place > 0 -> null
@@ -139,28 +196,28 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
      * What may be taken, from the first choice down, and under it what never is. A rung is dragged by its handle, or
      * moved up one place with a tap on it.
      */
-    private inner class Ladder<T : Any>(all: List<T>, private val chosen: List<T>, private val name: (T) -> String, private val body: (T) -> String,
-                                        private val set: (List<T>) -> Unit) : LinearLayout(activity) {
+    private inner class Ladder<T : Any>(all: List<T>, private val chosen: List<T>, private val name: (T) -> String, private val body: (T) -> String?,
+                                        rest: Int = R.string.pick_never, private val canEmpty: Boolean = false, private val set: (List<T>) -> Unit) : LinearLayout(activity) {
         private val rungs = LinkedHashMap<T, View>()
 
         init {
             orientation = VERTICAL; clipChildren = false; clipToPadding = false
             chosen.forEachIndexed { i, item ->
                 val r = rung(i, name(item), body(item)); val fg = if (i == 0) p.onPrimary else p.onSurface
+                if (chosen.size > 1 || canEmpty) r.addView(design.iconButton(Icon.Close, str(if (canEmpty) R.string.pick_name_remove else R.string.pick_leave_out, name(item)), color = fg) { commit(chosen - item) })
                 if (chosen.size > 1) {
-                    r.addView(design.iconButton(Icon.Close, str(R.string.pick_leave_out, name(item)), color = fg) { commit(PickCore.toggle(chosen, item)) })
                     r.addView(design.iconButton(Icon.Grip, str(if (i == 0) R.string.pick_move_down else R.string.pick_move_up, name(item)), color = fg) { design.haptic(r, Haptic.Tick); commit(PickCore.move(chosen, item, if (i == 0) 1 else i - 1)) }.also { drag(it, r, item) })
                 }
                 add(item, r, Space.XS)
             }
             val left = all - chosen.toSet()
-            if (left.isNotEmpty()) addView(design.text(str(R.string.pick_never), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.MD, start = Space.LG))
+            if (left.isNotEmpty()) addView(design.text(str(rest), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.MD, start = Space.LG))
             for (item in left) {
                 val r = rung(null, name(item), body(item))
                 r.addView(design.icon(Icon.Plus, p.onSurface).apply { layoutParams = design.lp(design.dp(24), design.dp(24), start = Space.MD, end = Space.MD) })
                 r.background = design.ripple(r.background, design.shape(Color.WHITE, Shape.LG))
                 r.isClickable = true; r.isFocusable = true
-                r.contentDescription = str(R.string.pick_take, name(item)); design.role(r, "android.widget.Button")
+                r.contentDescription = str(if (canEmpty) R.string.pick_name_add else R.string.pick_take, name(item)); design.role(r, "android.widget.Button")
                 r.setOnClickListener { design.haptic(it, Haptic.Tick); commit(PickCore.toggle(chosen, item)) }
                 add(item, r, Space.XS)
             }
@@ -252,6 +309,10 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
     private fun wait(minutes: Int) = if (minutes == 0) str(R.string.pick_wait_no) else activity.duration(minutes)
 
     private companion object {
+        val GROUP_BODY = mapOf("YTS" to R.string.pick_group_yts, "PSA" to R.string.pick_group_psa, "QxR" to R.string.pick_group_qxr, "RARBG" to R.string.pick_group_rarbg, "GalaxyRG" to R.string.pick_group_galaxy,
+            "MeGusta" to R.string.pick_group_megusta, "ELiTE" to R.string.pick_group_elite, "FraMeSToR" to R.string.pick_group_framestor, "SPARKS" to R.string.pick_group_sparks,
+            "SubsPlease" to R.string.pick_group_anime, "Erai-raws" to R.string.pick_group_anime) +
+            listOf("FLUX", "NTb", "CMRG", "CAKES", "ETHEL", "Kitsune", "playWEB").associateWith { R.string.pick_group_web }
         const val MOVE_MS = 220L
         val RESOLUTION_BODY = mapOf(2160 to R.string.pick_res_2160, 1080 to R.string.pick_res_1080, 720 to R.string.pick_res_720, 480 to R.string.pick_res_480, 0 to R.string.pick_res_unknown_body)
         val CODEC_BODY = mapOf(PickCore.HEVC to R.string.pick_codec_hevc, PickCore.AV1 to R.string.pick_codec_av1, PickCore.AVC to R.string.pick_codec_avc, PickCore.OTHER to R.string.pick_codec_other_body)

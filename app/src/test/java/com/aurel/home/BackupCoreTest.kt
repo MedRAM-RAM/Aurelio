@@ -32,9 +32,9 @@ class BackupCoreTest {
     }
 
     @Test fun keepsTheChoiceOfReleases() {
-        val prefs = mapOf("pick_movie" to PickCore.preset(PickCore.Preset.BEST, true).json().toString(), "pick_series" to PickCore.Choice(maxGb = 2).json().toString())
+        val prefs = mapOf("pick_movie" to PickCore.preset(PickCore.Preset.BEST, true).json().toString(), "pick_series" to PickCore.Choice().upToGb(2).json().toString())
         val back = BackupCore.parse(BackupCore.export(prefs, emptyList(), "1.1.21", 0)).prefs
-        assertEquals(prefs, back); assertEquals(2, PickCore.parse(back["pick_series"] as String)!!.maxGb)
+        assertEquals(prefs, back); assertEquals(2048, PickCore.parse(back["pick_series"] as String, false)!!.size(1080).max)
     }
 
     @Test fun refusesOtherFilesAndWrongTypes() {

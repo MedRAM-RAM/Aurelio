@@ -52,15 +52,24 @@ class Stremio(private val paths: Paths) {
         }
     }
 
-    /** True once the defaults were offered, so an addon the user removes stays removed. */
+    /** The addresses of the defaults that were offered, one per line, so an addon the user removes stays removed. Empty: the two of 1.1.3 and older. */
     private val seeded = File(paths.root, ".addons-seeded")
 
-    /** Cinemeta (titles) and OpenSubtitles (subtitles), Stremio's own addons, on first use. */
-    fun ensureDefaults() {
-        if (seeded.exists()) return
-        for (url in DEFAULTS) runCatching { install(url) }
-        if (list().isNotEmpty()) seeded.createNewFile()
+    /**
+     * Stremio's own Cinemeta (titles) and OpenSubtitles (subtitles), and Torrentio (releases) as it comes, with nothing filtered:
+     * the user's settings decide here what is taken. Each is added once; one that can't be reached is tried again later.
+     */
+    fun ensureDefaults() = synchronized(seeded) {
+        val offered = if (seeded.exists()) seeded.readLines().filter { it.isNotBlank() }.ifEmpty { DEFAULTS.take(2) } else emptyList()
+        val left = DEFAULTS - offered.toSet(); val now = System.currentTimeMillis()
+        if (left.isEmpty() || now - lastOffer < 60_000) return@synchronized
+        lastOffer = now
+        // One the user set up already, with settings of its own in the address, is not doubled.
+        fun here(url: String) = list().any { java.net.URI(it.url).host == java.net.URI(url).host }
+        val done = left.filter { url -> runCatching { here(url) || install(url).url.isNotEmpty() }.getOrDefault(false) }
+        if (done.isNotEmpty()) seeded.writeText((offered + done).joinToString("\n"))
     }
+    private var lastOffer = 0L
 
     /** Fetches the manifest and adds the addon, or refreshes it if it is already there. */
     fun install(input: String): Addon {
@@ -217,7 +226,7 @@ class Stremio(private val paths: Paths) {
 
         fun forgive() = pool.forgive()
 
-        val DEFAULTS = listOf("https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io")
+        val DEFAULTS = listOf("https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io", "https://torrentio.strem.fun")
 
         fun getJson(url: String, timeoutMs: Int = 12_000, cache: Boolean = false): JSONObject = JSONObject(String(get(url, timeoutMs, 4 shl 20, cache), Charsets.UTF_8))
 
