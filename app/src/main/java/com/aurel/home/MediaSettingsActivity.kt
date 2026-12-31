@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.LinearLayout
+import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
@@ -23,11 +24,14 @@ class MediaSettingsActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
+        kind = savedInstanceState?.getString("kind") ?: kind
         val page = design.page(null, getString(titleOf(section)), back = true)
         content = design.column(); page.addView(content)
         draw()
         if (savedInstanceState == null) design.enter(page)
     }
+
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("kind", kind) }
 
     override fun onResumeUnlocked() {
         applyPendingFolder(); draw()
@@ -45,6 +49,7 @@ class MediaSettingsActivity : MobileActivity() {
         content.removeAllViews()
         when (section) {
             QUALITY -> drawQuality()
+            TITLE -> drawTitle()
             DOWNLOADS -> drawDownloads()
             SUBTITLES -> drawSubtitles()
             DEVICES -> drawDevices()
@@ -72,42 +77,27 @@ class MediaSettingsActivity : MobileActivity() {
             s.show()
         }.view)
 
-    private fun MobileUi.GroupLayout.gigabytes(title: Int, now: Int, set: (Int) -> Unit) =
-        item(design.listRow(Icon.Storage, getString(title), null, value = gb(now)) {
-            val s = design.sheet(getString(title), getString(R.string.lib_max_size_sheet))
-            val f = design.field(s.body, getString(R.string.lib_gb), now.toString(), numeric = true)
-            s.actions(getString(R.string.common_save)) {
-                val v = f.value.trim().toIntOrNull()
-                if (v == null || v !in 0..500) { f.error(getString(R.string.lib_size_error)); return@actions false }
-                set(v); draw(); true
-            }
-            s.show()
-        }.view)
-
-    private fun gb(n: Int) = if (n == 0) getString(R.string.lib_no_limit) else "$n GB"
-    private fun resolutions(none: Int) = listOf(2160 to "4K", 1080 to "1080p", 720 to "720p", 480 to "480p", 0 to getString(none))
-
     // --- quality and search ----------------------------------------------------------------------
 
-    private fun drawQuality() {
-        val limits = design.group(content, getString(R.string.set_limits), getString(R.string.set_limits_body))
-        limits.pick(Icon.Video, R.string.lib_quality, null, resolutions(R.string.lib_no_limit), cfg.streamMaxResolution) { cfg.streamMaxResolution = it }
-        limits.gigabytes(R.string.set_max_movie, cfg.streamMaxSizeGb) { cfg.streamMaxSizeGb = it }
-        limits.gigabytes(R.string.set_max_episode, cfg.episodeMaxSizeGb) { cfg.episodeMaxSizeGb = it }
-        limits.item(design.listRow(Icon.Sparkle, getString(R.string.lib_suggest), getString(R.string.lib_suggest_body), Trailing.None) { suggest() }.view)
+    /** Movies and shows each have their choice of releases. */
+    private var kind = "movie"
 
-        val taste = design.group(content, getString(R.string.set_taste))
-        taste.pick(Icon.Memory, R.string.set_codec, null, listOf("any" to getString(R.string.set_codec_any), "hevc" to getString(R.string.set_codec_hevc), "avc" to getString(R.string.set_codec_avc)), cfg.releaseCodec,
-            listOf(R.string.set_codec_any_body, R.string.set_codec_hevc_body, R.string.set_codec_avc_body)) { cfg.releaseCodec = it }
-        taste.switch(Icon.Contrast, R.string.set_no_hdr, R.string.set_no_hdr_body, cfg.releaseNoHdr) { cfg.releaseNoHdr = it }
-        taste.switch(Icon.Headphones, R.string.set_original, R.string.set_original_body, cfg.releaseOriginal) { cfg.releaseOriginal = it }
+    private fun drawQuality() {
+        content.addView(design.segmented(listOf(getString(R.string.discover_movies), getString(R.string.discover_shows)), if (kind == "movie") 0 else 1) {
+            kind = if (it == 0) "movie" else "series"; draw()
+        }.view, design.lp(top = Space.SM))
+        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(kind) }) { cfg.setChoice(kind, it) }
+        content.addView(e.view, design.lp())
+        content.addView(design.button(getString(R.string.lib_suggest), ButtonKind.Tonal, Icon.Phone) { suggest() }, design.lp(-2, -2, top = Space.LG))
+
+        val taste = design.group(content, getString(R.string.set_taste), getString(R.string.set_taste_body))
+        taste.switch(Icon.Contrast, R.string.set_no_hdr, R.string.set_no_hdr_body, cfg.releaseNoHdr) { cfg.releaseNoHdr = it; e.draw() }
+        taste.switch(Icon.Headphones, R.string.set_original, R.string.set_original_body, cfg.releaseOriginal) { cfg.releaseOriginal = it; e.draw() }
         taste.words(Icon.Star, R.string.set_preferred, R.string.set_preferred_body, "remux, atmos", cfg.releasePreferred) { cfg.releasePreferred = it }
         taste.words(Icon.Stop, R.string.set_blocked, R.string.set_blocked_body, "3d, hindi", cfg.releaseBlocked) { cfg.releaseBlocked = it }
 
         val auto = design.group(content, getString(R.string.series_set_title), getString(R.string.series_set_body))
         auto.switch(Icon.Search, R.string.series_set_auto, R.string.series_set_auto_body, cfg.seriesAuto) { cfg.seriesAuto = it }
-        auto.switch(Icon.Refresh, R.string.series_set_upgrade, R.string.series_set_upgrade_body, cfg.seriesUpgrade) { cfg.seriesUpgrade = it; draw() }
-        if (cfg.seriesUpgrade) auto.pick(Icon.Video, R.string.series_set_cutoff, R.string.series_set_cutoff_body, resolutions(R.string.series_never), cfg.seriesCutoff) { cfg.seriesCutoff = it }
         auto.pick(Icon.Network, R.string.series_set_seeders, R.string.series_set_seeders_body, listOf(1, 2, 5, 10, 25).map { it to "$it" }, cfg.seriesMinSeeders) { cfg.seriesMinSeeders = it }
         auto.switch(Icon.Layers, R.string.series_set_packs, R.string.series_set_packs_body, cfg.seriesPacks) { cfg.seriesPacks = it; draw() }
         if (cfg.seriesPacks) auto.pick(Icon.Network, R.string.series_set_pack_seeders, R.string.series_set_pack_seeders_body, listOf(5, 10, 25, 50, 100).map { it to "$it" }, cfg.seriesPackMinSeeders) { cfg.seriesPackMinSeeders = it }
@@ -115,11 +105,48 @@ class MediaSettingsActivity : MobileActivity() {
 
     /** Suggests a resolution and size limit from the screen and the free space, and applies them if the user agrees. */
     private fun suggest() {
-        val m = resources.displayMetrics
+        val m = resources.displayMetrics; val type = kind
         background({ MediaHost.engine(this).freeForDownloads() }) { r ->
             val s = QualityCore.suggest(minOf(m.widthPixels, m.heightPixels), r.getOrDefault(0L))
-            design.confirm(getString(R.string.lib_suggest), getString(R.string.lib_suggest_result, if (s.resolution >= 2160) "4K" else "${s.resolution}p", gb(s.maxGb)), getString(R.string.lib_suggest_apply)) {
-                cfg.streamMaxResolution = s.resolution; cfg.streamMaxSizeGb = s.maxGb; draw()
+            val gb = if (type == "movie") s.maxGb else s.episodeGb
+            design.confirm(getString(R.string.lib_suggest), getString(R.string.lib_suggest_result, if (s.resolution >= 2160) "4K" else "${s.resolution}p", gigabytes(gb)), getString(R.string.lib_suggest_apply)) {
+                cfg.setChoice(type, cfg.choice(type).copy(resolutions = PickCore.upTo(s.resolution), maxGb = gb, cutoff = s.resolution)); draw()
+            }
+        }
+    }
+
+    // --- one title's own choice -------------------------------------------------------------------
+
+    private val titleType by lazy { intent.getStringExtra("type").orEmpty() }
+    private val titleApi get() = if (titleType == "series") "series" else "movies"
+    private var title: JSONObject? = null
+
+    private fun drawTitle() {
+        content.addView(design.text(intent.getStringExtra("name").orEmpty(), TypeStyle.TitleMedium, p.onSurfaceVariant))
+        val t = title
+        if (t == null) {
+            content.addView(design.loading(getString(R.string.title_looking)), design.lp(top = Space.LG))
+            mediaCall("GET", "$titleApi/item", mapOf("id" to intent.getStringExtra("id").orEmpty())) { r ->
+                r.onSuccess { if (it.optBoolean("tracked")) { title = it; draw() } else finish() }.onFailure { content.removeAllViews(); content.addView(design.text(it.text(), TypeStyle.BodyMedium, p.error)) }
+            }
+            return
+        }
+        val own = t.optBoolean("own"); val choice = t.optJSONObject("pick")?.let(PickCore::parse) ?: cfg.choice(titleType)
+        val g = design.group(content)
+        (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+        g.switch(Icon.Tune, R.string.pick_own, R.string.pick_own_body, own) { on -> saveTitle(if (on) choice else null, redraw = true) }
+        if (own) content.addView(PickEditor(design, titleType == "movie", choice, { cfg.rules(titleType) }) { saveTitle(it, redraw = false) }.view, design.lp())
+    }
+
+    /** Saved one after the other: the last change is the one that stays, also when the page is left at once. */
+    private fun saveTitle(c: PickCore.Choice?, redraw: Boolean) {
+        val body = JSONObject().put("id", intent.getStringExtra("id").orEmpty()).put("pick", c?.json() ?: JSONObject.NULL)
+        val app = applicationContext; val path = "$titleApi/set"
+        saves.execute {
+            val r = runCatching { MediaHost.call(app, "POST", path, body = body) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                r.onSuccess { title = it; if (redraw) draw() }.onFailure { design.snackbar(it.text(), long = true); draw() }
             }
         }
     }
@@ -412,12 +439,16 @@ class MediaSettingsActivity : MobileActivity() {
     }
 
     companion object {
-        const val LIBRARY = "library"; const val QUALITY = "quality"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"
+        private val saves by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "title-choice").apply { isDaemon = true } } }
+        const val LIBRARY = "library"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"
         private val STREMIO_APPS = listOf("com.stremio.one", "com.nuvio.app")
 
         fun titleOf(section: String) = when (section) {
-            QUALITY -> R.string.set_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; else -> R.string.set_library
+            QUALITY -> R.string.set_quality; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; else -> R.string.set_library
         }
+
+        /** The page of one monitored title's own choice of releases. */
+        fun titleIntent(ctx: Context, type: String, id: String, name: String): Intent = intent(ctx, TITLE).putExtra("type", type).putExtra("id", id).putExtra("name", name)
 
         fun intent(ctx: Context, section: String): Intent = Intent(ctx, MediaSettingsActivity::class.java).putExtra("section", section)
     }

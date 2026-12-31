@@ -31,6 +31,12 @@ class BackupCoreTest {
         assertEquals(1, back.addons.size)
     }
 
+    @Test fun keepsTheChoiceOfReleases() {
+        val prefs = mapOf("pick_movie" to PickCore.preset(PickCore.Preset.BEST, true).json().toString(), "pick_series" to PickCore.Choice(maxGb = 2).json().toString())
+        val back = BackupCore.parse(BackupCore.export(prefs, emptyList(), "1.1.21", 0)).prefs
+        assertEquals(prefs, back); assertEquals(2, PickCore.parse(back["pick_series"] as String)!!.maxGb)
+    }
+
     @Test fun refusesOtherFilesAndWrongTypes() {
         assertThrows(IllegalArgumentException::class.java) { BackupCore.parse("{") }
         assertThrows(IllegalArgumentException::class.java) { BackupCore.parse("""{"app":"other","format":1}""") }

@@ -43,15 +43,17 @@ class TrackerRulesTest {
     @Test fun releasePreferences() {
         val hevc = stream("Movie.2024.1080p.WEB-DL.x265-GRP"); val avc = stream("Movie.2024.1080p.WEB-DL.x264-OTHER")
         val taste = { b: String, p: String -> StremioCore.Taste(StremioCore.Taste.parse(b), StremioCore.Taste.parse(p)) }
+        fun StremioCore.Taste.allows(s: StremioCore.Stream) = refusal(s) == null
         assertFalse(taste("3d, grp", "").allows(hevc)); assertTrue(taste("gr", "").allows(hevc)); assertTrue(taste("grp", "").allows(avc))
-        assertFalse(StremioCore.Taste(codec = "avc").allows(hevc)); assertTrue(StremioCore.Taste(codec = "avc").allows(avc))
-        assertTrue(StremioCore.Taste(codec = "hevc").bonus(hevc) > StremioCore.Taste(codec = "hevc").bonus(avc))
+        fun codecs(old: String) = StremioCore.Prefs(PickCore.fromOld(1080, 0, old, true, 1080))
+        assertNotNull(codecs("avc").refusal(hevc)); assertNull(codecs("avc").refusal(avc))
+        assertEquals(hevc, StremioCore.rank(listOf(avc.copy(infoHash = "b".repeat(40)), hevc), codecs("hevc")).first())
         assertTrue(taste("", "OTHER").bonus(avc) > 0)
         assertFalse(StremioCore.Taste(noHdr = true).allows(stream("Movie.2024.2160p.WEB-DL.HDR10.x265")))
         val original = StremioCore.Taste(originalOnly = true)
         assertFalse(original.allows(stream("Movie.2024.TRUEFRENCH.1080p.WEB-DL.x264"))); assertTrue(original.allows(stream("Movie.2024.MULTI.FRENCH.1080p.WEB-DL.x264")))
-        assertFalse(StremioCore.Prefs(maxSizeGb = 3.0).fits(avc)); assertTrue(StremioCore.Prefs(maxSizeGb = 5.0).fits(avc))
-        assertFalse(StremioCore.Prefs().fits(stream("Movie.2024.1080p.HDCAM.x264")))
+        assertNotNull(StremioCore.Prefs(PickCore.Choice(maxGb = 3)).refusal(avc)); assertNull(StremioCore.Prefs(PickCore.Choice(maxGb = 5)).refusal(avc))
+        assertNotNull(StremioCore.Prefs().refusal(stream("Movie.2024.1080p.HDCAM.x264")))
     }
 
     @Test fun subtitleFormats() {

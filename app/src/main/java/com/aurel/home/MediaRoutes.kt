@@ -93,15 +93,15 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val type = kind(r.query["type"]); val id = r.query["id"].orEmpty()
         val packs = r.query["packs"] == "1"
         val videoId = if (type == "series") StremioCore.videoId(id, r.query["season"]?.toIntOrNull() ?: 1, if (packs) 1 else r.query["episode"]?.toIntOrNull() ?: 1) else id
-        val rules = engine.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
+        val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
         val found = stremio.streams(type, videoId)
         val ranked = StremioCore.rank(found.streams, rules.prefs).filter { !packs || it.seasonPack }
         fun usable(s: StremioCore.Stream) = s.torrent || s.url != null
-        val fitting = SeriesCore.acceptable(found.streams, rules, emptySet(), packOnly = packs).toSet()
+        val why = ranked.associateWith { SeriesCore.refusal(it, rules, packOnly = packs) }
         return Response.json(JSONObject()
-            .put("streams", JSONArray(ranked.take(80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", s in fitting) }))
+            .put("streams", JSONArray(ranked.take(80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
             .put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)
-            .put("best", ranked.indexOfFirst { it.seeders != 0 && usable(it) && it in fitting }))
+            .put("best", ranked.indexOfFirst { it.seeders != 0 && usable(it) && why[it] == null }))
     }
 
     // --- movies and shows together ------------------------------------------------------------------

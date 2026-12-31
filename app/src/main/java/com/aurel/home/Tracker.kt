@@ -47,7 +47,7 @@ abstract class Tracker(
 
     /** What a backup needs to monitor the same titles on another phone. */
     fun backup(): JSONObject = JSONObject()
-        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "next", "tries", "last", "lastAt", "since", "up") }))
+        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush") }))
         .put("lists", JSONArray(store.peek().objects("lists").map { JSONObject(it.toString()).put("syncedAt", 0) }))
         .put("blocklist", store.peek().optJSONArray("blocklist") ?: JSONArray())
 
@@ -64,21 +64,21 @@ abstract class Tracker(
 
     // --- rules ------------------------------------------------------------------------------
 
-    protected fun rules(t: JSONObject?): SeriesCore.Rules {
-        val o = t?.optJSONObject("override")
-        return SeriesCore.Override(
-            o?.optInt("maxRes", -1)?.takeIf { it >= 0 }, o?.optInt("cutoff", -1)?.takeIf { it >= 0 },
-            if (o?.has("upgrade") == true) o.optBoolean("upgrade") else null,
-        ).apply(engine.rules(type))
+    /** The settings, with the title's own choice of releases when it has one. */
+    protected fun rules(t: JSONObject): SeriesCore.Rules {
+        val r = cfg.rules(type)
+        return ownChoice(t, r.choice)?.let { r.copy(choice = it) } ?: r
     }
 
-    protected fun overrideJson(t: JSONObject): JSONObject {
-        val o = t.optJSONObject("override") ?: JSONObject()
-        return JSONObject().put("maxResolution", o.optInt("maxRes", -1)).put("cutoff", o.optInt("cutoff", -1))
-            .put("upgrade", if (o.has("upgrade")) (if (o.optBoolean("upgrade")) 1 else 0) else -1)
-    }
+    private fun ownChoice(t: JSONObject, base: PickCore.Choice): PickCore.Choice? =
+        t.optJSONObject("pick")?.let(PickCore::parse) ?: t.optJSONObject("override")?.takeIf { it.length() > 0 }?.let { PickCore.withOld(base, it) }
 
-    protected fun rulesJson(r: SeriesCore.Rules): JSONObject = JSONObject().put("maxResolution", r.maxResolution).put("cutoff", r.cutoff).put("upgrade", r.upgrade)
+    /** What the title's own screen needs of its choice. */
+    protected fun JSONObject.withChoice(t: JSONObject, rules: SeriesCore.Rules): JSONObject = put("pick", rules.choice.json()).put("own", t.has("pick") || (t.optJSONObject("override")?.length() ?: 0) > 0)
+
+    /** Why the last search of [e] (a movie or an episode) took nothing, for the screens. */
+    protected fun JSONObject.withState(e: JSONObject): JSONObject = put("last", e.text("last") ?: JSONObject.NULL).put("next", e.optLong("next")).put("tries", e.optInt("tries"))
+        .put("why", e.text("why") ?: JSONObject.NULL).put("holdUntil", e.optLong("holdUntil")).put("holdFor", e.optString("holdFor"))
 
     /** The running (or not yet filed) downloads of one title. */
     protected fun running(id: String): List<JSONObject> = engine.requestsSnapshot()
@@ -127,16 +127,29 @@ abstract class Tracker(
     /** Whether downloads can start now. */
     protected fun canDownload(): Boolean = engine.downloader.running()
 
-    /** What a search ended with. */
-    protected class Outcome(val last: String, val counted: Boolean, val release: String? = null)
+    /**
+     * What a search ended with. [counted]: it says something about the releases there are. "waiting" has the time it waits
+     * until and what it found; "unsuitable" has the most common reason.
+     */
+    protected class Outcome(val last: String, val counted: Boolean, val release: String? = null, val until: Long = 0, val found: String? = null, val why: String? = null)
 
-    /** Looks for the best acceptable release and starts it. */
-    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: Boolean): Outcome {
+    /**
+     * Looks for the best acceptable release and starts it. When something better than what is out may still come
+     * ([PickCore.holdUntil]), it waits instead; [firstSeen] is when it began to (0: not yet), and null means the user asked for it now.
+     */
+    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: Boolean, released: Long?, firstSeen: Long?): Outcome {
         val found = stremio.streams(type, videoId, background = true)
         if (found.addons == 0) return Outcome("noaddon", false)
         if (found.streams.isEmpty() && found.failed.size == found.addons) return Outcome("offline", false)
-        val best = SeriesCore.acceptable(found.streams, rules(t), blocked(t.optString("id")), haveScore, pack).firstOrNull { it.seeders != 0 }
-            ?: return Outcome(if (found.streams.isEmpty()) "none" else "unsuitable", true)
+        val rules = rules(t); val blocked = blocked(t.optString("id"))
+        val best = SeriesCore.acceptable(found.streams, rules, blocked, haveScore, pack).firstOrNull { it.seeders != 0 }
+            ?: return if (found.streams.isEmpty()) Outcome("none", true) else Outcome("unsuitable", true,
+                why = found.streams.mapNotNull { SeriesCore.refusal(it, rules, blocked, haveScore, pack) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.key)
+        if (haveScore == null && firstSeen != null) {
+            val now = System.currentTimeMillis()
+            val until = PickCore.holdUntil(rules.choice, best.quality, if (firstSeen > 0) firstSeen else now, released, type == "movie", now)
+            if (until > 0) return Outcome("waiting", false, until = until, found = best.quality.label)
+        }
         body.put("type", type).put("id", t.optString("id")).put("name", t.optString("name")).put("year", t.optInt("year", 0))
             .put("poster", t.optString("poster")).put("pack", pack).put("auto", true)
         return try {
@@ -146,6 +159,18 @@ abstract class Tracker(
             // "Already downloading", "client not running" and "no space" are not the release's fault.
             Outcome(if (e.status == 409) "busy" else if (e.status == 507) "nospace" else "error", e.status != 409)
         }
+    }
+
+    /** Keeps the outcome with a movie or an episode. The wait begins once: a download that failed after it does not start another. */
+    protected fun JSONObject.keep(r: Outcome, now: Long) {
+        put("last", r.last).put("lastAt", now)
+        if (r.why != null) put("why", r.why) else remove("why")
+        if (r.last == "waiting") {
+            if (optLong("holdAt") == 0L) put("holdAt", now)
+            put("holdUntil", r.until).put("holdFor", r.found.orEmpty())
+        } else drop("holdUntil", "holdFor")
+        // Asked for now, and answered: the next search is an ordinary one.
+        if (r.counted || r.last == "grabbed" || r.last == "busy") remove("rush")
     }
 
     // --- blocklist ---------------------------------------------------------------------------------
@@ -203,10 +228,11 @@ abstract class Tracker(
     fun set(id: String, b: JSONObject): Boolean = edit { root ->
         val t = root.find(id) ?: return@edit false
         if (b.has("monitored")) t.put("monitored", b.getBoolean("monitored"))
-        val o = t.optJSONObject("override") ?: JSONObject().also { t.put("override", it) }
-        if (b.has("maxResolution")) if (b.getInt("maxResolution") < 0) o.remove("maxRes") else o.put("maxRes", b.getInt("maxResolution"))
-        if (b.has("cutoff")) if (b.getInt("cutoff") < 0) o.remove("cutoff") else o.put("cutoff", b.getInt("cutoff"))
-        if (b.has("upgrade")) when (b.getInt("upgrade")) { 1 -> o.put("upgrade", true); 0 -> o.put("upgrade", false); else -> o.remove("upgrade") }
+        // The title's own choice of releases; null follows the settings again.
+        if (b.has("pick")) {
+            t.drop("override", "pick")
+            b.optJSONObject("pick")?.let { t.put("pick", PickCore.parse(it).json()) }
+        }
         change(t, b)
         if (b.optBoolean("monitored")) t.put("checkedAt", 0)
         kick = true; true

@@ -263,12 +263,10 @@ object StremioCore {
         )
     }
 
-    /** What the user wants in, or out of, a release besides its resolution and size. */
+    /** What the user wants in, or out of, a release besides its resolution, codec and size. */
     data class Taste(
         /** Words that rule a release out, and words that put it first; matched as whole words, case ignored. */
         val blocked: List<String> = emptyList(), val preferred: List<String> = emptyList(),
-        /** "any", "hevc" (first when there is one: smaller files) or "avc" (never HEVC or AV1: older players). */
-        val codec: String = "any",
         val noHdr: Boolean = false,
         /** No releases that name a dubbing language, unless they also carry the original one ("MULTI"). */
         val originalOnly: Boolean = false,
@@ -276,18 +274,19 @@ object StremioCore {
         private fun words(s: Stream) = " " + MediaNameCore.spaced("${s.release} ${s.name} ${s.title}").lowercase(Locale.ROOT).replace(NOT_WORD, " ") + " "
         private fun String.has(word: String) = contains(" " + word.lowercase(Locale.ROOT).replace(NOT_WORD, " ").trim() + " ")
 
-        fun allows(s: Stream): Boolean {
-            if (noHdr && s.quality.hdr) return false
-            if (codec == "avc" && s.quality.codec in setOf("x265", "AV1")) return false
-            if (originalOnly) MediaNameCore.parse(s.release).languages.let { l -> if ("multi" !in l && l.any { it in DUBS }) return false }
-            if (blocked.isEmpty()) return true
+        /** Why the user does not want [s], or null. */
+        fun refusal(s: Stream): PickCore.Refusal? {
+            if (noHdr && s.quality.hdr) return PickCore.Refusal.HDR
+            if (originalOnly) MediaNameCore.parse(s.release).languages.let { l -> if ("multi" !in l && l.any { it in DUBS }) return PickCore.Refusal.DUBBED }
+            if (blocked.isEmpty()) return null
             val w = words(s)
-            return blocked.none { w.has(it) }
+            return if (blocked.any { w.has(it) }) PickCore.Refusal.WORD else null
         }
 
         fun bonus(s: Stream): Int {
-            val w = if (preferred.isEmpty()) "" else words(s)
-            return (if (codec == "hevc" && s.quality.codec == "x265") 45 else 0) + minOf(2, preferred.count { w.has(it) }) * 60
+            if (preferred.isEmpty()) return 0
+            val w = words(s)
+            return minOf(2, preferred.count { w.has(it) }) * 60
         }
 
         companion object {
@@ -299,27 +298,38 @@ object StremioCore {
         }
     }
 
-    data class Prefs(val maxResolution: Int = 1080, val maxSizeGb: Double = 0.0, val torrentOnly: Boolean = false, val taste: Taste = Taste()) {
-        /** Whether the user's settings allow [s]: never a camera recording, nothing over a limit. */
-        fun fits(s: Stream) = s.quality.source != "CAM" &&
-            (maxResolution <= 0 || s.quality.resolution <= maxResolution) &&
-            (maxSizeGb <= 0 || s.sizeBytes == null || s.sizeBytes <= maxSizeGb * (1L shl 30)) && taste.allows(s)
+    data class Prefs(val choice: PickCore.Choice = PickCore.Choice(), val torrentOnly: Boolean = false, val taste: Taste = Taste()) {
+        /** Why the user's settings do not allow [s], or null: never a camera recording, nothing left out, nothing over the limit. */
+        fun refusal(s: Stream): PickCore.Refusal? = when {
+            s.quality.source == "CAM" -> PickCore.Refusal.CAMERA
+            choice.rank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.RESOLUTION
+            choice.codecRank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.CODEC
+            choice.maxGb > 0 && s.sizeBytes != null && s.sizeBytes > choice.maxGb * (1L shl 30) -> PickCore.Refusal.SIZE
+            else -> taste.refusal(s)
+        }
     }
 
     /**
-     * Best first: what the settings do not allow goes last (a screen still shows it), dead torrents after
-     * live ones, then by quality and the user's preferences, with seeders as the tie-breaker.
+     * Best first: what the settings do not allow goes last, by its quality alone (a screen still shows it), and dead torrents after live ones.
+     * Then the user's order: the resolution, and within one the codec, after which the words, the source and the
+     * seeders decide. A release that hardly anyone shares goes behind the others of its resolution.
      */
     fun rank(streams: List<Stream>, prefs: Prefs): List<Stream> {
         class Ranked(val s: Stream, val fits: Boolean, val score: Int)
         fun seedScore(s: Stream) = when (val n = s.seeders) { null -> 0; 0 -> -400; else -> minOf(60, (Math.log10(n.toDouble() + 1) * 25).toInt()) }
+        val c = prefs.choice
         return streams.asSequence().filter { !prefs.torrentOnly || it.torrent }.distinctBy { it.infoHash?.let { h -> "$h:${it.fileIdx}" } ?: it.url }
-            .map { Ranked(it, prefs.fits(it), it.quality.score + seedScore(it) + prefs.taste.bonus(it)) }
+            .map { Ranked(it, prefs.refusal(it) == null, it.quality.score + seedScore(it) + prefs.taste.bonus(it) + if (c.fixedFirst && it.quality.proper) FIXED else 0) }
             .sortedWith(
                 compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
+                    .thenBy { if (it.fits) c.rank(it.s.quality) else 0 }.thenBy { if (it.s.seeders in 1..THIN) 1 else 0 }.thenBy { if (it.fits) c.codecRank(it.s.quality) else 0 }
                     .thenByDescending { it.score }.thenByDescending { it.s.seeders ?: 0 }
             ).map { it.s }.toList()
     }
+
+    /** More than any difference of source and seeders. */
+    private const val FIXED = 200
+    private const val THIN = 2
 
     /** "tt0944947:1:2" for an episode, "tt0133093" for a movie. */
     fun videoId(id: String, season: Int?, episode: Int?) = if (season != null && episode != null) "$id:$season:$episode" else id

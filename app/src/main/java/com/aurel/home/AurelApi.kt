@@ -138,7 +138,8 @@ class AurelApi(private val backend: AurelBackend, private val accounts: ServerAc
             .put("year", b.optString("year").take(4).toIntOrNull() ?: 0).put("monitor", mode))
         if (type == "movie") backend.call("POST", "movies/set", body = JSONObject().put("id", id).put("monitored", true))
         for (season in picked) backend.call("POST", "series/monitor", body = JSONObject().put("id", id).put("season", season).put("on", true))
-        if (!b.optBoolean("quiet")) runCatching { backend.call("POST", "${tracker(type)}/search", body = JSONObject().put("id", id)) }
+        // Asked for, not "now": what the settings wait for is still waited for.
+        if (!b.optBoolean("quiet")) runCatching { backend.call("POST", "${tracker(type)}/search", body = JSONObject().put("id", id).put("patient", true)) }
         return done().put("id", 1).put("state", "wanted")
     }
 

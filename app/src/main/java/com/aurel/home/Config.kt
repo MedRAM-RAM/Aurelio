@@ -101,6 +101,8 @@ class Config(ctx: Context) {
 
     fun restore(values: Map<String, Any>) {
         val e = prefs.edit()
+        // A backup of 1.1.2 or older holds the settings these replaced: they are read from those again.
+        if (values.keys.none { it in PICK_KEYS } && values.keys.any { it in OLD_PICK_KEYS }) PICK_KEYS.forEach(e::remove)
         for ((k, v) in values) when (v) {
             is Boolean -> e.putBoolean(k, v)
             is Int -> e.putInt(k, v)
@@ -170,20 +172,21 @@ class Config(ctx: Context) {
         get() = prefs.getString("subtitle_langs", "")!!
         set(v) = prefs.edit().putString("subtitle_langs", v).apply()
 
-    /** Discover: the largest resolution picked on its own (0: no limit). */
-    var streamMaxResolution: Int
-        get() = prefs.getInt("stream_max_res", 1080)
-        set(v) = prefs.edit().putInt("stream_max_res", v).apply()
+    /** Which releases are taken for [type] ("movie" or "series"), in the user's order. */
+    fun choice(type: String): PickCore.Choice = PickCore.parse(prefs.getString(pickKey(type), null)) ?: oldChoice(type)
+    fun setChoice(type: String, c: PickCore.Choice) = prefs.edit().putString(pickKey(type), c.json().toString()).apply()
+    private fun pickKey(type: String) = if (type == "series") "pick_series" else "pick_movie"
 
-    /** Discover: the largest download picked on its own, in GB (0: no limit). */
-    var streamMaxSizeGb: Int
-        get() = prefs.getInt("stream_max_gb", 0)
-        set(v) = prefs.edit().putInt("stream_max_gb", v).apply()
+    /** What 1.1.2 and older kept: one set of limits for both, but the size. */
+    private fun oldChoice(type: String): PickCore.Choice {
+        val gb = prefs.getInt("stream_max_gb", 0)
+        return PickCore.fromOld(prefs.getInt("stream_max_res", 1080), if (type == "series") prefs.getInt("episode_max_gb", gb) else gb,
+            prefs.getString("release_codec", "any")!!, prefs.getBoolean("series_upgrade", true), prefs.getInt("series_cutoff", 1080))
+    }
 
-    /** The largest episode picked on its own, in GB (0: no limit); until it is set, the limit for movies counts. */
-    var episodeMaxSizeGb: Int
-        get() = prefs.getInt("episode_max_gb", streamMaxSizeGb)
-        set(v) = prefs.edit().putInt("episode_max_gb", v).apply()
+    /** Everything the settings say about the releases of [type]. */
+    fun rules(type: String) = SeriesCore.Rules(choice(type), seriesMinSeeders, false, seriesPacks, seriesPackMinSeeders,
+        StremioCore.Taste(StremioCore.Taste.parse(releaseBlocked), StremioCore.Taste.parse(releasePreferred), releaseNoHdr, releaseOriginal))
 
     /** Words that rule a release out, and words that put it first, comma-separated (see [StremioCore.Taste]). */
     var releaseBlocked: String
@@ -193,11 +196,6 @@ class Config(ctx: Context) {
     var releasePreferred: String
         get() = prefs.getString("release_preferred", "")!!
         set(v) = prefs.edit().putString("release_preferred", v).apply()
-
-    /** "any", "hevc" (first when there is one) or "avc" (never HEVC or AV1). */
-    var releaseCodec: String
-        get() = prefs.getString("release_codec", "any")!!.takeIf { it in setOf("any", "hevc", "avc") } ?: "any"
-        set(v) = prefs.edit().putString("release_codec", v).apply()
 
     var releaseNoHdr: Boolean
         get() = prefs.getBoolean("release_no_hdr", false)
@@ -272,20 +270,10 @@ class Config(ctx: Context) {
         get() = prefs.getInt("series_pack_min_seeders", 10)
         set(v) = prefs.edit().putInt("series_pack_min_seeders", v).apply()
 
-    /** Monitored titles: the resolution after which a file is not upgraded any more (0: never upgrade). */
-    var seriesCutoff: Int
-        get() = prefs.getInt("series_cutoff", 1080)
-        set(v) = prefs.edit().putInt("series_cutoff", v).apply()
-
     /** Monitored titles: releases with fewer seeders than this are skipped. */
     var seriesMinSeeders: Int
         get() = prefs.getInt("series_min_seeders", 1)
         set(v) = prefs.edit().putInt("series_min_seeders", v).apply()
-
-    /** Monitored titles: replace a file below the cutoff when a better release appears. */
-    var seriesUpgrade: Boolean
-        get() = prefs.getBoolean("series_upgrade", true)
-        set(v) = prefs.edit().putBoolean("series_upgrade", v).apply()
 
     /** Monitored titles: a download that moved nothing for this many hours failed. */
     var seriesStallHours: Int
@@ -304,4 +292,9 @@ class Config(ctx: Context) {
 
     /** The media folder picked before 1.4.0, or null. */
     val oldMediaFolder: String? get() = prefs.getString("storage.Media", null)
+
+    private companion object {
+        val PICK_KEYS = listOf("pick_movie", "pick_series")
+        val OLD_PICK_KEYS = setOf("stream_max_res", "stream_max_gb", "episode_max_gb", "release_codec", "series_upgrade", "series_cutoff")
+    }
 }

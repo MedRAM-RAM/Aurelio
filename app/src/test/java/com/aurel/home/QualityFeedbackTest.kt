@@ -13,6 +13,7 @@ class QualityFeedbackTest {
         assertEquals(2160, QualityCore.suggest(2160, 50 * gb).resolution)
         assertEquals(480, QualityCore.suggest(480, 50 * gb).resolution)
         assertTrue(QualityCore.suggest(1080, 30 * gb).maxGb == 4)
+        assertEquals(listOf(1, 1, 2, 0), listOf(8, 30, 100, 500).map { QualityCore.suggest(1080, it * gb).episodeGb })
     }
 
     @Test fun feedbackLinkCarriesDeviceDetails() {

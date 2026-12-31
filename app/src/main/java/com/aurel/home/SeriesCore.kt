@@ -120,14 +120,10 @@ object SeriesCore {
             eps.size >= minEpisodes && eps.all { aired(it, now) && it.key in monitored && it.key !in have && it.key !in active }
         }.keys.sorted()
 
-    /** What the user's settings (or the series' own) allow. [maxResolution] / [maxSizeGb] 0: no limit. */
+    /** What the user's settings (or the title's own [choice]) allow. */
     data class Rules(
-        val maxResolution: Int = 1080,
-        val maxSizeGb: Double = 0.0,
-        /** Once a file has this resolution, nothing better is looked for. */
-        val cutoff: Int = 1080,
+        val choice: PickCore.Choice = PickCore.Choice(),
         val minSeeders: Int = 1,
-        val upgrade: Boolean = true,
         val torrentOnly: Boolean = false,
         /** Search a whole aired season as one pack first. */
         val packs: Boolean = true,
@@ -135,38 +131,29 @@ object SeriesCore {
         val packMinSeeders: Int = 10,
         val taste: StremioCore.Taste = StremioCore.Taste(),
     ) {
-        val prefs get() = StremioCore.Prefs(maxResolution, maxSizeGb, torrentOnly, taste)
-    }
-
-    /** Per-series overrides of [Rules]; null follows the settings. */
-    data class Override(val maxResolution: Int? = null, val cutoff: Int? = null, val upgrade: Boolean? = null) {
-        fun apply(r: Rules) = r.copy(
-            maxResolution = maxResolution ?: r.maxResolution, cutoff = cutoff ?: r.cutoff, upgrade = upgrade ?: r.upgrade,
-        ).let { if (it.maxResolution in 1 until it.cutoff) it.copy(cutoff = it.maxResolution) else it }
+        val prefs get() = StremioCore.Prefs(choice, torrentOnly, taste)
     }
 
     /**
-     * The releases that may be grabbed, best first. Nothing from a camera, nothing above the size or
-     * resolution limit, nothing without seeders, nothing on the blocklist (hashes, lower case).
-     * With [haveScore] only a release that is better than the file in the library qualifies.
+     * Why [s] may not be grabbed, or null: what the settings refuse, too few seeders, on the blocklist (hashes, lower
+     * case), or, with [haveScore], not better than the file in the library.
      */
-    fun acceptable(streams: List<StremioCore.Stream>, rules: Rules, blocked: Set<String>, haveScore: Int? = null, packOnly: Boolean = false): List<StremioCore.Stream> =
-        StremioCore.rank(streams, rules.prefs).filter { s ->
-            rules.prefs.fits(s) &&
-                (if (packOnly) s.seeders != null && s.seeders >= rules.packMinSeeders else s.seeders == null || s.seeders >= rules.minSeeders) &&
-                (s.infoHash == null || s.infoHash.lowercase() !in blocked) &&
-                (!packOnly || s.seasonPack) &&
-                // A whole-season torrent without a file index would be filed as one episode, whatever its files are.
-                (packOnly || !(s.torrent && s.seasonPack && s.fileIdx == null)) &&
-                (haveScore == null || s.quality.score > haveScore)
+    fun refusal(s: StremioCore.Stream, rules: Rules, blocked: Set<String> = emptySet(), haveScore: Int? = null, packOnly: Boolean = false): PickCore.Refusal? =
+        rules.prefs.refusal(s) ?: when {
+            if (packOnly) s.seeders == null || s.seeders < rules.packMinSeeders else s.seeders != null && s.seeders < rules.minSeeders -> PickCore.Refusal.SEEDERS
+            s.infoHash != null && s.infoHash.lowercase() in blocked -> PickCore.Refusal.BLOCKED
+            // A whole-season torrent without a file index would be filed as one episode, whatever its files are.
+            if (packOnly) !s.seasonPack else s.torrent && s.seasonPack && s.fileIdx == null -> PickCore.Refusal.WHOLE_SEASON
+            haveScore != null && !rules.choice.beats(s.quality, haveScore) -> PickCore.Refusal.NOT_BETTER
+            else -> null
         }
 
-    /** A file in the library below the cutoff may be replaced by a better release. */
-    fun needsUpgrade(haveScore: Int?, rules: Rules): Boolean {
-        if (!rules.upgrade || haveScore == null || rules.cutoff <= 0) return false
-        // The cutoff is a resolution: any source at or above it is good enough.
-        return haveScore < MediaNameCore.Quality(resolution = rules.cutoff).score
-    }
+    /** The releases that may be grabbed, best first. */
+    fun acceptable(streams: List<StremioCore.Stream>, rules: Rules, blocked: Set<String>, haveScore: Int? = null, packOnly: Boolean = false): List<StremioCore.Stream> =
+        StremioCore.rank(streams, rules.prefs).filter { refusal(it, rules, blocked, haveScore, packOnly) == null }
+
+    /** A file in the library below the user's goal may be replaced by a better release. */
+    fun needsUpgrade(haveScore: Int?, rules: Rules): Boolean = rules.choice.needsUpgrade(haveScore)
 
     /** Upgrades are only worth searching soon after an episode aired: that is when better releases appear. */
     fun upgradeWindow(e: Episode, now: Long) = e.released != null && now - e.released < 14 * DAY

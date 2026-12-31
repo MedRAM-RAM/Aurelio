@@ -23,7 +23,7 @@ enum class Icon {
     Layers, Phone, Contrast, Clock, Dock, Keypad, Info, Warning, Alert, Server, Plug, Stop, Play,
     Eye, Bell, Nodes, Swatch, Mic, MicOff, VolumeUp, VolumeDown, VolumeMute, Pause, Next, Previous,
     Screenshot, Paste, Undo, Redo, Light, Mouse, Keyboard, Music, Heart, Search, Minus,
-    Video, Image, Mail, Chat, Calendar, Bookmark, Flag, Pin, Edit, Link, Code, Gamepad, Headphones, Sun, Moon, Cart, Gift, Star;
+    Video, Image, Mail, Chat, Calendar, Bookmark, Flag, Pin, Edit, Link, Code, Gamepad, Headphones, Sun, Moon, Cart, Gift, Star, Grip;
 
     private val parts: Pair<Path, Path?> by lazy { build(this) }
     val stroke: Path get() = parts.first
@@ -211,6 +211,7 @@ enum class Icon {
                     p.moveTo(6f, 16.5f); p.lineTo(6f, 11f); p.cubicTo(6f, 7.5f, 8.7f, 5f, 12f, 5f); p.cubicTo(15.3f, 5f, 18f, 7.5f, 18f, 11f)
                     p.lineTo(18f, 16.5f); p.lineTo(19.5f, 18f); p.lineTo(4.5f, 18f); p.close(); line(10f, 21f, 14f, 21f); line(12f, 3f, 12f, 5f)
                 }
+                Grip -> { line(6f, 9.5f, 18f, 9.5f); line(6f, 14.5f, 18f, 14.5f) }
                 Nodes -> {
                     circle(12f, 5f, 2.2f); circle(5f, 18f, 2.2f); circle(19f, 18f, 2.2f)
                     line(10.9f, 6.9f, 6.1f, 16.1f); line(13.1f, 6.9f, 17.9f, 16.1f); line(7.2f, 18f, 16.8f, 18f)

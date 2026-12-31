@@ -86,7 +86,7 @@ class SeriesCoreTest {
 
     private fun s(hash: Char, title: String, seeders: Int?) = """{"name":"Torrentio","title":"$title ${if (seeders != null) "👤 $seeders" else ""} 💾 1.4 GB","infoHash":"${hash.toString().repeat(40)}"}"""
 
-    private val rules = SeriesCore.Rules(maxResolution = 1080, maxSizeGb = 0.0, cutoff = 1080, minSeeders = 2)
+    private val rules = SeriesCore.Rules(PickCore.Choice(cutoff = 1080), minSeeders = 2)
 
     @Test fun picksTheBestReleaseThatFitsTheSettings() {
         val found = streams(
@@ -108,7 +108,7 @@ class SeriesCoreTest {
     @Test fun sizeLimitAndPacks() {
         val found = streams(s('a', "Show.S01.1080p.WEB-DL", 40), s('b', "Show.S01E02.1080p.WEB-DL", 40))
         assertEquals(listOf('a'), SeriesCore.acceptable(found, rules, emptySet(), packOnly = true).map { it.infoHash!![0] })
-        assertTrue(SeriesCore.acceptable(found, rules.copy(maxSizeGb = 1.0), emptySet()).isEmpty())
+        assertTrue(SeriesCore.acceptable(found, rules.copy(choice = PickCore.Choice(maxGb = 1)), emptySet()).isEmpty())
     }
 
     @Test fun aWholeSeasonTorrentWithoutAFileIndexIsNotTakenForOneEpisode() {
@@ -138,19 +138,19 @@ class SeriesCoreTest {
     }
 
     @Test fun upgradesStopAtTheCutoff() {
-        val r = rules.copy(cutoff = 1080)
+        val r = rules
         assertTrue(SeriesCore.needsUpgrade(MediaNameCore.Quality(resolution = 720, source = "BluRay").score, r))
         assertFalse(SeriesCore.needsUpgrade(MediaNameCore.Quality(resolution = 1080, source = "HDTV").score, r))
         assertFalse(SeriesCore.needsUpgrade(MediaNameCore.Quality(resolution = 2160).score, r))
         assertFalse("unknown quality", SeriesCore.needsUpgrade(null, r))
-        assertFalse("upgrades off", SeriesCore.needsUpgrade(100, r.copy(upgrade = false)))
-        assertFalse("no cutoff", SeriesCore.needsUpgrade(100, r.copy(cutoff = 0)))
+        assertFalse("upgrades off", SeriesCore.needsUpgrade(100, r.copy(choice = PickCore.Choice(upgrade = false))))
+        assertFalse("no cutoff", SeriesCore.needsUpgrade(100, r.copy(choice = PickCore.fromOld(1080, 0, "any", true, 0))))
     }
 
     @Test fun aSeriesCanOverrideTheSettingsButNeverAskForAboveTheMaximum() {
-        val o = SeriesCore.Override(maxResolution = 720, upgrade = false).apply(rules)
-        assertEquals(720, o.maxResolution); assertEquals("cutoff is capped by the maximum", 720, o.cutoff); assertFalse(o.upgrade)
-        assertEquals(rules, SeriesCore.Override().apply(rules))
+        val o = PickCore.withOld(rules.choice, JSONObject("""{"maxRes":720,"upgrade":false}"""))
+        assertEquals(720, o.resolutions.max()); assertEquals("cutoff is capped by the maximum", 720, o.goal); assertFalse(o.upgrade)
+        assertEquals(rules.choice, PickCore.withOld(rules.choice, JSONObject()))
     }
 
     @Test fun upgradesAreOnlyLookedForSoonAfterAiring() {
