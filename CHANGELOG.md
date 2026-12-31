@@ -1,3 +1,8 @@
+# YtsTor 1.1.32 | Android 9+ · ARM64
+
+- A whole season in one download is now named after the season, not after one of its episodes. A download already in the list gets its proper name too.
+- The speed line under a download reads in the right order in Arabic, with the time left and the number of connections translated.
+
 # YtsTor 1.1.31 | Android 9+ · ARM64
 
 - A season that has finished airing now comes as one download. Before, the app often didn't recognise the season among the results or found it too thinly shared, and started its episodes one by one, two at a time.

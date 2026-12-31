@@ -92,3 +92,7 @@ fun requestState(state: String): Pair<Tone, Int> = when (state) {
 fun holdText(reason: String): Int = when (reason) {
     HoldCore.WIFI -> R.string.hold_wifi; HoldCore.BATTERY -> R.string.hold_battery; else -> R.string.hold_heat
 }
+
+/** The time left, in the app's language. */
+fun Context.etaText(seconds: Long): String = DownloadsCore.etaText(seconds,
+    DownloadsCore.Units(getString(R.string.dl_unit_s), getString(R.string.dl_unit_min), getString(R.string.dl_unit_h), getString(R.string.dl_unit_d)))

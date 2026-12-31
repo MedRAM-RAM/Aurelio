@@ -188,7 +188,11 @@ class DownloadsActivity : MobileActivity() {
         v.addView(meter, design.lp(-1, design.dp(6), top = Space.SM, end = Space.MD))
         val line = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         v.addView(line, design.lp(top = Space.SM, end = Space.MD))
-        val rate = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { maxLines = 1 }
+        val rate = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply {
+            maxLines = 1
+            // All its Arabic sits inside isolated parts, so the line cannot tell its direction from its own text.
+            textDirection = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+        }
         v.addView(rate, design.lp(top = Space.XXS, end = Space.MD))
         val row = Row(i.id, v, icon, name, meter, line, rate, toggle, i)
         v.setOnClickListener { startActivity(Intent(this, DownloadActivity::class.java).putExtra("client", row.item.client).putExtra("key", row.item.key)) }
@@ -211,12 +215,12 @@ class DownloadsActivity : MobileActivity() {
         r.meter.setValue(i.fraction.toFloat())
         val sizeText = if (i.size > 0) getString(R.string.dl_of, DownloadsCore.sizeText(i.done), DownloadsCore.sizeText(i.size)) else DownloadsCore.sizeText(i.done)
         r.line.setTextIfChanged((if (i.state == State.ERROR && !i.error.isNullOrEmpty()) "${stateLabel(i.state)}: ${i.error}" else "${stateLabel(i.state)} · ${i.percent}%") + (if (i.state != State.ERROR) " · $sizeText" else ""))
-        val speed = buildList {
+        val speed = DownloadsCore.joinParts(buildList {
             if (i.downSpeed > 0) add("↓ ${DownloadsCore.speedText(i.downSpeed)}")
             if (i.upSpeed > 0) add("↑ ${DownloadsCore.speedText(i.upSpeed)}")
-            DownloadsCore.etaText(i.eta).takeIf { it.isNotEmpty() && i.state == State.ACTIVE }?.let { add(it) }
-            if (i.kind == Kind.TORRENT && i.connections > 0 && i.running) add("${i.connections} ${getString(R.string.dl_connections_n).lowercase()}")
-        }.joinToString("  ·  ")
+            etaText(i.eta).takeIf { it.isNotEmpty() && i.state == State.ACTIVE }?.let { add(it) }
+            if (i.kind == Kind.TORRENT && i.connections > 0 && i.running) add(resources.getQuantityString(R.plurals.dl_connections_count, i.connections, i.connections))
+        })
         r.rate.setVisibleIfChanged(speed.isNotEmpty()); r.rate.setTextIfChanged(speed)
         val canToggle = i.state != State.COMPLETE && i.state != State.ERROR
         r.toggle.setVisibleIfChanged(canToggle)

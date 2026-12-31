@@ -97,7 +97,7 @@ class DownloadActivity : MobileActivity() {
         percent.setTextIfChanged("${i.percent}%")
         meter.setColors(p.surfaceHighest, when (i.state) { State.ERROR -> p.error; State.COMPLETE, State.SEEDING -> p.success; State.PAUSED, State.WAITING -> p.outline; else -> p.primary })
         meter.setValue(i.fraction.toFloat())
-        stateLine.setTextIfChanged(stateLabel(i.state) + (DownloadsCore.etaText(i.eta).takeIf { it.isNotEmpty() && i.state == State.ACTIVE }?.let { "  ·  $it" } ?: ""))
+        stateLine.setTextIfChanged(stateLabel(i.state) + (etaText(i.eta).takeIf { it.isNotEmpty() && i.state == State.ACTIVE }?.let { "  ·  $it" } ?: ""))
         // The buttons and the file list only change when the state or the files do, so touches are never lost to a redraw.
         val d = details
         val signature = "${i.state}|${i.kind}|${d?.files?.size}|${d?.trackers?.size}|${d?.sources?.size}|${i.link != null}"
@@ -118,7 +118,7 @@ class DownloadActivity : MobileActivity() {
         line(Icon.Storage, getString(R.string.dl_size), if (i.size > 0) DownloadsCore.sizeText(i.size) else null)
         line(Icon.Download, getString(R.string.dl_downloaded), DownloadsCore.sizeText(i.done))
         if (i.running) line(Icon.Bolt, getString(R.string.dl_speed), "↓ ${DownloadsCore.speedText(i.downSpeed)}  ↑ ${DownloadsCore.speedText(i.upSpeed)}")
-        line(Icon.Clock, getString(R.string.dl_eta), DownloadsCore.etaText(i.eta).takeIf { i.state == State.ACTIVE })
+        line(Icon.Clock, getString(R.string.dl_eta), etaText(i.eta).takeIf { i.state == State.ACTIVE })
         if (i.kind == Kind.TORRENT) {
             line(Icon.Nodes, getString(R.string.dl_connections_n), if (i.running) (d?.connections ?: i.connections).toString() else null)
             line(Icon.Network, getString(R.string.dl_seeds), if (i.running) (d?.seeds ?: i.seeders).toString() else null)

@@ -450,6 +450,14 @@
     <string name="dl_speed">Speed</string>
     <string name="dl_eta">Time left</string>
     <string name="dl_connections_n">Connections</string>
+    <string name="dl_unit_s">s</string>
+    <string name="dl_unit_min">min</string>
+    <string name="dl_unit_h">h</string>
+    <string name="dl_unit_d">d</string>
+    <plurals name="dl_connections_count">
+        <item quantity="one">%1$d connection</item>
+        <item quantity="other">%1$d connections</item>
+    </plurals>
     <string name="dl_seeds">Seeds</string>
     <string name="dl_folder_label">Folder</string>
     <string name="dl_error_label">Error</string>
