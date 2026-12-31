@@ -23,6 +23,8 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   imitate any other media server. `AurelApi` answers `/yts/k/<key>/aurel/api` as Aurel Server does, level 4
   (`radarr`/`sonarr` there mean the movie and show trackers); `ServerHost` is the Android side; `PlayerProvider` links
   Aurel Player on the same phone (checked by signature). The other way in is the Stremio addon (`LibraryAddon`).
+- Ports 8097 and 7070 are only the first ones tried (`PortsCore`): Aurel Server uses them too, so the ports in use are `Config.linkPort`
+  and `addonPort`. A player may ask to be let in (`v1/pair`, `PairDesk`); only the owner's tap on this phone allows it.
 - The protocol's client is `Yts.kt` in AurelPlayer: change the two together and raise `LinkServer.PROTOCOL` when a call changes. Protocol 2 has pairing (`PairCore`): a player asks with `POST /yts/v1/pair`, the owner allows its six digits, and `GET /yts/v1/pair/<secret>` then gives the link's key. Nobody is let in without that tap.
   A list never opens files (`ServerDeck.known`); `ServerHost.warm` reads new ones in the background (`server/probes.json`).
 - Subtitles leave through `FileServe.subtitle` (`SubtitleText`: always UTF-8, srt to vtt when asked).
@@ -55,4 +57,5 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 
 ## Checks
 - `./gradlew testDebugUnitTest lintDebug`.
-- Releases are `debug-<version>`, signed with the debug key in the repository; `main` publishes them, other branches with `[debug]` in the commit message.
+- Releases are `debug-<version>`, signed with the debug key in the repository. A push to `main` publishes the version in
+  `build.gradle.kts`; a push to another branch publishes it only when it is a beta number (1.1.21).
