@@ -104,4 +104,28 @@ class DownloaderTest {
         waitFor("the files go", 10) { !File(media, "pack/b.mkv").exists() }
         d.stop()
     }
+
+    /** The first tracker answers and knows nobody: the others must still be asked. */
+    @Test fun everyTrackerIsAskedNotOnlyTheFirstThatAnswers() {
+        val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+        val trackers = (1..4).map { n ->
+            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+                executor = Executors.newCachedThreadPool()
+                createContext("/announce") { x ->
+                    asked += n
+                    val body = "d8:intervali1800e5:peers0:e".toByteArray()
+                    x.sendResponseHeaders(200, body.size.toLong())
+                    x.responseBody.use { it.write(body) }
+                }
+                start()
+            }
+        }
+        val d = Downloader(temp()) { it }
+        try {
+            d.start()
+            d.add("magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=x" + trackers.joinToString("") { "&tr=" + java.net.URLEncoder.encode("http://127.0.0.1:${it.address.port}/announce", "UTF-8") }, dir = temp().path)
+            waitFor("all four trackers, not only $asked", 20) { asked.size == 4 }
+            waitFor("it says that they answered", 10) { d.list().single().let { it.asked && it.peers == 0 && !it.hasMetadata } }
+        } finally { d.stop(); trackers.forEach { it.stop(0) } }
+    }
 }

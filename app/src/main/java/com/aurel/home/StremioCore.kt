@@ -376,7 +376,7 @@ object StremioCore {
             }
         }
         val most = all.filter { it.fits }.groupBy { it.place }.mapValues { (_, r) -> r.maxOf { it.s.seeders ?: 0 } }
-        fun thin(r: Ranked) = r.s.seeders != null && r.s.seeders <= maxOf(THIN, minOf(THIN_NEXT_TO_MANY, (most[r.place] ?: 0) / 10))
+        fun thin(r: Ranked) = r.s.seeders != null && r.s.seeders <= maxOf(THIN, minOf(THIN_NEXT_TO_MANY, (most[r.place] ?: 0) / 4))
         return all.sortedWith(
             compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
                 .thenBy { it.place }.thenBy { if (thin(it)) 1 else 0 }.thenBy { it.codec }.thenByDescending { it.words }.thenBy { it.group }.thenBy { it.site }
@@ -386,8 +386,8 @@ object StremioCore {
 
     /** More than any difference of source and seeders. */
     private const val FIXED = 200
-    private const val THIN = 2
-    /** Next to a release with a hundred seeders or more, one with this many is slow. */
+    private const val THIN = 4
+    /** One with a quarter of the seeders of the most shared is slow next to it, but never one with more than this. */
     private const val THIN_NEXT_TO_MANY = 19
 
     /** "tt0944947:1:2" for an episode, "tt0133093" for a movie. */

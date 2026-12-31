@@ -27,15 +27,19 @@ class DownloadActivity : MobileActivity() {
     private lateinit var stateLine: TextView
     private lateinit var graph: SpeedLine
     /** This download's own speeds, as long as it is looked at. */
-    private val speeds = SpeedLog()
+    private var speeds = SpeedLog()
+    private lateinit var alone: LinearLayout
     private lateinit var actions: LinearLayout
     private lateinit var stats: LinearLayout
     private lateinit var more: LinearLayout
 
     private var item: Item? = null
     private var details: Downloader.Details? = null
+    /** What [MediaEngine.movesOn] says of it. */
+    private var movesOn: Boolean? = null
     private var running = false
     private var busy = false
+    private var switching = false
     private var detailsAt = 0L
     private var shape = ""
     private val picked = mutableSetOf<Int>()
@@ -57,6 +61,7 @@ class DownloadActivity : MobileActivity() {
         page.addView(dial, design.lp(design.dp(216), design.dp(216), top = Space.SM).apply { gravity = Gravity.CENTER_HORIZONTAL })
         graph = SpeedLine(this, p).apply { visibility = android.view.View.GONE }
         page.addView(graph, design.lp(h = design.dp(40), top = Space.LG))
+        alone = design.column(); page.addView(alone)
         actions = design.column(); page.addView(actions, design.lp(top = Space.MD))
         stats = design.column(); page.addView(stats)
         more = design.column(); page.addView(more)
@@ -71,12 +76,16 @@ class DownloadActivity : MobileActivity() {
         if (!running || busy) return
         busy = true
         val wantDetails = System.currentTimeMillis() - detailsAt > 4000
+        val asked = key
         background({
             val me = hub.snapshot().items.firstOrNull { it.client == client && it.key == key }
+            if (me != null && wantDetails) movesOn = MediaHost.engine(this).movesOn(key)
             me to (if (me != null && wantDetails) runCatching { hub.details(me) }.getOrNull() else null)
         }) { r ->
             busy = false
             r.onSuccess { (me, d) ->
+                // Another release is taking its place: the old one leaves the list a moment before this page has the new key.
+                if (switching || asked != key) return@onSuccess
                 if (me == null) { if (item == null || running) gone(); return@onSuccess }
                 item = me
                 if (d != null) { details = d; detailsAt = System.currentTimeMillis() }
@@ -88,7 +97,7 @@ class DownloadActivity : MobileActivity() {
     }
 
     private fun gone() {
-        design.headline(getString(R.string.dl_gone)); design.hint(""); ring.set(0f); actions.removeAllViews(); stats.removeAllViews(); more.removeAllViews()
+        design.headline(getString(R.string.dl_gone)); design.hint(""); ring.set(0f); alone.removeAllViews(); actions.removeAllViews(); stats.removeAllViews(); more.removeAllViews()
         running = false
     }
 
@@ -109,10 +118,14 @@ class DownloadActivity : MobileActivity() {
         graph.post { graph.set(speeds.recent(graph.room + 1), moved) }
         // The buttons and the file list only change when the state or the files do, so touches are never lost to a redraw.
         val d = details
-        val signature = "${i.state}|${i.kind}|${d?.files?.size}|${d?.trackers?.size}|${d?.sources?.size}|${i.link != null}"
+        val nobody = i.state == State.METADATA && i.connections == 0 && System.currentTimeMillis() / 1000 - i.added > 60
+        val signature = "$nobody|$movesOn|${i.state}|${i.kind}|${d?.files?.size}|${d?.trackers?.size}|${d?.sources?.size}|${i.link != null}"
         drawStats(i, d)
         if (signature != shape) {
             shape = signature
+            alone.removeAllViews()
+            if (nobody) alone.addView(design.banner(Tone.Warning, Icon.Network, getString(R.string.dl_nobody),
+                getString(when (movesOn) { true -> R.string.dl_nobody_moves; false -> R.string.dl_nobody_pick; null -> R.string.dl_nobody_link })).view, design.lp(top = Space.MD))
             drawActions(i)
             drawMore(i, d)
         } else d?.let { updateFiles(it) }
@@ -151,6 +164,7 @@ class DownloadActivity : MobileActivity() {
         if (i.state == State.PAUSED || i.state == State.WAITING) r1.addView(design.button(getString(R.string.dl_start_now), ButtonKind.Tonal, Icon.Bolt) { act { hub.startNow(i) } }, design.lp(0, -2, 1f, end = Space.SM))
         r1.addView(design.button(getString(R.string.dl_remove), ButtonKind.DangerText, Icon.Trash) { remove(i) }, design.lp(0, -2, 1f))
         actions.addView(r1)
+        if (movesOn != null && i.kind == Kind.TORRENT && !i.finished) actions.addView(design.button(getString(R.string.dl_another), ButtonKind.Tonal, Icon.Search) { another() }, design.lp(top = Space.SM))
         if (i.kind == Kind.TORRENT) actions.addView(design.button(getString(R.string.dl_recheck), ButtonKind.Text, Icon.Refresh) { act { hub.recheck(i) } }, design.lp(top = Space.SM))
         if (i.finished) actions.addView(design.button(getString(R.string.dl_to_library), ButtonKind.Tonal, Icon.Video) {
             mediaCall("POST", "library/organize", body = org.json.JSONObject().put("dryRun", false)) { r ->
@@ -221,6 +235,22 @@ class DownloadActivity : MobileActivity() {
             true
         }
         s.show()
+    }
+
+    /** This page goes on with the release that takes its place. */
+    private fun another() {
+        if (switching) return
+        switching = true
+        design.snackbar(getString(R.string.dl_another_looking))
+        background({ MediaHost.engine(this).another(key) }) { r ->
+            switching = false
+            r.onFailure { design.snackbar(it.text()) }.onSuccess { fresh ->
+                key = fresh; intent.putExtra("key", fresh)
+                item = null; details = null; movesOn = null; pickedFor = null; detailsAt = 0; shape = ""; speeds = SpeedLog()
+                design.snackbar(getString(R.string.dl_another_found))
+                poll()
+            }
+        }
     }
 
     private fun remove(i: Item) {
