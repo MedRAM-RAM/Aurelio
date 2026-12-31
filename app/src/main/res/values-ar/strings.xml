@@ -14,8 +14,6 @@
     <string name="common_done">تم</string>
     <string name="common_save">حفظ</string>
     <string name="common_copy">نسخ</string>
-    <string name="common_close">إغلاق</string>
-    <string name="common_restart">إعادة التشغيل</string>
     <string name="common_close_sheet">إغلاق اللوحة</string>
     <string name="common_something_wrong">حدث خطأ ما</string>
     <string name="common_show_field">إظهار %1$s</string>
@@ -126,7 +124,6 @@
     <string name="settings_updates">تحديثات التطبيق</string>
     <string name="settings_updates_body">ما الجديد والنسخ التجريبية والتنزيل التلقائي</string>
     <string name="settings_version">Aurel %1$s\nهاتفك القديم صار خادمًا منزليًا.</string>
-    <string name="settings_automatic">تلقائي</string>
     <string name="settings_battery_ok">تحسين البطارية متوقف لتطبيق Aurel</string>
     <string name="settings_battery_action">اسمح به ليستمر خادمك في العمل والشاشة مطفأة</string>
     <string name="settings_allowed">مسموح</string>
@@ -205,7 +202,6 @@
     <string name="lib_state_done">في المكتبة</string>
     <string name="lib_state_failed">فشل</string>
     <string name="lib_state_removed">أُزيل</string>
-    <string name="lib_remove_title">إزالة %1$s؟</string>
     <string name="lib_waiting">بانتظارك</string>
     <string name="lib_looks_like">يبدو أنه %1$s</string>
     <string name="lib_ignore">تجاهل</string>
@@ -841,7 +837,6 @@
     <string name="err_addon_off">هذه الإضافة متوقفة</string>
     <string name="err_nuvio_plugin">هذا مستودع سكربتات Nuvio ولا يمكن تشغيله هنا. تعمل إضافات Stremio، ومنها ما يستخدمه Nuvio.</string>
     <string name="err_not_addon">هذه ليست إضافة Stremio</string>
-    <string name="err_link_unknown">لم يعد العنوان معروفاً: أضفه من جديد</string>
     <string name="err_pick_file">اختر ملفاً واحداً على الأقل</string>
     <string name="err_no_imdb">يمكن متابعة العناوين التي لها معرّف IMDb فقط</string>
     <string name="err_in_library">%1$s موجود في المكتبة بالفعل</string>

@@ -109,9 +109,13 @@ class Http(
     val localPort get() = socket?.localPort ?: port
 
     fun start() {
-        val server = ServerSocket().apply {
-            reuseAddress = true
-            bind(InetSocketAddress(bindAddress, port))
+        val server = ServerSocket()
+        try {
+            server.reuseAddress = true
+            server.bind(InetSocketAddress(bindAddress, port))
+        } catch (e: IOException) {
+            server.close()
+            throw e
         }
         socket = server
         Thread({

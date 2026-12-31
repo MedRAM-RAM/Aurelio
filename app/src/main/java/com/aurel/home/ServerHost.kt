@@ -25,7 +25,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     /** Null when the port answers; otherwise it is taken. */
     fun start(): String? {
-        stop()
+        if (running) return null
         accounts.ensureOwner(Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
         val open = PortsCore.open(PortsCore.order(LinkServer.PORT, cfg.linkPort, Device.hasAurelServer(ctx))) { p ->
             Http(p, threads = 32, bindAddress = null) { server.handle(it) }.also { it.start() }
