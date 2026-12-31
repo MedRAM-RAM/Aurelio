@@ -150,7 +150,7 @@
             android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
 
         <!-- Aurel Player on this phone signs in through it; callers are checked by signature. -->
-        <provider android:name=".PlayerProvider" android:authorities="com.medram.ytstor.player" android:exported="true"
+        <provider android:name=".PlayerProvider" android:authorities="com.medram.aurelio.player" android:exported="true"
             tools:ignore="ExportedContentProvider" />
 
         <provider android:name=".VideoProvider" android:authorities="${applicationId}.video" android:exported="false" android:grantUriPermissions="true" />

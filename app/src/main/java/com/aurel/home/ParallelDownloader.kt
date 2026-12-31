@@ -45,7 +45,7 @@ object ParallelDownloader {
             c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 15000
             c.readTimeout = 30000
-            c.setRequestProperty("User-Agent", "YtsTor-Updater")
+            c.setRequestProperty("User-Agent", "Aurelio-Updater")
             c.setRequestProperty("Range", "bytes=0-0")
             if (c.responseCode != 206) return null
             val cr = c.getHeaderField("Content-Range")
@@ -104,7 +104,7 @@ object ParallelDownloader {
                     }
                     tries++
                 }
-            }, "YtsTor-UpdateSeg-$idx").also { it.start() }
+            }, "Aurelio-UpdateSeg-$idx").also { it.start() }
         }
         var lastSave = 0L
         var alive = true
@@ -149,7 +149,7 @@ object ParallelDownloader {
             conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 15000
             conn.readTimeout = 30000
-            conn.setRequestProperty("User-Agent", "YtsTor-Updater")
+            conn.setRequestProperty("User-Agent", "Aurelio-Updater")
             conn.setRequestProperty("Range", "bytes=$from-$end")
             val rc = conn.responseCode
             if (rc != 206) throw IOException("HTTP $rc")

@@ -257,7 +257,7 @@ class Stremio(private val paths: Paths) {
                 require(target.protocol == "https" || target.protocol == "http") { "Only http and https addons are supported" }
                 val c = target.openConnection() as HttpURLConnection
                 c.connectTimeout = minOf(timeoutMs, 10_000); c.readTimeout = timeoutMs; c.instanceFollowRedirects = false; c.useCaches = cache
-                c.setRequestProperty("User-Agent", "Aurel")
+                c.setRequestProperty("User-Agent", "Aurelio")
                 c.setRequestProperty("Accept", "application/json, */*")
                 // A connection whose answer was read to the end is used again for the next request: closing it would cost a new handshake.
                 var done = false

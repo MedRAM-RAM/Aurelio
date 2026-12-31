@@ -41,12 +41,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.medram.ytstor"
+        applicationId = "com.medram.aurelio"
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 128
-        versionName = "1.1.35"
+        versionCode = 129
+        versionName = "1.1.36"
     }
 
     signingConfigs {

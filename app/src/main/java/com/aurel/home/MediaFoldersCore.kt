@@ -46,8 +46,15 @@ data class MediaDirs(
         return if (rest.isEmpty()) hit.second.path else File(hit.second, rest).path
     }
 
-    /** Where the organizer looks for finished files, with the kind each folder is for. The other-downloads folder skips the two kind folders. */
-    fun scanRoots(): List<Pair<File, String?>> = listOf(downloadsMovies to "movie", downloadsShows to "series", downloads to null)
+    /**
+     * Where the organizer looks for finished files, with the kind each folder is for (null: told by the name).
+     * AurelMedia itself is one of them, so a movie or a show put straight into it is found and filed too.
+     * A folder without a kind skips the folders the others look at ([skippedIn]).
+     */
+    fun scanRoots(): List<Pair<File, String?>> = MediaFoldersCore.scanRoots(this)
+
+    /** The folders a walk of [root] leaves out: the other places looked at and the library itself. */
+    fun skippedIn(root: File): Set<File> = MediaFoldersCore.skippedIn(this, root)
 
     /** Why this layout can't work, or null. */
     fun conflict(): String? = MediaFoldersCore.conflict(this)
@@ -86,6 +93,23 @@ object MediaFoldersCore {
         for (lib in listOf(d.movies, d.shows)) for (dl in listOf(d.downloads, d.downloadsMovies, d.downloadsShows))
             if (within(lib, dl) || within(dl, lib)) return "library-in-downloads"
         return null
+    }
+
+    /** See [MediaDirs.scanRoots]. AurelMedia is left out when it is one of the other folders or lies inside one of them. */
+    fun scanRoots(d: MediaDirs): List<Pair<File, String?>> {
+        val roots = listOf(d.downloadsMovies to "movie", d.downloadsShows to "series", d.downloads to null)
+        val others = roots.map { it.first } + d.movies + d.shows
+        return if (others.any { within(d.base, it) }) roots else roots + (d.base to null)
+    }
+
+    /**
+     * Inside [root], the folders it must not walk: the other scan roots, the library folders (already filed) and
+     * 1.4.0's old library folder. Hidden folders (the trash) are left out by the walk itself.
+     */
+    fun skippedIn(d: MediaDirs, root: File): Set<File> {
+        val r = root.absoluteFile.normalize()
+        val others = scanRoots(d).map { it.first } + d.movies + d.shows + File(d.base, OLD_LIBRARY)
+        return others.map { it.absoluteFile.normalize() }.filter { it != r && within(it, r) }.toSet()
     }
 
     /** What <volume>/AurelMedia/<sub> is, for a folder offered on another volume. */

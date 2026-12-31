@@ -1,18 +1,18 @@
-# Notes for Claude Code (YtsTor)
+# Notes for Claude Code (Aurelio, formerly YtsTor)
 
 Read AGENTS.md first.
 
 ## Releases
-- `.github/workflows/build.yml` runs the unit tests and lint on every push. Releases are signed with the debug key in the
-  repository (`app/debug.keystore`): the owner decided on 30 December 2026 to stay on that signature and make no other key.
-  Never change that key, or no installed app can update.
-- The release is `debug-<versionName>` (asset `aurel-<version>-arm64-v8a-debug.apk` + `.sha256`). A beta number (1.1.21) is a
+- `.github/workflows/build.yml` runs the unit tests and lint on every push. The app is **Aurelio** (id `com.medram.aurelio`, renamed from
+  YtsTor in 1.1.31) and its releases are signed with the same key as Aurel Server (`docs/SIGNING.md`; secrets `AURELSERVER_*`, a missing key fails the build).
+  The old debug key (`app/debug.keystore`) now only signs local debug builds. Never change this key, or no installed app can update.
+- The release is `v<versionName>` (asset `aurel-<version>-arm64-v8a.apk` + `.sha256`). A beta number (1.1.31) is a
   pre-release, published from any branch; a stable number is published from `main` only. The in-app updater (`Updater`,
   `UpdateUi`) follows exactly those tags and that asset name; betas only when they are switched on. What is published is the
   optimised release build (`assembleRelease`) signed with that key; the "debug" in the names stays, installed apps look for it.
 - **Owner's standing order:** every app update is pushed to the working branch with a new beta version; give the user that
   release's link. Merge into `main` and publish the stable only when the owner says so.
-- `v1.1.0` and older have another key; `debug-*` does not install over them.
+- YtsTor 1.1.3 and older (`com.medram.ytstor`, `debug-*` releases) are another app: Aurelio installs beside them and does not update them.
 - Always bump `versionCode` and `versionName` in `app/build.gradle.kts` before a build.
 - **Release notes = only this release's app changes**, in English only, in `RELEASE_NOTES.md` as
   `What's new in <version>`; add the same to `CHANGELOG.md`. Never include site, deployment or admin changes.

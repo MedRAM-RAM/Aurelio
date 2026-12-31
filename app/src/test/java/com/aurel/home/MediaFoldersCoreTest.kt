@@ -40,6 +40,25 @@ class MediaFoldersCoreTest {
         assertNull(MediaFoldersCore.layout(base, movies = File("/storage/USB/Films")).conflict())
     }
 
+    @Test fun aurelMediaItselfIsLookedAt() {
+        val d = MediaFoldersCore.layout(base)
+        assertEquals(listOf(d.downloadsMovies to "movie", d.downloadsShows to "series", d.downloads to null, base to null), d.scanRoots())
+        // AurelMedia leaves Downloads, the library and 1.4.0's old library folder to the others.
+        assertEquals(setOf(d.downloads, d.downloadsMovies, d.downloadsShows, d.movies, d.shows, File(base, MediaFoldersCore.OLD_LIBRARY)), d.skippedIn(base))
+        assertEquals(setOf(d.downloadsMovies, d.downloadsShows), d.skippedIn(d.downloads))
+        assertEquals(emptySet<File>(), d.skippedIn(d.downloadsMovies))
+    }
+
+    @Test fun aurelMediaIsNotLookedAtTwice() {
+        // Downloads set to AurelMedia itself: AurelMedia is already looked at.
+        val same = MediaFoldersCore.layout(base, downloads = base, dlMovies = File("/sd/DL/Movies"), dlShows = File("/sd/DL/Shows"), movies = File("/sd/Movies"), shows = File("/sd/Shows"))
+        assertEquals(3, same.scanRoots().size)
+        // Folders on other drives are not inside AurelMedia, so nothing is skipped there.
+        val apart = MediaFoldersCore.layout(base, downloads = File("/usb/DL"), dlMovies = File("/usb/DL/Movies"), dlShows = File("/usb/DL/Shows"), movies = File("/usb/Movies"), shows = File("/usb/Shows"))
+        assertEquals(base to null, apart.scanRoots().last())
+        assertEquals(setOf(File(base, MediaFoldersCore.OLD_LIBRARY)), apart.skippedIn(base))
+    }
+
     @Test fun kindBeforeDownload() {
         assertEquals("series", MediaFoldersCore.kindOf("The.Expanse.S02E05.1080p.WEB-DL"))
         assertEquals("series", MediaFoldersCore.kindOf("Breaking Bad Season 3 Complete 720p"))

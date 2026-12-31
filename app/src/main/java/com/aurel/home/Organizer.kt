@@ -116,10 +116,9 @@ class Organizer(
         data class Found(val file: File, val rel: String, val hint: String?, val subs: Map<String, File>, val videosInRoot: Int)
         val found = mutableListOf<Found>()
         val roots = dirs.scanRoots()
-        val kindDirs = roots.filter { it.second != null }.map { it.first.absoluteFile.normalize() }.toSet()
         for ((dir, hint) in roots) {
             val videos = mutableListOf<File>(); val subs = mutableListOf<File>()
-            walk(dir, videos, subs, skip = if (hint == null) kindDirs else emptySet())
+            walk(dir, videos, subs, skip = dirs.skippedIn(dir))
             fun rel(f: File) = f.path.removePrefix(dir.path).trimStart('/')
             val subsByRel = subs.associateBy(::rel)
             val perRoot = videos.groupingBy { rel(it).substringBefore('/', "") }.eachCount()
