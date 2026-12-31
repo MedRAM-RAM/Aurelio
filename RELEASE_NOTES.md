@@ -1,4 +1,4 @@
-## What's new in 1.1.21
+## What's new in 1.1.3
 
 - Choose which releases are taken by putting them in your own order: 4K, 1080p, 720p and 480p, first choice on top. What you leave out is never downloaded on its own.
 - Codecs can be ordered too: H.265, AV1, H.264 and others.
