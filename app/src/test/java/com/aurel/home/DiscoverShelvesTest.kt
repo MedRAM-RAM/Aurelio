@@ -19,6 +19,9 @@ class DiscoverShelvesTest {
         val rows = DiscoverCore.shelves(all, "movie", liked = listOf("Horror", "Western", "Horror", "Nowhere"))
         assertEquals(listOf(null, "2026", "Horror", "Western", "Action", "Drama"), rows.map { it.genre })
         assertEquals(listOf("top"), DiscoverCore.shelves(all, "series").map { it.id })
+        val own = listOf(Fresh.OUT, Fresh.SOON).map { shelf(it).copy(url = Fresh.URL) }
+        assertEquals("new ones right after the first row", listOf("top", Fresh.OUT, Fresh.SOON), DiscoverCore.shelves(all + own, "movie").map { it.id }.take(3))
+        assertTrue("nothing without an addon", DiscoverCore.shelves(own, "movie").isEmpty())
         assertEquals("a year is no genre", 1, DiscoverCore.shelves(listOf(shelf("year", genres = listOf("2026"), required = true)), "movie").size)
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }

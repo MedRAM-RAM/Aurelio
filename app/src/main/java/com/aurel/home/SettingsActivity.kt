@@ -32,8 +32,7 @@ class SettingsActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
-        val page = design.page(null, getString(R.string.nav_settings), back = true)
-        if (intent.getBooleanExtra("updates", false)) page.post { updateSheet() }
+        val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
 
         fun open(g: MobileUi.GroupLayout, icon: Icon, title: Int, body: Int, to: Intent) = g.item(design.listRow(icon, getString(title), getString(body)) { startActivity(to) }.view)
         val media = design.group(page, getString(R.string.settings_media))
@@ -133,7 +132,11 @@ class SettingsActivity : MobileActivity() {
         if (savedInstanceState == null) design.enter(page)
     }
 
-    override fun onResumeUnlocked() = bind()
+    override fun onResumeUnlocked() {
+        bind()
+        // The notice of an update leads here, also when this screen is open already.
+        if (intent.getBooleanExtra("updates", false)) { intent.removeExtra("updates"); updateSheet() }
+    }
 
     /** Shows the current values; settings can change elsewhere too. */
     private fun bind() {

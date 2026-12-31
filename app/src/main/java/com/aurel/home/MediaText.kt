@@ -18,6 +18,31 @@ fun Context.openTitle(o: JSONObject, id: String = o.optString("id")) = openTitle
 /** Air and release dates are days in UTC: shown as that day everywhere. */
 fun Context.utcDay(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM, resources.configuration.locales[0]).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 
+/** The day of [at] as one says it: "Today", "Tomorrow", "Tue 5 Jan", with the year when that is not clear; [short] leaves out the weekday. */
+fun Context.whenText(at: Long, now: Long = System.currentTimeMillis(), short: Boolean = false): String = when (val n = at / SeriesCore.DAY - now / SeriesCore.DAY) {
+    -1L -> getString(R.string.home_yesterday); 0L -> getString(R.string.home_today); 1L -> getString(R.string.home_tomorrow)
+    else -> {
+        val locale = resources.configuration.locales[0]
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (n in -60..180) (if (short) "dMMM" else "EEEdMMM") else "dMMMyyyy")
+        java.text.SimpleDateFormat(pattern, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(at))
+    }
+}
+
+/** An episode's number and its day; the number is set apart, or an Arabic line would take the day's digits for a part of it. */
+fun Context.partText(part: String?, at: Long, short: Boolean = false): String = listOfNotNull(part?.let { "\u2068$it\u2069" }, whenText(at, short = short)).joinToString(" · ")
+
+/** "in 5 days", for a day that is not today, tomorrow or far away. */
+fun Context.inDays(at: Long, now: Long = System.currentTimeMillis()): String? =
+    (at / SeriesCore.DAY - now / SeriesCore.DAY).toInt().takeIf { at > 0 && it in 2..99 }?.let { resources.getQuantityString(R.plurals.in_days, it, it) }
+
+/** When a movie that is not out yet can be had, in one line. */
+fun Context.outText(home: Long, cinema: Long, now: Long = System.currentTimeMillis()): String = when {
+    home > 0 -> getString(R.string.out_home, whenText(home, now))
+    cinema > now -> getString(R.string.out_cinema, whenText(cinema, now))
+    cinema > 0 -> getString(R.string.out_waiting)
+    else -> getString(R.string.out_unknown)
+}
+
 fun episodeCode(season: Int, episode: Int) = "S%02dE%02d".format(java.util.Locale.ROOT, season, episode)
 
 /** "S01E02", "Season 1", "Whole show" or a movie's year. */
@@ -27,6 +52,9 @@ fun Context.partOf(o: JSONObject): String = when {
     o.isNull("season") || o.isNull("episode") -> ""
     else -> episodeCode(o.optInt("season"), o.optInt("episode"))
 }
+
+/** What a movie's day in the calendar is: it comes to cinemas, or it is out for the home. Null for an episode. */
+fun Context.kindText(o: JSONObject): String? = when (o.optString("kind")) { "home" -> getString(R.string.kind_home); "cinema" -> getString(R.string.in_cinemas); else -> null }
 
 /** The state of a monitored movie or episode. */
 fun Context.statusText(st: String, movie: Boolean = false) = getString(when (st) {
@@ -52,7 +80,7 @@ fun Context.whyText(o: JSONObject): String {
 
 /** What keeps a release from being taken ([PickCore.Refusal]). */
 fun Context.refusalText(key: String): String = getString(when (runCatching { PickCore.Refusal.valueOf(key.uppercase()) }.getOrNull()) {
-    PickCore.Refusal.CAMERA -> R.string.why_camera; PickCore.Refusal.RESOLUTION -> R.string.why_resolution; PickCore.Refusal.CODEC -> R.string.why_codec
+    PickCore.Refusal.FAKE -> R.string.why_fake; PickCore.Refusal.CAMERA -> R.string.why_camera; PickCore.Refusal.RESOLUTION -> R.string.why_resolution; PickCore.Refusal.CODEC -> R.string.why_codec
     PickCore.Refusal.SIZE -> R.string.why_size; PickCore.Refusal.SMALL -> R.string.why_small; PickCore.Refusal.HDR -> R.string.why_hdr; PickCore.Refusal.DUBBED -> R.string.why_dubbed
     PickCore.Refusal.WORD -> R.string.why_word; PickCore.Refusal.SEEDERS -> R.string.why_seeders; PickCore.Refusal.BLOCKED -> R.string.why_blocked
     PickCore.Refusal.WHOLE_SEASON -> R.string.why_season; PickCore.Refusal.NOT_BETTER -> R.string.why_not_better; null -> R.string.series_last_unsuitable
@@ -109,8 +137,8 @@ fun Context.stateText(s: DownloadsCore.State): String = getString(when (s) {
 fun Context.leftText(seconds: Long): String? = DownloadsCore.etaText(seconds,
     DownloadsCore.Units(getString(R.string.dl_unit_s), getString(R.string.dl_unit_min), getString(R.string.dl_unit_h), getString(R.string.dl_unit_d))).ifEmpty { null }
 
-/** The colours of a download's ticks: what is done, and the one that stands where it is now. */
-fun MobileUi.paintTicks(t: TickLine, i: DownloadsCore.Item) {
+/** The colours of a download's bar: what is done, and the dot where it is now. */
+fun MobileUi.paintBar(t: FlowBar, i: DownloadsCore.Item) {
     t.lit = when (DownloadsCore.sectionOf(i.state)) {
         DownloadsCore.Section.FAILED -> p.error; DownloadsCore.Section.DONE -> p.success; DownloadsCore.Section.NOW -> p.onSurface; else -> p.alpha(p.onSurface, 0.55f)
     }

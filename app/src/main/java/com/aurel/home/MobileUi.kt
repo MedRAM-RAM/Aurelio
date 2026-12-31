@@ -11,7 +11,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -71,8 +73,8 @@ object AppLocale {
 
 /**
  * The app's design system, made of framework views only: one ground with drifting lights ([Ground]), cards that let it
- * through, plates of ink for what is chosen, and ticks for what is measured. Colours and type live in UiTokens.kt,
- * movement in UiMotion.kt, the dials in UiTicks.kt, other drawn parts in UiWidgets.kt, icons in Icons.kt.
+ * through, plates of ink for what is chosen, and arcs for what is measured. Colours and type live in UiTokens.kt,
+ * movement in UiMotion.kt, the arcs in UiArcs.kt, other drawn parts in UiWidgets.kt, icons in Icons.kt.
  */
 class MobileUi(val activity: Activity) {
     val p: Palette = Palette.of(activity)
@@ -222,8 +224,9 @@ class MobileUi(val activity: Activity) {
     fun appear(v: View, order: Int = 0) {
         if (!Motion.enabled()) return
         v.animate().cancel()
-        v.alpha = 0f; v.translationY = dpf(20f)
-        v.animate().alpha(1f).translationY(0f).setStartDelay(order.coerceAtMost(8) * 45L).setDuration(Motion.APPEAR).setInterpolator(Motion.settle).start()
+        v.alpha = 0f; v.translationY = dpf(14f)
+        Drift.rest(Motion.APPEAR + 150)
+        v.animate().alpha(1f).translationY(0f).setStartDelay(order.coerceAtMost(5) * 25L).setDuration(Motion.APPEAR).setInterpolator(Motion.settle).start()
     }
 
     // --- window and page structure ------------------------------------------------------------
@@ -280,15 +283,12 @@ class MobileUi(val activity: Activity) {
     /** Under the title of a main screen, for what there is to say about an update. */
     var underTitle: LinearLayout? = null
         private set
-    private var nav: LinearLayout? = null
-    private val navIcons = mutableMapOf<Tab, IconView>()
+    private var nav: NavBar? = null
     private var rail = false
     private var bottomInset = 0
     /** How many pixels the page's content has from side to side. */
     var contentWidth = 0
         private set
-    /** What the plate in the middle of the bar does; without one it opens the Downloads screen and asks there. */
-    var onPlus: (() -> Unit)? = null
 
     /** What the page says at its top, in large letters; it changes with how things stand. */
     fun headline(value: String) = swap(headline, value)
@@ -306,7 +306,7 @@ class MobileUi(val activity: Activity) {
     }
 
     /**
-     * A screen: the ground, a large title that scrolls away with the content, and the bar with the four main screens
+     * A screen: the ground, a large title that scrolls away with the content, and the bar with the five main screens
      * when [selected] is one of them. A page with [back] has its way back and its actions in a row that stays; the
      * title comes into it in small letters once the large one is gone.
      */
@@ -357,7 +357,13 @@ class MobileUi(val activity: Activity) {
             small?.let { s -> scroll.onScroll { y -> s.alpha = ((y - head.height * 0.5f) / dpf(20f)).coerceIn(0f, 1f) } }
         }
         if (selected != null) underTitle = column().also { it.visibility = View.GONE; content.addView(it, lp(bottom = Space.MD)) }
-        main.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val above = GroundEdge(activity, ground!!, top = true); val under = GroundEdge(activity, ground!!, top = false)
+        scroll.edges(above, under)
+        main.addView(FrameLayout(activity).apply {
+            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            addView(above, FrameLayout.LayoutParams(-1, dp(24), Gravity.TOP))
+            addView(under, FrameLayout.LayoutParams(-1, dp(24), Gravity.BOTTOM))
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val shell: LinearLayout
         val tab = selected?.let(Tab::of)
@@ -374,7 +380,7 @@ class MobileUi(val activity: Activity) {
             val b = bars(insets)
             bottomInset = b.bottom
             bar?.setPadding(dp(4), b.top + dp(4), dp(8), 0)
-            if (bar == null) scroll.topFade = b.top + dp(16)
+            if (bar == null && above.layoutParams.height != b.top + dp(16)) { above.layoutParams.height = b.top + dp(16); above.requestLayout() }
             // Without a row that stays, the content goes up behind the status bar and fades there.
             content.setPadding(dp(Space.GUTTER), top + if (bar == null) b.top else 0, dp(Space.GUTTER), end + if (nav == null || rail) b.bottom else 0)
             val n = nav
@@ -393,25 +399,32 @@ class MobileUi(val activity: Activity) {
         return content
     }
 
-    /** Four quiet icons around one plate: the names are read aloud and shown on a long press. */
-    private fun navBar(tab: Tab): LinearLayout {
-        val bar = (if (rail) column() else row()).apply { gravity = Gravity.CENTER }
-        fun cell(v: View) = bar.addView(v, if (rail) LinearLayout.LayoutParams(-1, dp(72)) else LinearLayout.LayoutParams(0, dp(64), 1f))
+    /** The bar's own drawing: the plate under the screen that is open, which slides over from the one before. */
+    private inner class NavBar : LinearLayout(activity) {
+        private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.primary }
+        /** Which icon it stands under; between two of them on its way. */
+        var place = 0f
+            set(v) {
+                field = v
+                for (i in 0 until childCount) ((getChildAt(i) as FrameLayout).getChildAt(0) as IconView).color = Palette.mix(p.onSurfaceVariant, p.onPrimary, (1 - kotlin.math.abs(i - v)).coerceIn(0f, 1f))
+                invalidate()
+            }
+        init { setWillNotDraw(false); orientation = if (rail) VERTICAL else HORIZONTAL; gravity = Gravity.CENTER }
+        override fun onDraw(canvas: Canvas) {
+            val a = getChildAt(place.toInt()) ?: return; val b = getChildAt(place.toInt() + 1) ?: a; val part = place - place.toInt()
+            val x = (a.left + a.right + (b.left + b.right - a.left - a.right) * part) / 2; val y = (a.top + a.bottom + (b.top + b.bottom - a.top - a.bottom) * part) / 2
+            canvas.drawRoundRect(x - dpf(28f), y - dpf(22f), x + dpf(28f), y + dpf(22f), dpf(Shape.MD.toFloat()), dpf(Shape.MD.toFloat()), pen)
+        }
+    }
+
+    /** Five icons, the open screen's on a plate: the names are read aloud and shown on a long press. */
+    private fun navBar(tab: Tab): NavBar {
+        val bar = NavBar()
         for (t in Tab.values()) {
-            if (t == Tab.LIBRARY) cell(FrameLayout(activity).apply {
-                addView(FrameLayout(activity).apply {
-                    background = ripple(shape(p.primary, Shape.MD), shape(Color.WHITE, Shape.MD), p.onPrimary)
-                    addView(IconView(activity, Icon.Plus, p.onPrimary), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-                    contentDescription = activity.getString(R.string.dl_add); tooltipText = contentDescription; isClickable = true; isFocusable = true
-                    role(this, "android.widget.Button"); pressScale(this)
-                    setOnClickListener { haptic(this, Haptic.Tick); onPlus?.invoke() ?: activity.openTab(Tab.DOWNLOADS) { putExtra(DownloadsActivity.ADD, true) } }
-                }, FrameLayout.LayoutParams(dp(56), dp(48), Gravity.CENTER))
-            })
             val on = t == tab
-            cell(FrameLayout(activity).apply {
+            bar.addView(FrameLayout(activity).apply {
                 val name = activity.getString(t.label)
-                val icon = IconView(activity, t.icon, if (on) p.onSurface else p.outline).also { navIcons[t] = it }
-                addView(icon, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.CENTER))
+                addView(IconView(activity, t.icon, p.onSurfaceVariant), FrameLayout.LayoutParams(dp(25), dp(25), Gravity.CENTER))
                 background = ripple(null, InsetDrawable(shape(Color.WHITE, Shape.MD), dp(8)))
                 contentDescription = name; tooltipText = name; isSelected = on; isFocusable = true; isClickable = true
                 role(this, "android.widget.Button")
@@ -420,26 +433,35 @@ class MobileUi(val activity: Activity) {
                     haptic(this, Haptic.Tick)
                     if (on) scroll?.smoothScrollTo(0, 0) else activity.openTab(t)
                 }
-            })
+            }, if (rail) LinearLayout.LayoutParams(-1, dp(72)) else LinearLayout.LayoutParams(0, dp(64), 1f))
         }
+        bar.place = tab.ordinal.toFloat()
         return bar
     }
 
-    /** This main screen takes the place of [from]: its icon lights up, and its content comes in from that side. */
+    /** This main screen takes the place of [from]: the plate slides under its icon, and its content comes in from that side. */
     fun arrive(from: Tab, to: Tab, slide: Boolean) {
-        navIcons[from]?.let { i -> animateColor(p.onSurface, p.outline) { i.color = it } }
-        navIcons[to]?.let { i -> animateColor(p.outline, p.onSurface) { i.color = it } }
+        nav?.let { n -> Motion.run(Motion.LONG) { n.place = from.ordinal + (to.ordinal - from.ordinal) * it } }
         val v = scroll ?: return
         if (!slide || !Motion.enabled()) return
         val side = if ((to > from) != rtl) 1 else -1
         v.animate().cancel()
-        v.alpha = 0f; v.translationX = side * v.width / 6f
-        v.animate().alpha(1f).translationX(0f).setDuration(Motion.LONG).setInterpolator(Motion.settle).start()
+        v.alpha = 0f; v.translationX = side * dpf(36f)
+        v.animate().alpha(1f).translationX(0f).setDuration(Motion.MEDIUM).setInterpolator(Motion.settle).withLayer().start()
     }
 
     /** An icon button beside the title, or in the row that stays. */
     fun topAction(icon: Icon, description: String, action: () -> Unit) =
         iconButton(icon, description, color = p.onSurface, action = action).also { topActions?.addView(it) }
+
+    /** The one main thing to do on a screen, on a plate of ink at the end of its actions. */
+    fun plateAction(icon: Icon, description: String, action: () -> Unit): View = FrameLayout(activity).apply {
+        background = ripple(InsetDrawable(shape(p.primary, Shape.MD), 0, dp(4), 0, dp(4)), InsetDrawable(shape(Color.WHITE, Shape.MD), 0, dp(4), 0, dp(4)), p.onPrimary)
+        addView(IconView(activity, icon, p.onPrimary), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        contentDescription = description; tooltipText = description; isClickable = true; isFocusable = true
+        role(this, "android.widget.Button"); pressScale(this)
+        setOnClickListener { haptic(this, Haptic.Tick); action() }
+    }.also { topActions?.addView(it, lp(dp(52), dp(48), start = Space.SM)) }
 
     /** The title over a group, in line with its rows. */
     fun header(title: String, supporting: String? = null): LinearLayout = column().apply {
@@ -804,13 +826,13 @@ class MobileUi(val activity: Activity) {
         return Banner(v, t, b, badge, bg).also { it.set(tone, icon, title, body) }
     }
 
-    /** Nothing here, or something went wrong: a dark dial around a sign, a sentence, and what to do. */
+    /** Nothing here, or something went wrong: a sign on a disc, a sentence, and what to do. */
     fun state(icon: Icon, title: String, body: String, actionLabel: String? = null, tone: Tone = Tone.Neutral, action: (() -> Unit)? = null): LinearLayout =
         column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(Space.LG), dp(Space.XXL), dp(Space.LG), dp(Space.XXL))
             addView(FrameLayout(activity).apply {
-                addView(TickRing(activity, p, 48, 7f, 1.8f), FrameLayout.LayoutParams(-1, -1))
+                background = oval(p.surfaceContainer)
                 addView(IconView(activity, icon, if (tone == Tone.Neutral) p.onSurface else accentOf(tone)), FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
             }, lp(dp(96), dp(96)))
             addView(text(title, TypeStyle.TitleLarge).apply { gravity = Gravity.CENTER }, lp(-2, -2, top = Space.XL))
@@ -819,15 +841,15 @@ class MobileUi(val activity: Activity) {
             layoutParams = lp(bottom = Space.MD)
         }
 
-    /** Something is on its way: a light goes round the dial. */
+    /** Something is on its way: an arc goes round. */
     fun loading(label: String): LinearLayout = column().apply {
         gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(Space.XXL), 0, dp(Space.XXL))
-        addView(TickRing(activity, p, 24, 7f, 2f).apply { busy = true }, lp(dp(44), dp(44)))
+        addView(ArcRing(activity, p, 4.5f).apply { busy = true }, lp(dp(44), dp(44)))
         addView(text(label, TypeStyle.BodyMedium, p.onSurfaceVariant).apply { gravity = Gravity.CENTER; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, lp(-2, -2, top = Space.LG))
     }
 
-    /** A small dial: a sign in a ring of ticks, a value and what it is. */
-    inner class Dial(val view: LinearLayout, private val ring: TickRing, private val badge: IconView, private val value: TextView, private val label: String) {
+    /** A small dial: a sign in an arc that is open below, a value and what it is. */
+    inner class Dial(val view: LinearLayout, private val ring: ArcRing, private val badge: IconView, private val value: TextView, private val label: String) {
         fun set(valueText: String, fraction: Float, t: Tone = Tone.Primary, spoken: String? = null) {
             value.setTextIfChanged(valueText)
             ring.set(fraction)
@@ -840,7 +862,7 @@ class MobileUi(val activity: Activity) {
 
     fun dial(icon: Icon, label: String): Dial {
         val v = column().apply { gravity = Gravity.CENTER_HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES; isFocusable = true }
-        val ring = TickRing(activity, p, 32, 5f, 1.7f)
+        val ring = ArcRing(activity, p, 5f, open = true)
         val badge = IconView(activity, icon, p.onSurface)
         v.addView(FrameLayout(activity).apply {
             addView(ring, FrameLayout.LayoutParams(-1, -1))

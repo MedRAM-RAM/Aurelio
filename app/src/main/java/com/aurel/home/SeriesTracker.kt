@@ -109,6 +109,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             meta.year?.let { s.put("year", it) }
             meta.poster?.let { s.put("poster", it) }
             meta.background?.let { s.put("background", it) }
+            s.put("status", meta.status.orEmpty()).put("runtime", meta.runtime.orEmpty()).put("rating", meta.rating.orEmpty()).put("genres", JSONArray(meta.genres.take(3)))
         }
     }
 
@@ -246,6 +247,12 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         kick = true
     }
 
+    /** Adds a show with only [seasons] of it, as picked by hand; new seasons are not monitored on their own. */
+    fun addSeasons(id: String, name: String, year: Int?, poster: String?, seasons: List<Int>) {
+        add(id, name, year, poster, SeriesCore.Monitor.NONE.key)
+        for (s in seasons) monitor(id, s, null, true)
+    }
+
     override fun addFrom(m: StremioCore.MetaPreview, monitor: String) = add(m.id, m.name, m.year, m.poster, monitor, silent = true)
 
     override fun change(t: JSONObject, b: JSONObject) {
@@ -293,7 +300,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
     // --- answers for the screens ---------------------------------------------------------------------
 
     private fun counts(s: JSONObject, have: Map<String, Int?>, cov: Coverage, now: Long): JSONObject {
-        var total = 0; var haveN = 0; var missing = 0; var downloading = 0; var unaired = 0; var next = 0L
+        var total = 0; var haveN = 0; var missing = 0; var downloading = 0; var unaired = 0; var next = 0L; var nextEp: SeriesCore.Episode? = null
         for (e in s.episodes()) {
             if (e.optInt("s") == 0) continue
             val ep = e.episode(); val isHave = e.key() in have
@@ -303,11 +310,12 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             when (SeriesCore.status(ep, e.optBoolean("m"), isHave, cov.covers(ep.season, ep.episode), false, now)) {
                 SeriesCore.Status.WANTED -> missing++
                 SeriesCore.Status.DOWNLOADING -> downloading++
-                SeriesCore.Status.UNAIRED -> { unaired++; if (ep.released != null && (next == 0L || ep.released < next)) next = ep.released }
+                SeriesCore.Status.UNAIRED -> { unaired++; if (ep.released != null && (next == 0L || ep.released < next)) { next = ep.released; nextEp = ep } }
                 else -> {}
             }
         }
         return JSONObject().put("total", total).put("have", haveN).put("missing", missing).put("downloading", downloading).put("unaired", unaired).put("next", next)
+            .put("nextPart", nextEp?.let { episodeCode(it.season, it.episode) } ?: JSONObject.NULL).put("nextTitle", nextEp?.title ?: JSONObject.NULL)
     }
 
     override fun listJson(): JSONObject {
@@ -315,7 +323,8 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         val out = JSONArray()
         for (s in titles()) {
             out.put(JSONObject().put("id", s.optString("id")).put("name", s.optString("name")).put("year", s.optInt("year", 0)).put("poster", s.optString("poster"))
-                .put("monitored", s.optBoolean("monitored", true)).put("monitor", s.optString("monitor")).put("counts", counts(s, haveMap(s), coverage(s.optString("id")), now)))
+                .put("monitored", s.optBoolean("monitored", true)).put("monitor", s.optString("monitor")).put("added", s.optLong("added")).put("ended", s.optString("status").equals("ended", true))
+                .put("runtime", s.optString("runtime")).put("rating", s.optString("rating")).put("genres", s.optJSONArray("genres") ?: JSONArray()).put("counts", counts(s, haveMap(s), coverage(s.optString("id")), now)))
         }
         return JSONObject().put("items", out)
     }
@@ -383,6 +392,13 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
     }
 
     override fun route(r: Request, seg: List<String>): Response {
+        if (r.method == "POST" && seg == listOf("add")) r.json().let { b ->
+            val seasons = b.optJSONArray("seasons")?.let { a -> (0 until a.length()).map { a.optInt(it) }.filter { it > 0 } }.orEmpty()
+            if (seasons.isNotEmpty()) {
+                addSeasons(b.optString("id"), b.optString("name"), b.optInt("year", 0).takeIf { it > 0 }, b.text("poster"), seasons)
+                return Response.json(itemJson(b.optString("id")))
+            }
+        }
         if (r.method == "POST" && seg == listOf("monitor")) return r.json().let { b ->
             val id = b.optString("id")
             if (monitor(id, intOrNull(b, "season"), intOrNull(b, "episode"), b.optBoolean("on"))) Response.json(itemJson(id)) else throw Told(R.string.series_st_unmonitored)

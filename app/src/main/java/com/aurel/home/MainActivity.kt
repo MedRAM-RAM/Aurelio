@@ -20,7 +20,7 @@ class MainActivity : MobileActivity() {
     private lateinit var cfg: Config
     private val p get() = design.p
 
-    private lateinit var ring: TickRing
+    private lateinit var ring: ArcRing
     private lateinit var dial: FrameLayout
     private lateinit var sign: IconView
     private lateinit var number: RollingText
@@ -66,7 +66,6 @@ class MainActivity : MobileActivity() {
             ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
         val page = design.page(MainActivity::class.java, getString(sentence()), name)
         design.topAction(Icon.Logs, getString(R.string.home_service_logs)) { showLogs() }
-        design.topAction(Icon.Settings, getString(R.string.nav_settings)) { startActivity(Intent(this, SettingsActivity::class.java)) }
 
         page.addView(buildDial())
 
@@ -101,7 +100,7 @@ class MainActivity : MobileActivity() {
 
     private fun buildDial(): View {
         val block = design.column().apply { gravity = Gravity.CENTER_HORIZONTAL }
-        ring = TickRing(this, p, 60, 15f, 2.6f)
+        ring = ArcRing(this, p, 12f)
         sign = IconView(this, Icon.Power, p.onSurface)
         number = RollingText(this, TypeStyle.DisplaySmall, TypeStyle.TitleMedium, p.onSurface, p.onSurfaceVariant, center = true)
         label = design.text("", TypeStyle.BodyMedium, p.onSurfaceVariant).apply { gravity = Gravity.CENTER; maxLines = 2 }
@@ -201,7 +200,7 @@ class MainActivity : MobileActivity() {
 
     // --- what goes on -----------------------------------------------------------------------------
 
-    private class Line(val view: LinearLayout, val name: TextView, val sub: TextView, val meter: TickLine) { var key = "" }
+    private class Line(val view: LinearLayout, val name: TextView, val sub: TextView, val meter: FlowBar) { var key = "" }
     private val lines = mutableListOf<Line>()
     private var nowTitle: View? = null
     private var holdBanner: MobileUi.Banner? = null
@@ -218,7 +217,7 @@ class MainActivity : MobileActivity() {
             repeat(3) {
                 val v = design.column().apply { setPadding(design.dp(Space.MD), design.dp(10), design.dp(Space.MD), design.dp(Space.MD)); isClickable = true; isFocusable = true; design.role(this, "android.widget.Button") }
                 fun one(s: TypeStyle, c: Int) = design.text("", s, c).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-                val name = one(TypeStyle.BodyLarge, p.onSurface); val sub = one(TypeStyle.BodySmall, p.onSurfaceVariant); val meter = TickLine(this, p)
+                val name = one(TypeStyle.BodyLarge, p.onSurface); val sub = one(TypeStyle.BodySmall, p.onSurfaceVariant); val meter = FlowBar(this, p)
                 v.addView(name); v.addView(sub); v.addView(meter, design.lp(top = Space.SM))
                 lines += Line(v, name, sub, meter).also { l -> v.setOnClickListener { if (l.key.isNotEmpty()) startActivity(DownloadActivity.intent(this, l.key)) } }
                 g.item(v)
@@ -234,7 +233,7 @@ class MainActivity : MobileActivity() {
             l.key = i.id
             l.name.setTextIfChanged(DownloadsCore.cleanName(i).first)
             l.sub.setTextIfChanged(listOfNotNull(if (i.state == DownloadsCore.State.METADATA) stateText(i.state) else "${i.percent}%", speedLabel(i.downSpeed).takeIf { i.downSpeed > 0 }, leftText(i.eta)).joinToString(" · "))
-            design.paintTicks(l.meter, i)
+            design.paintBar(l.meter, i)
         }
     }
 
@@ -254,7 +253,7 @@ class MainActivity : MobileActivity() {
 
     /** The next films and episodes of what is monitored. */
     private fun drawComing() = mediaCall("GET", "monitored/calendar", mapOf("back" to "0", "ahead" to "30")) { r ->
-        val today = System.currentTimeMillis() / DAY
+        val now = System.currentTimeMillis(); val today = now / DAY
         val next = r.getOrNull()?.objects("entries").orEmpty().filter { it.optLong("released") / DAY >= today }.take(4)
         val signature = "$today$next"
         if (coming.tag == signature) return@mediaCall
@@ -265,13 +264,8 @@ class MainActivity : MobileActivity() {
             startActivity(Intent(this, MonitoredActivity::class.java).putExtra("tab", 0))
         }, design.lp(top = Space.LG, bottom = Space.XS))
         val g = design.group(coming)
-        for (e in next) g.item(design.posterLine(e.optString("poster").ifEmpty { null }, e.optString("name"), listOf(partOf(e), e.text("title").orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null },
-            dayText(e.optLong("released"), today)) { openTitle(e) })
-    }
-
-    private fun dayText(at: Long, today: Long) = when (at / DAY - today) {
-        0L -> getString(R.string.home_today); 1L -> getString(R.string.home_tomorrow)
-        else -> java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(uiLocale, "EEEdMMM"), uiLocale).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(at))
+        for (e in next) g.item(design.posterLine(e.optString("poster").ifEmpty { null }, e.optString("name"), (kindText(e) ?: listOf(partOf(e), e.text("title").orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")).ifEmpty { null },
+            whenText(e.optLong("released"), now)) { openTitle(e) })
     }
 
     /** What the server and the organizer wrote down lately. */

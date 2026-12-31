@@ -22,10 +22,10 @@ class DownloadActivity : MobileActivity() {
     private lateinit var client: String
     private lateinit var key: String
     private lateinit var body: LinearLayout
-    private lateinit var ring: TickRing
+    private lateinit var ring: ArcRing
     private lateinit var percent: RollingText
     private lateinit var stateLine: TextView
-    private lateinit var graph: SpeedTicks
+    private lateinit var graph: SpeedLine
     /** This download's own speeds, as long as it is looked at. */
     private val speeds = SpeedLog()
     private lateinit var actions: LinearLayout
@@ -46,7 +46,7 @@ class DownloadActivity : MobileActivity() {
         client = intent.getStringExtra("client").orEmpty(); key = intent.getStringExtra("key").orEmpty()
         val page = design.page(null, getString(R.string.dl_details), "", back = true)
         body = page
-        ring = TickRing(this, p, 60, 13f, 2.4f)
+        ring = ArcRing(this, p, 11f)
         percent = RollingText(this, TypeStyle.DisplaySmall, TypeStyle.TitleMedium, p.onSurface, p.onSurfaceVariant, center = true)
         stateLine = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { gravity = Gravity.CENTER }
         val middle = design.column().apply { gravity = Gravity.CENTER }
@@ -55,7 +55,7 @@ class DownloadActivity : MobileActivity() {
         dial.addView(ring, FrameLayout.LayoutParams(-1, -1))
         dial.addView(middle, FrameLayout.LayoutParams(-1, -1).apply { val m = design.dp(34); setMargins(m, m, m, m) })
         page.addView(dial, design.lp(design.dp(216), design.dp(216), top = Space.SM).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        graph = SpeedTicks(this, p).apply { visibility = android.view.View.GONE }
+        graph = SpeedLine(this, p).apply { visibility = android.view.View.GONE }
         page.addView(graph, design.lp(h = design.dp(40), top = Space.LG))
         actions = design.column(); page.addView(actions, design.lp(top = Space.MD))
         stats = design.column(); page.addView(stats)

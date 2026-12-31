@@ -129,31 +129,33 @@ class SegmentedBar(ctx: Context, private val plate: Int, track: Int) : LinearLay
     }
 }
 
-/** A page's scrolling part: what leaves it at the top and the bottom fades away instead of being cut. */
+/** A page's scrolling part. It tells who asks how far it has gone, and moves [edges], where the content fades out. */
 class FadeScroll(ctx: Context) : ScrollView(ctx) {
     private val listeners = mutableListOf<(Int) -> Unit>()
-    private val bottomFade = (28 * resources.displayMetrics.density).toInt()
+    private var above: View? = null
+    private var under: View? = null
 
-    /** How tall the fading at the top is: with nothing above the page it reaches behind the status bar. */
-    var topFade = bottomFade
-        set(v) { field = maxOf(v, bottomFade); setFadingEdgeLength(field) }
+    init { isFillViewport = true; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = false }
 
-    init { isFillViewport = true; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(bottomFade) }
+    fun edges(top: View, bottom: View) { above = top; under = bottom }
 
     fun onScroll(f: (Int) -> Unit) { listeners += f }
     fun offScroll(f: (Int) -> Unit) { listeners -= f }
 
-    // The page ends behind the main bar: what passes there is gone before it, also below the fading.
-    override fun dispatchDraw(canvas: Canvas) {
-        if (paddingBottom <= bottomFade) return super.dispatchDraw(canvas)
-        canvas.save(); canvas.clipRect(scrollX, scrollY, scrollX + width, scrollY + height - paddingBottom)
-        super.dispatchDraw(canvas)
-        canvas.restore()
+    /** They come in over their own height, as the content goes under them. */
+    private fun shade() {
+        val left = (getChildAt(0)?.height ?: 0) - height - scrollY
+        above?.let { it.alpha = if (it.height == 0) 0f else (scrollY / (it.height * 0.6f)).coerceIn(0f, 1f) }
+        under?.let { it.alpha = if (it.height == 0) 0f else (left / it.height.toFloat()).coerceIn(0f, 1f) }
     }
 
-    override fun getBottomFadingEdgeStrength() = super.getBottomFadingEdgeStrength() * bottomFade / topFade
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); shade() }
 
-    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); listeners.toList().forEach { it(t) } }
+    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) {
+        super.onScrollChanged(l, t, ol, ot)
+        Drift.rest(250); shade()
+        for (i in listeners.indices.reversed()) listeners.getOrNull(i)?.invoke(t)
+    }
 
     /** How far below the visible part [v] begins, in pixels; negative once it is on the screen. */
     fun below(v: View): Int {
@@ -203,23 +205,24 @@ class SnapRow(ctx: Context, private val gap: Int, private val moved: (Int) -> Un
     }
 }
 
-/** Which one of a few is shown: a tick for each, the present one tall and in the accent. */
+/** Which one of a few is shown: a dot for each, the present one drawn out to a short band. */
 @SuppressLint("ViewConstructor")
-class PageTicks(ctx: Context, private val p: Palette, private val count: Int) : View(ctx) {
+class PageDots(ctx: Context, private val p: Palette, private val count: Int) : View(ctx) {
     private val d = resources.displayMetrics.density
-    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = 2 * d }
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
     private var place = 0f
     private var animator: ValueAnimator? = null
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     fun go(i: Int) { val was = place; animator?.cancel(); animator = Motion.run(Motion.MEDIUM) { place = was + (i - was) * it; invalidate() } }
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((count * 8 * d).toInt(), (14 * d).toInt())
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(((count * 12 + 12) * d).toInt(), (14 * d).toInt())
     override fun onDraw(canvas: Canvas) {
+        val half = 3 * d; var x = 0f; val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         for (i in 0 until count) {
-            val near = (1 - abs(i - place)).coerceIn(0f, 1f)
-            pen.color = Palette.mix(p.alpha(p.onSurface, 0.24f), p.tertiary, near)
-            val x = (i + 0.5f) * 8 * d; val at = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x else x
-            val half = (3 + 3 * near) * d
-            canvas.drawLine(at, height / 2f - half, at, height / 2f + half, pen)
+            val near = (1 - abs(i - place)).coerceIn(0f, 1f); val long = (6 + 14 * near) * d
+            pen.color = Palette.mix(p.alpha(p.onSurface, 0.24f), p.onSurface, near)
+            val a = if (rtl) width - x - long else x
+            canvas.drawRoundRect(a, height / 2f - half, a + long, height / 2f + half, half, half, pen)
+            x += long + 6 * d
         }
     }
 }
@@ -330,6 +333,6 @@ class Skeleton(ctx: Context, private val p: Palette, private val radius: Int = S
         pen.color = p.alpha(p.onSurface, 0.06f + 0.07f * part)
         val r = radius * resources.displayMetrics.density
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, pen)
-        if (moving) postInvalidateDelayed(40)
+        if (moving) postInvalidateDelayed(66)
     }
 }

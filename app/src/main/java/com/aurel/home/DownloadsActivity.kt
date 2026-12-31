@@ -27,7 +27,7 @@ class DownloadsActivity : MobileActivity() {
 
     private lateinit var speed: RollingText
     private lateinit var upload: TextView
-    private lateinit var graph: SpeedTicks
+    private lateinit var graph: SpeedLine
     private lateinit var panel: LinearLayout
     private lateinit var allButton: UiButton
     private lateinit var limitButton: UiButton
@@ -58,15 +58,15 @@ class DownloadsActivity : MobileActivity() {
     /** Taken off the list a moment ago, and still to be brought back. */
     private val leaving = LinkedHashMap<String, Item>()
 
-    private class Row(val swipe: SwipeRow, val card: LinearLayout, val name: TextView, val kind: TextView, val meter: TickLine, val line: TextView,
+    private class Row(val swipe: SwipeRow, val card: LinearLayout, val name: TextView, val kind: TextView, val meter: FlowBar, val line: TextView,
                       val rate: TextView, val toggle: FrameLayout, val mark: IconView, var item: Item)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val page = design.page(DownloadsActivity::class.java, getString(R.string.dl_title), "")
-        design.onPlus = { addSheet() }
         design.topAction(Icon.Search, getString(R.string.dl_search)) { toggleSearch() }
         design.topAction(Icon.Tune, getString(R.string.dl_more)) { menuSheet() }
+        design.plateAction(Icon.Plus, getString(R.string.dl_add)) { addSheet() }
 
         panel = design.card()
         val top = design.row().apply { gravity = Gravity.BOTTOM }
@@ -75,7 +75,7 @@ class DownloadsActivity : MobileActivity() {
         upload = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { fontFeatureSettings = "tnum"; textDirection = View.TEXT_DIRECTION_LTR }
         top.addView(upload, design.lp(-2, -2, start = Space.MD, bottom = Space.SM))
         panel.addView(top)
-        graph = SpeedTicks(this, p)
+        graph = SpeedLine(this, p)
         panel.addView(graph, design.lp(h = design.dp(56), top = Space.SM))
         val controls = design.row()
         allButton = design.button(getString(R.string.dl_pause_all), ButtonKind.Tonal, Icon.Pause) {
@@ -271,7 +271,7 @@ class DownloadsActivity : MobileActivity() {
         val toggle = design.iconButton(Icon.Pause, getString(R.string.dl_pause), color = p.onSurface) {}
         top.addView(toggle)
         card.addView(top, design.lp().apply { height = -2 }); top.minimumHeight = design.dp(48)
-        val meter = TickLine(this, p)
+        val meter = FlowBar(this, p)
         card.addView(meter, design.lp(top = Space.SM, end = Space.MD))
         val foot = design.row()
         val line = design.text("", TypeStyle.LabelSmall, p.onSurfaceVariant).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum" }
@@ -295,7 +295,7 @@ class DownloadsActivity : MobileActivity() {
         r.item = i
         val (name, kind) = DownloadsCore.cleanName(i)
         r.name.setTextIfChanged(name); r.kind.setVisibleIfChanged(kind != null); r.kind.setTextIfChanged(kind.orEmpty())
-        design.paintTicks(r.meter, i)
+        design.paintBar(r.meter, i)
         val size = if (i.size > 0 && !i.finished) getString(R.string.dl_of, sizeLabel(i.done), sizeLabel(i.size)) else sizeLabel(maxOf(i.size, i.done))
         val failed = i.state == State.ERROR
         r.line.setTextIfChanged(when {

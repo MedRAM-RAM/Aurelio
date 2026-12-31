@@ -57,7 +57,7 @@ class Stremio(private val paths: Paths) {
 
     /**
      * Stremio's own Cinemeta (titles) and OpenSubtitles (subtitles), and Torrentio (releases) as it comes, with nothing filtered:
-     * the user's settings decide here what is taken. Each is added once; one that can't be reached is tried again later.
+     * the user's settings decide here what is taken; and Streaming Catalogs (what each service shows). Each is added once; one that can't be reached is tried again later.
      */
     fun ensureDefaults() = synchronized(seeded) {
         val offered = if (seeded.exists()) seeded.readLines().filter { it.isNotBlank() }.ifEmpty { DEFAULTS.take(2) } else emptyList()
@@ -149,6 +149,21 @@ class Stremio(private val paths: Paths) {
         return ask(a, "catalog", type, id, extra, keepMs = 30 * 60_000) { StremioCore.parseMetas(it) }.map { it.copy(type = it.type.ifEmpty { type }) }
     }
 
+    /** One page of a list, for [gather]. */
+    class Page(val of: CatalogRef, val skip: Int, val genre: String?)
+
+    /** Many pages at once, in their order; those that can't be read are left out. */
+    fun gather(pages: List<Page>): List<StremioCore.MetaPreview> =
+        pool.all(pages.map { q -> Callable { browse(q.of.url, q.of.catalog.type, q.of.catalog.id, q.skip, q.genre) } }, 20_000).flatMap { it.getOrDefault(emptyList()) }
+
+    /** The episodes of the last days and the next weeks of many shows, from an addon that has a calendar (Cinemeta does). */
+    fun airings(ids: List<String>): Map<String, List<StremioCore.Video>> {
+        val a = active().firstOrNull { it.manifest.catalogs.any { c -> c.type == "series" && c.id == CALENDAR } } ?: return emptyMap()
+        return pool.all(ids.chunked(80).map { part -> Callable {
+            ask(a, "catalog", "series", CALENDAR, mapOf("calendarVideosIds" to part.joinToString(",")), keepMs = 30 * 60_000) { StremioCore.parseCalendar(it).toList() }
+        } }, 20_000).flatMap { it.getOrDefault(emptyList()) }.toMap()
+    }
+
     /** The last details of each title, however old: shown when no addon can be reached. */
     private val lastMeta = object : LinkedHashMap<String, StremioCore.Meta>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StremioCore.Meta>?) = size > 200
@@ -216,22 +231,27 @@ class Stremio(private val paths: Paths) {
 
     companion object {
         /** Posters and catalogs stay on the phone between visits, as long as the sites that sent them allow. */
-        fun keepCopies(ctx: android.content.Context) {
-            if (android.net.http.HttpResponseCache.getInstalled() == null)
-                runCatching { android.net.http.HttpResponseCache.install(File(ctx.cacheDir, "http"), 80L shl 20) }
-        }
+        fun keepCopies(ctx: android.content.Context) { copies = File(ctx.cacheDir, "http") }
+        @Volatile private var copies: File? = null
+        private val copying by lazy { copies?.let { runCatching { android.net.http.HttpResponseCache.install(it, 80L shl 20) }.isSuccess } ?: false }
 
         /** Shared by every engine of the process, so a screen and the server know the same answers. */
         private val pool = AddonPool()
 
         fun forgive() = pool.forgive()
 
-        val DEFAULTS = listOf("https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io", "https://torrentio.strem.fun")
+        private const val CALENDAR = "calendar-videos"
+
+        val DEFAULTS = listOf("https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io", "https://torrentio.strem.fun",
+            // What each streaming service shows now: the lists of Discover beside Cinemeta's.
+            "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club")
 
         fun getJson(url: String, timeoutMs: Int = 12_000, cache: Boolean = false): JSONObject = JSONObject(String(get(url, timeoutMs, 4 shl 20, cache), Charsets.UTF_8))
 
-        /** A GET with a size cap; follows redirects within http(s). With [cache] the phone's own copy serves for as long as the site allows. */
-        fun get(url: String, timeoutMs: Int = 12_000, max: Int = 4 shl 20, cache: Boolean = false): ByteArray {
+        /** A GET with a size cap; follows redirects within http(s). With [cache] the phone's own copy serves for as long as the site allows; with a [body] it is a POST of JSON. */
+        fun get(url: String, timeoutMs: Int = 12_000, max: Int = 4 shl 20, cache: Boolean = false, body: String? = null): ByteArray {
+            // Opening the store reads the disk: the first request does it, on its own thread.
+            if (cache && copies != null) copying
             var target = URL(url)
             repeat(5) {
                 require(target.protocol == "https" || target.protocol == "http") { "Only http and https addons are supported" }
@@ -242,6 +262,7 @@ class Stremio(private val paths: Paths) {
                 // A connection whose answer was read to the end is used again for the next request: closing it would cost a new handshake.
                 var done = false
                 try {
+                    if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toByteArray()) } }
                     val code = c.responseCode
                     if (code in 300..399) { target = URL(target, c.getHeaderField("Location") ?: throw IOException("Bad redirect")); return@repeat }
                     if (code != 200) throw HttpError(code, target.host)

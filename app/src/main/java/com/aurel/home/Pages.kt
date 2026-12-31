@@ -20,12 +20,13 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import java.lang.ref.WeakReference
 
-/** The four main screens, in the order they stand in the bar. They stay alive behind each other, so each is found as it was left. */
+/** The five main screens, in the order they stand in the bar. They stay alive behind each other, so each is found as it was left. */
 enum class Tab(val screen: Class<out MobileActivity>, val icon: Icon, val label: Int) {
     HOME(MainActivity::class.java, Icon.Home, R.string.nav_overview),
-    DISCOVER(DiscoverActivity::class.java, Icon.Search, R.string.nav_discover),
+    DISCOVER(DiscoverActivity::class.java, Icon.Compass, R.string.nav_discover),
     LIBRARY(LibraryActivity::class.java, Icon.Video, R.string.nav_library),
-    DOWNLOADS(DownloadsActivity::class.java, Icon.Download, R.string.nav_downloads);
+    DOWNLOADS(DownloadsActivity::class.java, Icon.Download, R.string.nav_downloads),
+    SETTINGS(SettingsActivity::class.java, Icon.Settings, R.string.nav_settings);
 
     companion object { fun of(screen: Class<*>) = values().firstOrNull { it.screen == screen } }
 }
@@ -134,6 +135,7 @@ open class MobileActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        Drift.rest(400)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) touched = pressed(window.decorView, e.x, e.y)?.let(::WeakReference)
         return !leaving && super.dispatchTouchEvent(e)
     }
@@ -154,6 +156,10 @@ open class MobileActivity : Activity() {
         val s = 1f - 0.06f * part
         v.scaleX = s; v.scaleY = s
         v.alpha = 1f - 0.5f * part
+        // On its way it is one picture that moves; behind a page that is open nothing of it is drawn.
+        val layer = if (part > 0f && part < 1f) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+        if (v.layerType != layer) v.setLayerType(layer, null)
+        v.visibility = if (part >= 1f) View.INVISIBLE else View.VISIBLE
         design.ground?.covered = part >= 1f
     }
 

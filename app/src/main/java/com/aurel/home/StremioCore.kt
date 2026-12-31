@@ -125,10 +125,13 @@ object StremioCore {
 
     data class MetaPreview(val id: String, val type: String, val name: String, val year: Int?, val poster: String?, val description: String?,
                            /** Out of ten, as IMDb has it. */
-                           val rating: Double? = null, val background: String? = null, val genres: List<String> = emptyList()) {
+                           val rating: Double? = null, val background: String? = null, val genres: List<String> = emptyList(), val tmdb: Int? = null,
+                           /** On a shelf of what is new or comes next: the day, and which episode it is (or [ReleaseCore.CINEMA]). */
+                           val at: Long? = null, val part: String? = null) {
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("description", description ?: JSONObject.NULL)
             .put("imdbRating", rating ?: JSONObject.NULL).put("background", background ?: JSONObject.NULL).put("genres", JSONArray(genres))
+            .apply { tmdb?.let { put("moviedb_id", it) }; at?.let { put("at", it) }; part?.let { put("part", it) } }
     }
 
     data class Video(val id: String, val season: Int, val episode: Int, val title: String, val released: String?)
@@ -138,6 +141,8 @@ object StremioCore {
         val description: String?, val genres: List<String>, val runtime: String?, val videos: List<Video>,
         val rating: String? = null, val released: String? = null, val cast: List<String> = emptyList(),
         val directors: List<String> = emptyList(), val country: String? = null, val trailer: String? = null,
+        /** Of a show: "Continuing", "Ended". */
+        val status: String? = null,
     ) {
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("background", background ?: JSONObject.NULL)
@@ -164,27 +169,31 @@ object StremioCore {
             if (id.isEmpty() || m.optString("name").isEmpty()) return@mapNotNull null
             MetaPreview(id, m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")), m.text("description"),
                 m.optString("imdbRating").toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }, httpsOrNull(m.optString("background")),
-                (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty())
+                (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty(), m.optInt("moviedb_id").takeIf { it > 0 },
+                m.optLong("at").takeIf { it > 0 }, m.text("part"))
         }
     }.orEmpty()
 
+    private fun videos(m: JSONObject): List<Video> = m.objects("videos").mapNotNull { v ->
+        val season = v.optInt("season", -1); val ep = v.optInt("episode", v.optInt("number", -1))
+        if (season < 0 || ep < 0) return@mapNotNull null
+        Video(v.optString("id"), season, ep, v.optString("name", v.optString("title")).ifEmpty { "Episode $ep" }, v.optString("released").ifEmpty { null })
+    }.sortedWith(compareBy({ it.season }, { it.episode }))
+
+    /** An addon's calendar: the episodes of each show by its id. */
+    fun parseCalendar(o: JSONObject): Map<String, List<Video>> =
+        o.objects("metasDetailed").ifEmpty { o.objects("metas") }.associate { m -> m.optString("id").ifEmpty { m.optString("imdb_id") } to videos(m) }
+
     fun parseMeta(o: JSONObject): Meta? {
         val m = o.optJSONObject("meta") ?: return null
-        val videos = m.optJSONArray("videos")?.let { arr ->
-            (0 until arr.length()).mapNotNull { i ->
-                val v = arr.optJSONObject(i) ?: return@mapNotNull null
-                val season = v.optInt("season", -1); val ep = v.optInt("episode", v.optInt("number", -1))
-                if (season < 0 || ep < 0) return@mapNotNull null
-                Video(v.optString("id"), season, ep, v.optString("name", v.optString("title")).ifEmpty { "Episode $ep" }, v.optString("released").ifEmpty { null })
-            }
-        }.orEmpty().sortedWith(compareBy({ it.season }, { it.episode }))
+        val videos = videos(m)
         return Meta(
             m.optString("id"), m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")),
             httpsOrNull(m.optString("background")), m.optString("description").ifEmpty { null },
             (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty(), m.optString("runtime").ifEmpty { null }, videos,
             m.optString("imdbRating").ifEmpty { null }, m.optString("released").ifEmpty { null }?.take(10),
             (m.optJSONArray("cast") ?: m.optJSONObject("app_extras")?.optJSONArray("cast"))?.strings().orEmpty(),
-            (m.optJSONArray("director") ?: m.optJSONArray("directors"))?.strings().orEmpty(), m.optString("country").ifEmpty { null }, DiscoverCore.trailerUrl(m),
+            (m.optJSONArray("director") ?: m.optJSONArray("directors"))?.strings().orEmpty(), m.optString("country").ifEmpty { null }, DiscoverCore.trailerUrl(m), m.text("status"),
         )
     }
 
@@ -216,6 +225,9 @@ object StremioCore {
                 MediaNameCore.parse(filename).episodes.size == 1 && !MediaNameCore.parse(torrentName).isEpisode
         }
         val seasonPack get() = pack != null
+
+        /** It only poses as the title (see [FakeCore]). */
+        val fake: Boolean by lazy { FakeCore.suspect(title, filename) }
 
         /** What to call a download of the whole torrent: the file an addon names is one episode of it. */
         val packName get() = torrentName.takeIf { MediaNameCore.pack(it) != null || guessedPack } ?: release
@@ -331,8 +343,9 @@ object StremioCore {
         /** The size of the movie or of one episode. */
         fun size(s: Stream): Long? = if (episodes > 1 && s.fileIdx == null && s.seasonPack) s.sizeBytes?.div(episodes) else s.sizeBytes
 
-        /** Why the user's settings do not allow [s], or null: never a camera recording, nothing left out, nothing outside the sizes. */
+        /** Why the user's settings do not allow [s], or null: never a fake or a camera recording, nothing left out, nothing outside the sizes. */
         fun refusal(s: Stream): PickCore.Refusal? = when {
+            s.fake -> PickCore.Refusal.FAKE
             s.quality.source == "CAM" -> PickCore.Refusal.CAMERA
             choice.rank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.RESOLUTION
             choice.codecRank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.CODEC

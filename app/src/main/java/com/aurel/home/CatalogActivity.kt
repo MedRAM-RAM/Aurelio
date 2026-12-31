@@ -18,7 +18,7 @@ class CatalogActivity : MobileActivity() {
     private lateinit var bar: LinearLayout
     private lateinit var body: LinearLayout
     private lateinit var wall: PosterWall
-    private lateinit var foot: TickLine
+    private lateinit var foot: FlowBar
     private var filters = DiscoverCore.Filters()
     private val items = mutableListOf<MetaPreview>()
     private var skip = 0
@@ -35,7 +35,7 @@ class CatalogActivity : MobileActivity() {
         genres = design.column(); page.addView(genres)
         bar = design.column(); page.addView(bar)
         body = design.column(); page.addView(body)
-        foot = TickLine(this, design.p).apply { fraction = null; visibility = View.INVISIBLE }
+        foot = FlowBar(this, design.p).apply { fraction = null; visibility = View.INVISIBLE }
         page.addView(foot, design.lp(top = Space.XL, bottom = Space.LG))
         wall = PosterWall(design)
         design.scroll?.onScroll { near() }

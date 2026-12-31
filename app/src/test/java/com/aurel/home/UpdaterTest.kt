@@ -98,4 +98,13 @@ class UpdaterTest {
         assertFalse(UpdateCore.isBeta("1.1.0"))
         assertFalse(UpdateCore.isBeta("1.1.1"))
     }
+
+    /** The channel is decided by the signature: the key in the repository must be the one the app knows. */
+    @Test fun theKeyInTheRepositoryIsOurs() {
+        val file = listOf("debug.keystore", "app/debug.keystore").map { java.io.File(it) }.first { it.exists() }
+        val pass = "android".toCharArray()
+        val keys = java.security.KeyStore.getInstance(file, pass)
+        assertTrue(UpdateCore.ownKey(keys.getCertificate(keys.aliases().nextElement()).encoded))
+        org.junit.Assert.assertFalse(UpdateCore.ownKey(ByteArray(8)))
+    }
 }

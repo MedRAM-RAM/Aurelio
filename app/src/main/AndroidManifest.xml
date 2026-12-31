@@ -142,7 +142,7 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        <activity android:name=".SettingsActivity" android:theme="@style/AppTheme.Page" android:exported="false"
+        <activity android:name=".SettingsActivity" android:exported="false" android:launchMode="singleTop"
             android:label="@string/label_settings" android:parentActivityName=".MainActivity" />
 
         <activity android:name=".LockActivity" android:exported="false"

@@ -157,6 +157,11 @@ class Config(ctx: Context) {
         get() = prefs.getString("trakt_pending", "")!!
         set(v) = prefs.edit().putString("trakt_pending", v).apply()
 
+    /** Whether the days movies come out for the home are read from Radarr's public list ([ReleaseDates]). */
+    var releaseDates: Boolean
+        get() = prefs.getBoolean("release_dates", true)
+        set(v) = prefs.edit().putBoolean("release_dates", v).apply()
+
     /** Trending, Coming soon and Recommended rows in Discover. */
     var traktShelves: Boolean
         get() = prefs.getBoolean("trakt_shelves", true)
@@ -244,6 +249,11 @@ class Config(ctx: Context) {
     var stepsDone: Boolean
         get() = prefs.getBoolean("steps_done", false)
         set(v) = prefs.edit().putBoolean("steps_done", v).apply()
+
+    /** Whether the Library shows lines with what is known of each title, or a wall of posters. */
+    var libraryLines: Boolean
+        get() = prefs.getBoolean("library_lines", true)
+        set(v) = prefs.edit().putBoolean("library_lines", v).apply()
 
     /** How the Library is sorted: "added", "name" or "year". */
     var librarySort: String

@@ -4,7 +4,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.util.LruCache
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -12,6 +11,7 @@ import android.widget.LinearLayout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import kotlin.math.max
 
 /** Runs [work] off the UI thread and hands the result to [done] on it, unless the screen is already gone. */
 fun <T> MobileActivity.background(work: () -> T, done: (Result<T>) -> Unit) {
@@ -33,7 +33,10 @@ object Posters {
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).coerceIn(24L shl 20, 64L shl 20).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
-    private val pool = Executors.newFixedThreadPool(6)
+    /** Behind the screen in everything: a list that moves comes before the pictures that fill it. */
+    private val pool = Executors.newFixedThreadPool(4) { work ->
+        Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); work.run() }, "posters")
+    }
 
     /** [width]: how many pixels wide it is shown. */
     fun load(url: String?, view: ImageView, width: Int = 400) {
@@ -47,6 +50,8 @@ object Posters {
         pool.execute {
             if (view.tag != url) return@execute
             val bmp = runCatching { decode(Stremio.get(url, 8_000, 3 shl 20, cache = true), want) }.getOrNull() ?: return@execute
+            // On its way to the graphics chip already, so that no frame waits for it.
+            bmp.prepareToDraw()
             cache.put(key, bmp)
             view.post {
                 if (view.tag != url) return@post
@@ -69,12 +74,36 @@ object Posters {
     }
 }
 
+/** A picture that fills its view, with round corners drawn as part of it: cutting them out of every poster on a wall is slow. */
+@android.annotation.SuppressLint("ViewConstructor", "AppCompatCustomView")
+class PosterView(ctx: android.content.Context, private val radius: Float) : ImageView(ctx) {
+    private val pen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+    private val fit = android.graphics.Matrix()
+    private var of: Bitmap? = null
+
+    override fun setImageDrawable(d: android.graphics.drawable.Drawable?) { super.setImageDrawable(d); aim() }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); aim() }
+
+    @Suppress("UNNECESSARY_SAFE_CALL")
+    private fun aim() {
+        val b = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        of = b
+        if (b == null || width == 0) { pen?.shader = null; return }
+        val s = max(width / b.width.toFloat(), height / b.height.toFloat())
+        fit.setScale(s, s); fit.postTranslate((width - b.width * s) / 2, (height - b.height * s) / 2)
+        pen.shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(fit) }
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        if (of == null || pen.shader == null) return
+        pen.alpha = imageAlpha
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, pen)
+    }
+}
+
 /** A rounded poster slot of [widthDp] by [heightDp] that fills itself from [url]. */
-fun MobileUi.poster(url: String?, widthDp: Int, heightDp: Int, showPx: Int = dp(widthDp)): ImageView = ImageView(activity).apply {
-    scaleType = ImageView.ScaleType.CENTER_CROP
+fun MobileUi.poster(url: String?, widthDp: Int, heightDp: Int, showPx: Int = dp(widthDp)): ImageView = PosterView(activity, dpf(Shape.MD.toFloat())).apply {
     background = shape(p.surfaceHighest, Shape.MD)
-    outlineProvider = ViewOutlineProvider.BACKGROUND
-    clipToOutline = true
     layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(heightDp))
     contentDescription = null
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -85,9 +114,11 @@ fun MobileUi.poster(url: String?, widthDp: Int, heightDp: Int, showPx: Int = dp(
 fun sizeText(bytes: Long): String = sizeLabel(bytes)
 
 /** One poster on a shelf or a wall: a title or a library item. */
-class GridItem(val title: String, val sub: String?, val poster: String?, val badge: Icon? = null, val badgeText: String? = null,
+class GridItem(val title: String, val sub: String?, val poster: String?, var badge: Icon? = null, val badgeText: String? = null,
                /** What a long press opens, and what it is called when read aloud. */
-               val more: (() -> Unit)? = null, val onClick: () -> Unit)
+               val more: (() -> Unit)? = null,
+               /** What the plus on the poster does; it calls back with whether the title was added, and later if that was undone. */
+               var add: (((Boolean) -> Unit) -> Unit)? = null, val onClick: () -> Unit)
 
 /** A poster [w] pixels wide with its title under it. */
 fun MobileUi.posterCard(it: GridItem, w: Int, load: Boolean = true): View = column().apply {
@@ -105,11 +136,34 @@ fun MobileUi.posterCard(it: GridItem, w: Int, load: Boolean = true): View = colu
         }, FrameLayout.LayoutParams(w, h))
         else addView(poster(it.poster.takeIf { load }, 1, 1, w), FrameLayout.LayoutParams(w, h))
         foreground = ripple(null, shape(android.graphics.Color.WHITE, Shape.MD)); isDuplicateParentStateEnabled = true
-        if (it.badge != null) addView(iconBadge(it.badge, p.primary, p.onPrimary, 26, Shape.SM), FrameLayout.LayoutParams(dp(26), dp(26), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
+        it.badge?.let { b -> addView(iconBadge(b, p.primary, p.onPrimary, 26, Shape.SM), FrameLayout.LayoutParams(dp(26), dp(26), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) }) }
+        if (it.add != null && w >= dp(90)) addView(plusOn(it), FrameLayout.LayoutParams(dp(48), dp(48), android.view.Gravity.BOTTOM or android.view.Gravity.END))
     }, LinearLayout.LayoutParams(w, h))
     fun line(value: String, style: TypeStyle, color: Int, most: Int) = text(value, style, color).apply { maxLines = most; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     addView(line(it.title, TypeStyle.LabelMedium, p.onSurface, 2), lp(top = Space.SM))
     it.sub?.let { sub -> addView(line(sub, TypeStyle.LabelSmall, p.onSurfaceVariant, 1), lp(top = 1)) }
+}
+
+/** The plus in the corner of a poster. Once the title is added it is a check mark in the same place, and the poster stays where it is. */
+private fun MobileUi.plusOn(item: GridItem): View {
+    val face = FrameLayout(activity); val hold = FrameLayout(activity)
+    fun paint(on: Boolean) {
+        face.background = oval(if (on) p.primary else 0xB3000000.toInt())
+        face.removeAllViews()
+        face.addView(icon(if (on) Icon.Check else Icon.Plus, if (on) p.onPrimary else android.graphics.Color.WHITE, 18), FrameLayout.LayoutParams(dp(18), dp(18), android.view.Gravity.CENTER))
+        hold.contentDescription = activity.getString(if (on) R.string.series_now_monitoring else R.string.add_what, item.title)
+        hold.isClickable = !on
+    }
+    paint(false)
+    hold.addView(face, FrameLayout.LayoutParams(dp(32), dp(32), android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { bottomMargin = dp(6); marginEnd = dp(6) })
+    hold.isFocusable = true; role(hold, "android.widget.Button"); pressScale(hold)
+    val add = item.add
+    hold.setOnClickListener { v ->
+        haptic(v, Haptic.Confirm)
+        // Cards are let go and made again while one scrolls: the item remembers it too.
+        add?.invoke { on -> item.badge = if (on) Icon.Bookmark else null; item.add = if (on) null else add; paint(on) }
+    }
+    return hold
 }
 
 /** How many posters stand beside each other, and how wide each is: 0 small, 1 middle, 2 large. */
@@ -120,105 +174,164 @@ private fun MobileUi.posterFit(): Pair<Int, Int> {
     return columns to (contentWidth - gap * (columns - 1)) / columns
 }
 
-/** Rows of posters that can grow at the end. Only the rows about the screen hold their pictures, so it may grow very long. */
-class PosterWall(private val ui: MobileUi) {
+/** How tall a poster [w] wide is with its words, however long they are: places can be kept for cards that are not made yet. */
+private fun MobileUi.cardHeight(w: Int): Int {
+    val probe = posterCard(GridItem("A\nA", "A", null) {}, w, load = false)
+    probe.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+    return probe.measuredHeight
+}
+
+/**
+ * Rows of posters that can grow at the end. Every row has its place from the start, but only those about the screen
+ * have their cards: a wall of a thousand titles moves like one of twenty.
+ */
+open class Wall<T>(private val ui: MobileUi, private val columns: Int, private val width: Int, private val tall: Int, private val gap: Int, private val make: (T) -> View) {
     val view: LinearLayout = ui.column()
-    private class Row(val view: LinearLayout) { val pictures = mutableListOf<Pair<ImageView, String>>(); var on = false }
-    private val rows = mutableListOf<Row>()
+    private class Row<T>(val view: LinearLayout) { val items = mutableListOf<T>() }
+    private val rows = mutableListOf<Row<T>>()
     private val at = IntArray(2)
     private val moved = { _: Int -> show() }
+    private val again = Runnable(::show)
+    var count = 0
+        private set
 
     init {
         view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post(::show) }
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { ui.scroll?.onScroll(moved) }
-            override fun onViewDetachedFromWindow(v: View) { ui.scroll?.offScroll(moved) }
+            override fun onViewDetachedFromWindow(v: View) { ui.scroll?.offScroll(moved); v.removeCallbacks(again) }
         })
     }
 
-    /** Fetches the pictures of the rows that are near, and lets go of those far away. */
+    /** Makes the cards of the rows that are near, and lets go of those far away. */
     private fun show() {
         if (!view.isAttachedToWindow || rows.isEmpty()) return
         val screen = view.rootView.height
         view.getLocationInWindow(at)
+        var ahead = 1
+        var left = false
         for (r in rows) {
-            val y = at[1] + r.view.top
-            val near = r.view.height > 0 && y < screen * 2 && y + r.view.height > -screen
-            // Between near and far nothing changes, or a slow finger would load the same row again and again.
-            if (near == r.on || !near && y < screen * 3 && y + r.view.height > -screen * 2) continue
-            r.on = near
-            for ((v, url) in r.pictures) Posters.load(url.takeIf { near }, v, fit.second)
+            if (r.view.height == 0) continue
+            val y = at[1] + r.view.top; val end = y + r.view.height
+            val seen = y < screen && end > 0
+            // Between near and far nothing changes, or a slow finger would make the same row again and again.
+            if (y > screen * 3 || end < -screen * 2) { if (r.view.childCount > 0) r.view.removeAllViews() }
+            else if (y < screen * 2 && end > -screen && r.view.childCount < r.items.size) {
+                // What is seen at once; of the rest one row for each frame, so that none takes long.
+                if (seen) fill(r) else if (ahead > 0) { ahead--; fill(r) } else left = true
+            }
         }
+        view.removeCallbacks(again)
+        if (left) view.postOnAnimation(again)
     }
 
-    private var last: LinearLayout? = null
-    private val fit = ui.posterFit()
-    var count = 0
-        private set
+    private fun fill(r: Row<T>) {
+        for (i in r.view.childCount until r.items.size)
+            r.view.addView(make(r.items[i]), LinearLayout.LayoutParams(width, -2).apply { if (i > 0) marginStart = ui.dp(Space.MD) })
+    }
 
-    fun clear() { view.removeAllViews(); rows.clear(); last = null; count = 0 }
+    fun clear() { view.removeAllViews(); rows.clear(); count = 0 }
 
-    fun set(items: List<GridItem>) { clear(); add(items) }
+    fun set(items: List<T>) { clear(); add(items) }
 
-    fun add(items: List<GridItem>) {
-        val (columns, w) = fit
+    fun add(items: List<T>) {
         for (i in items) {
-            val row = last?.takeIf { it.childCount < columns } ?: LinearLayout(ui.activity).apply { orientation = LinearLayout.HORIZONTAL }
-                .also { last = it; rows += Row(it); view.addView(it, ui.lp(top = Space.LG)) }
-            val card = ui.posterCard(i, w, load = false) as LinearLayout
-            if (!i.poster.isNullOrEmpty()) ((card.getChildAt(0) as FrameLayout).getChildAt(0) as ImageView).let { v ->
-                rows.last().pictures += v to i.poster
-                if (rows.last().on) Posters.load(i.poster, v, w)
-            }
-            row.addView(card, LinearLayout.LayoutParams(w, -2).apply { if (row.childCount > 0) marginStart = ui.dp(Space.MD) })
+            val row = rows.lastOrNull()?.takeIf { it.items.size < columns } ?: Row<T>(LinearLayout(ui.activity).apply { orientation = LinearLayout.HORIZONTAL })
+                .also { rows += it; view.addView(it.view, ui.lp(h = tall, top = gap)) }
+            row.items += i
             count++
         }
+        view.post(::show)
     }
 
     /** Stands in for the first [rows] while they load. */
     fun wait(rows: Int = 3) {
         clear()
-        val (columns, w) = fit
         repeat(rows) {
             val row = LinearLayout(ui.activity)
-            for (i in 0 until columns) row.addView(Skeleton(ui.activity, ui.p), LinearLayout.LayoutParams(w, w * 3 / 2).apply { if (i > 0) marginStart = ui.dp(Space.MD) })
-            view.addView(row, ui.lp(top = Space.LG, bottom = Space.XXL))
+            for (i in 0 until columns) row.addView(Skeleton(ui.activity, ui.p), LinearLayout.LayoutParams(width, width * 3 / 2).apply { if (i > 0) marginStart = ui.dp(Space.MD) })
+            view.addView(row, ui.lp(h = tall, top = gap))
         }
     }
 }
 
-/** Adds [items] to [parent] as rows of posters: the first [page], and more as asked. */
-fun MobileUi.posterGrid(parent: LinearLayout, items: List<GridItem>, page: Int = 90) {
-    val wall = PosterWall(this)
-    parent.addView(wall.view, lp())
-    fun show(from: Int) {
-        val rest = items.size - from
-        val n = if (rest > page + page / 3) page else rest
-        wall.add(items.subList(from, from + n))
-        if (n == rest) return
-        val more = button(activity.getString(R.string.common_show_more, rest - n), ButtonKind.Tonal, Icon.ChevronDown) {}
-        more.setOnClickListener { parent.removeView(more); show(from + n) }
-        parent.addView(more, lp(top = Space.LG))
-    }
-    show(0)
+class PosterWall private constructor(ui: MobileUi, columns: Int, w: Int) : Wall<GridItem>(ui, columns, w, ui.cardHeight(w), Space.LG, { ui.posterCard(it, w) }) {
+    private constructor(ui: MobileUi, fit: Pair<Int, Int>) : this(ui, fit.first, fit.second)
+    constructor(ui: MobileUi) : this(ui, ui.posterFit())
 }
+
+/** Adds [items] to [parent] as rows of posters. */
+fun MobileUi.posterGrid(parent: LinearLayout, items: List<GridItem>) = parent.addView(PosterWall(this).apply { add(items) }.view, lp())
 
 private const val SHELF_POSTER = 112
 
-/** Posters side by side, to push along up to the edges of the page. */
-fun MobileUi.posterRow(items: List<GridItem>): View = HorizontalScrollView(activity).apply {
-    isHorizontalScrollBarEnabled = false
+/** Posters side by side, to push along up to the edges of the page. The first ones are there at once, the others as they come near. */
+fun MobileUi.posterRow(items: List<GridItem>): View {
+    val w = dp(SHELF_POSTER); val tall = cardHeight(w)
     val line = row().apply { gravity = android.view.Gravity.TOP }
-    items.forEachIndexed { i, it -> line.addView(posterCard(it, dp(SHELF_POSTER)), lp(dp(SHELF_POSTER), -2, start = if (i > 0) Space.MD else 0)) }
-    addView(line); bleed(this)
+    val places = items.mapIndexed { i, _ -> FrameLayout(activity).also { line.addView(it, lp(w, tall, start = if (i > 0) Space.MD else 0)) } }
+    fun fill(i: Int) { if (places[i].childCount == 0) places[i].addView(posterCard(items[i], w), FrameLayout.LayoutParams(-1, -2)) }
+    val first = minOf(items.size, contentWidth / (w + dp(Space.MD)) + 1)
+    for (i in 0 until first) fill(i)
+    val strip = object : HorizontalScrollView(activity) {
+        fun near() { for (i in places.indices) if (places[i].width > 0 && places[i].left - scrollX < width * 3 / 2 && places[i].right - scrollX > -width / 2) fill(i) }
+        override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); Drift.rest(250); near() }
+    }
+    strip.isHorizontalScrollBarEnabled = false
+    strip.addView(line); bleed(strip)
+    // The rest once the page stands still.
+    strip.postDelayed({ if (strip.isAttachedToWindow) strip.near() }, Motion.APPEAR + 60)
+    return strip
 }
 
 /** The same row while its titles load, just as tall. */
 fun MobileUi.posterRowWait(): View = HorizontalScrollView(activity).apply {
     isHorizontalScrollBarEnabled = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     val line = row()
-    repeat(8) { i -> line.addView(Skeleton(activity, p), lp(dp(SHELF_POSTER), dp(SHELF_POSTER * 3 / 2), start = if (i > 0) Space.MD else 0, bottom = 48)) }
-    addView(line); bleed(this)
+    repeat(8) { i -> line.addView(Skeleton(activity, p), lp(dp(SHELF_POSTER), dp(SHELF_POSTER * 3 / 2), start = if (i > 0) Space.MD else 0)) }
+    line.gravity = android.view.Gravity.TOP
+    addView(line, FrameLayout.LayoutParams(-2, cardHeight(dp(SHELF_POSTER)))); bleed(this)
+}
+
+/** One title of the Library as a line: what it is, how it stands, and how much of it is here. */
+class TitleItem(val name: String, val about: String, val icon: Icon?, val state: String, val tone: Tone?, val poster: String?,
+                /** How much of a show is here; null draws no bar. */
+                val part: Float? = null, val alive: Boolean = false,
+                /** At the end of the line: how long it still takes. */
+                val value: String? = null, val more: (() -> Unit)? = null, val onClick: () -> Unit)
+
+private const val LINE_POSTER = 58
+
+private fun MobileUi.titleLine(it: TitleItem, load: Boolean = true): View = row().apply {
+    fun line(value: String, style: TypeStyle, color: Int, most: Int = 1) = text(value, style, color).apply { maxLines = most; ellipsize = android.text.TextUtils.TruncateAt.END }
+    setPadding(0, dp(Space.SM), 0, dp(Space.SM))
+    addView(poster(it.poster.takeIf { load }, LINE_POSTER, LINE_POSTER * 3 / 2), lp(dp(LINE_POSTER), dp(LINE_POSTER * 3 / 2), end = Space.LG))
+    val words = column()
+    words.addView(line(it.name, TypeStyle.TitleMedium, p.onSurface))
+    if (it.about.isNotEmpty()) words.addView(line(it.about, TypeStyle.BodySmall, p.onSurfaceVariant), lp(top = 1))
+    val color = it.tone?.let(::accentOf) ?: p.onSurfaceVariant
+    val state = row()
+    it.icon?.let { i -> state.addView(icon(i, color, 16), lp(dp(16), dp(16), end = Space.SM)) }
+    state.addView(line(it.state, TypeStyle.BodyMedium, color), lp(0, -2, 1f))
+    it.value?.let { v -> state.addView(line(v, TypeStyle.LabelMedium, p.onSurface), lp(-2, -2, start = Space.SM)) }
+    words.addView(state, lp(top = Space.XS))
+    it.part?.let { f -> words.addView(FlowBar(activity, p, 4f).apply { alive = it.alive; fraction = f; if (f >= 1f) { lit = p.success; hand = p.success } }, lp(top = Space.XS)) }
+    addView(words, lp(0, -2, 1f))
+    background = ripple(null, shape(android.graphics.Color.WHITE, Shape.MD))
+    contentDescription = listOfNotNull(it.name, it.about.ifEmpty { null }, it.state, it.value).joinToString(", ")
+    words.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    isClickable = true; isFocusable = true; role(this, "android.widget.Button")
+    setOnClickListener { _ -> it.onClick() }
+    it.more?.let { m -> setOnLongClickListener { v -> haptic(v, Haptic.Confirm); m(); true } }
+}
+
+/** Adds [items] to [parent] as lines, as many beside each other as the page has room for. */
+fun MobileUi.titleLines(parent: LinearLayout, items: List<TitleItem>) {
+    val columns = (contentWidth / dp(420)).coerceIn(1, 2)
+    val w = (contentWidth - dp(Space.MD) * (columns - 1)) / columns
+    val probe = titleLine(TitleItem("A", "A", Icon.Check, "A", null, null, 0f, value = "A") {}, load = false)
+    probe.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+    parent.addView(Wall<TitleItem>(this, columns, w, probe.measuredHeight, 0) { titleLine(it) }.apply { add(items) }.view, lp())
 }
 
 /** A line about a title with its small poster in front. */

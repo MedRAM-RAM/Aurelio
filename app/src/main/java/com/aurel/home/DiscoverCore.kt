@@ -59,7 +59,10 @@ object DiscoverCore {
      * A catalog that wants a genre gets its first one.
      */
     fun shelves(catalogs: List<Shelf>, type: String, liked: List<String> = emptyList()): List<Shelf> {
-        val mine = catalogs.filter { it.type == type }
+        // Aurel's own rows of what is new and what comes next stand right after the first one.
+        val (own, lists) = catalogs.filter { it.type == type }.partition { it.url == Fresh.URL }
+        if (lists.isEmpty()) return emptyList()
+        val mine = lists.take(1) + own + lists.drop(1)
         val rows = mine.map { if (it.genreRequired) it.copy(genre = it.genres.firstOrNull()) else it }.filter { !it.genreRequired || it.genre != null }
         // Years and the like are not genres.
         val source = mine.firstOrNull { c -> !c.genreRequired && c.genres.any { g -> g.none(Char::isDigit) } } ?: return rows

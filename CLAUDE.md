@@ -8,7 +8,8 @@ Read AGENTS.md first.
   Never change that key, or no installed app can update.
 - The release is `debug-<versionName>` (asset `aurel-<version>-arm64-v8a-debug.apk` + `.sha256`). A beta number (1.1.21) is a
   pre-release, published from any branch; a stable number is published from `main` only. The in-app updater (`Updater`,
-  `UpdateUi`) follows exactly those tags and that asset name; betas only when they are switched on.
+  `UpdateUi`) follows exactly those tags and that asset name; betas only when they are switched on. What is published is the
+  optimised release build (`assembleRelease`) signed with that key; the "debug" in the names stays, installed apps look for it.
 - **Owner's standing order:** every app update is pushed to the working branch with a new beta version; give the user that
   release's link. Merge into `main` and publish the stable only when the owner says so.
 - `v1.1.0` and older have another key; `debug-*` does not install over them.

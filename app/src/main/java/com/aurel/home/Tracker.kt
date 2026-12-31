@@ -186,7 +186,7 @@ abstract class Tracker(
         val now = System.currentTimeMillis()
         edit { root ->
             val t = root.find(id)
-            if (hash != null && (t != null || req.optBoolean("auto"))) {
+            if (hash != null && (t != null || req.optBoolean("auto") || reason == "fake")) {
                 val keep = root.array("blocklist").objects().filter { now - it.optLong("at") < SeriesCore.BLOCK_MS && !(it.optString("hash").equals(hash, true) && it.optString("id") == id) }.takeLast(499)
                 root.put("blocklist", JSONArray(keep + JSONObject().put("hash", hash.lowercase()).put("id", id).put("name", req.optString("name")).put("season", req.opt("season") ?: JSONObject.NULL)
                     .put("episode", req.opt("episode") ?: JSONObject.NULL).put("release", req.optString("release")).put("reason", reason).put("at", now)))

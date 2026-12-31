@@ -5,44 +5,55 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.aurel.home.LibraryCore.Entry
+import com.aurel.home.LibraryCore.Part
 import org.json.JSONObject
 
-/** The movies and shows in your library, and the ones Aurel monitors. Imports waiting for you are one tap away. */
+/** Every movie and show that is here or followed, with how it stands: what is missing, what comes next and when. */
 class LibraryActivity : MobileActivity() {
     private lateinit var cfg: Config
     private lateinit var content: LinearLayout
+    private lateinit var chips: LinearLayout
     private lateinit var notices: LinearLayout
     private lateinit var tools: LinearLayout
     private lateinit var field: MobileUi.Field
     private var subtitle: TextView? = null
     private var filter = 0
+    private var look = LibraryCore.View.ALL
     private var query = ""
-    private var items: List<LibraryIndex.Item> = emptyList()
+    private var items: List<Entry>? = null
+    /** The day the page was drawn on: "Tomorrow" is not true for long. */
+    private var drawnOn = 0L
+    private val type get() = when (filter) { 1 -> "movie"; 2 -> "series"; else -> null }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
-        filter = savedInstanceState?.getInt("filter") ?: intent.getIntExtra("filter", 0)
+        filter = (savedInstanceState?.getInt("filter") ?: 0).coerceIn(0, 2)
+        look = LibraryCore.View.entries[savedInstanceState?.getInt("look") ?: 0]
         val page = design.page(LibraryActivity::class.java, getString(R.string.nav_library), " ")
         subtitle = page.findViewWithTag("subtitle")
         design.topAction(Icon.Search, getString(R.string.lib_search)) { toggleSearch() }
-        design.topAction(Icon.Layers, getString(R.string.org_title)) { startActivity(Intent(this, OrganizerActivity::class.java)) }
+        design.topAction(Icon.Calendar, getString(R.string.series_chip_calendar)) { monitored(0) }
+        design.topAction(Icon.Tune, getString(R.string.dl_more_one)) { menu() }
         notices = design.column(); page.addView(notices)
-        page.addView(design.segmented(listOf(getString(R.string.discover_all), getString(R.string.discover_movies), getString(R.string.discover_shows), getString(R.string.series_tab)), filter) { filter = it; load() }.view, design.lp(bottom = Space.SM))
+        page.addView(design.segmented(listOf(R.string.discover_all, R.string.discover_movies, R.string.discover_shows).map(::getString), filter) { filter = it; draw(true) }.view, design.lp(bottom = Space.SM))
         tools = design.column().apply { visibility = View.GONE }
         field = design.field(tools, getString(R.string.lib_search), "")
         field.edit.setSingleLine()
         field.edit.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) { query = s?.toString()?.trim().orEmpty(); if (filter == 3) load() else drawItems() }
+            override fun afterTextChanged(s: android.text.Editable?) { query = s?.toString()?.trim().orEmpty(); draw() }
         })
         page.addView(tools, design.lp(bottom = Space.SM))
+        chips = design.column(); page.addView(chips)
         content = design.column(); page.addView(content)
+        content.addView(design.loading(getString(R.string.title_loading)))
         if (savedInstanceState == null) design.enter(page)
     }
 
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("filter", filter) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("filter", filter); out.putInt("look", look.ordinal) }
     override fun onResumeUnlocked() { load(); loadNotices() }
 
     private fun toggleSearch() {
@@ -51,64 +62,127 @@ class LibraryActivity : MobileActivity() {
         if (show) field.edit.requestFocus() else if (query.isNotEmpty()) field.edit.setText("")
     }
 
-    private fun load() {
-        if (filter == 3) return loadMonitored()
-        background({ MediaHost.engine(this).library.items(30_000) }) { r ->
-            if (filter == 3) return@background
-            r.onFailure { content.removeAllViews(); content.addView(design.state(Icon.Alert, getString(R.string.discover_failed), it.text(), tone = Tone.Error)) }
-            r.onSuccess { items = it; drawItems() }
+    private fun monitored(tab: Int) = startActivity(Intent(this, MonitoredActivity::class.java).putExtra("tab", tab))
+
+    private fun load(): Unit = mediaCall("GET", "library/overview") { r ->
+        r.onFailure { if (items == null) { content.removeAllViews(); content.addView(design.state(Icon.Alert, getString(R.string.discover_failed), it.text(), getString(R.string.common_try_again), Tone.Error) { load() }) } }
+        r.onSuccess { o ->
+            val now = o.objects("items").map(LibraryCore::read); val today = System.currentTimeMillis() / SeriesCore.DAY
+            // The same as before: the page stays as it is, and where it is.
+            if (now == items && today == drawnOn) return@onSuccess
+            items = now; draw()
         }
     }
 
-    private fun toDiscover() = openTab(Tab.DISCOVER)
+    private val sorts = listOf("added" to R.string.lib_sort_added, "next" to R.string.lib_sort_next, "name" to R.string.discover_sort_name, "year" to R.string.discover_sort_newest)
 
-    private fun drawItems() {
+    /** What is done less often than looking. */
+    private fun menu() {
+        val s = design.sheet(getString(R.string.nav_library))
+        fun row(icon: Icon, label: Int, value: String? = null, go: () -> Unit) = s.body.addView(design.listRow(icon, getString(label), null, if (value == null) Trailing.Chevron else Trailing.None, value) { s.close(); go() }.view)
+        val at = sorts.indexOfFirst { it.first == cfg.librarySort }.coerceAtLeast(0)
+        row(Icon.Tune, R.string.discover_sort, getString(sorts[at].second)) {
+            design.choose(getString(R.string.discover_sort), sorts.map { getString(it.second) to null }, at) { i -> cfg.librarySort = sorts[i].first; draw(true) }
+        }
+        row(Icon.Layers, if (cfg.libraryLines) R.string.lib_as_wall else R.string.lib_as_list, "") { cfg.libraryLines = !cfg.libraryLines; draw(true) }
+        row(Icon.Folder, R.string.org_title) { startActivity(Intent(this, OrganizerActivity::class.java)) }
+        row(Icon.Search, R.string.series_chip_wanted) { monitored(1) }
+        row(Icon.Clock, R.string.series_chip_history) { monitored(2) }
+        row(Icon.Plus, R.string.lib_follow_more) { monitored(3) }
+        s.show()
+    }
+
+    // --- the page ---------------------------------------------------------------------------------
+
+    private fun draw(fresh: Boolean = false) {
+        val all = items ?: return
+        val now = System.currentTimeMillis(); drawnOn = now / SeriesCore.DAY
+        subtitle?.text = getString(R.string.lib_counts_short, all.count { it.movie }, all.count { !it.movie })
         content.removeAllViews()
-        subtitle?.text = getString(R.string.lib_counts_short, items.count { it.type == "movie" }, items.count { it.type == "series" })
-        val shown = items.filter { filter == 0 || (it.type == "movie") == (filter == 1) }.filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
-        if (shown.isEmpty()) {
-            if (query.isNotEmpty()) content.addView(design.state(Icon.Search, getString(R.string.discover_nothing, query), getString(R.string.lib_search_none)), design.lp(top = Space.LG))
-            else content.addView(design.state(Icon.Video, getString(R.string.lib_empty), getString(R.string.lib_empty_body), getString(R.string.lib_go_discover)) { toDiscover() }, design.lp(top = Space.LG))
+        drawChips(all)
+        if (all.isEmpty()) {
+            content.addView(design.state(Icon.Video, getString(R.string.lib_empty), getString(R.string.series_empty_body), getString(R.string.lib_go_discover)) { openTab(Tab.DISCOVER) }, design.lp(top = Space.LG))
             return
         }
-        val sorts = listOf("added" to R.string.lib_sort_added, "name" to R.string.discover_sort_name, "year" to R.string.discover_sort_newest)
-        val at = sorts.indexOfFirst { it.first == cfg.librarySort }.coerceAtLeast(0)
-        content.addView(design.chip(getString(R.string.discover_sort) + ": " + getString(sorts[at].second), Icon.Tune) {
-            design.choose(getString(R.string.discover_sort), sorts.map { getString(it.second) to null }, at) { i -> cfg.librarySort = sorts[i].first; drawItems() }
-        }, design.lp(-2, -2))
-        val sorted = when (sorts[at].first) { "name" -> shown.sortedBy { it.name.lowercase() }; "year" -> shown.sortedByDescending { it.year ?: 0 }; else -> shown.sortedByDescending { it.added } }
-        design.posterGrid(content, sorted.map { i -> GridItem(i.name, i.year?.toString(), LibraryIndex.poster(i)) { openTitle(i.type, i.imdb ?: i.id, i.name, i.year ?: 0, LibraryIndex.poster(i).orEmpty()) } })
+        if (MediaHost.instance == null && all.any { it.tracked }) content.addView(design.banner(Tone.Warning, Icon.Server, getString(R.string.series_server_off)).view, design.lp(top = Space.SM, bottom = Space.SM))
+        val shown = LibraryCore.show(all, type, look, query, cfg.librarySort)
+        when {
+            shown.isEmpty() && query.isNotEmpty() -> content.addView(design.state(Icon.Search, getString(R.string.discover_nothing, query), getString(R.string.lib_search_none)), design.lp(top = Space.LG))
+            shown.isEmpty() && look == LibraryCore.View.SOON -> content.addView(design.state(Icon.Calendar, getString(R.string.lib_soon_empty), getString(R.string.lib_soon_empty_body)), design.lp(top = Space.LG))
+            shown.isEmpty() && look == LibraryCore.View.MISSING -> content.addView(design.state(Icon.Check, getString(R.string.series_nothing_missing), getString(R.string.series_wanted_empty_body)), design.lp(top = Space.LG))
+            shown.isEmpty() -> content.addView(design.state(Icon.Video, getString(R.string.lib_empty), getString(R.string.series_empty_body), getString(R.string.lib_go_discover)) { openTab(Tab.DISCOVER) }, design.lp(top = Space.LG))
+            look == LibraryCore.View.SOON -> for ((part, list) in LibraryCore.agenda(shown, now)) {
+                content.addView(design.header(getString(PARTS.getValue(part))))
+                titles(list, now, dated = true)
+            }
+            else -> titles(shown, now)
+        }
+        if (fresh) design.appear(content)
     }
 
-    /** What Aurel monitors: ways to the calendar, what is wanted, the history and imports, then the titles with their state. */
-    private fun loadMonitored() {
-        if (content.childCount == 0) content.addView(design.loading(getString(R.string.title_loading)))
-        mediaCall("GET", "monitored/list") { r ->
-            if (filter != 3) return@mediaCall
-            content.removeAllViews()
-            r.onFailure { content.addView(design.state(Icon.Alert, getString(R.string.discover_failed), it.text(), tone = Tone.Error)) }
-            r.onSuccess { o ->
-                val all = o.objects("items")
-                val missing = all.sumOf { it.optJSONObject("counts")?.optInt("missing") ?: if (it.optString("status") == "wanted") 1 else 0 }
-                subtitle?.text = getString(R.string.series_counts, all.size, missing)
-                val row = design.row()
-                listOf(R.string.series_chip_calendar to Icon.Calendar, R.string.series_chip_wanted to Icon.Search, R.string.series_chip_history to Icon.Clock, R.string.series_chip_import to Icon.Plus)
-                    .forEachIndexed { i, (label, icon) -> row.addView(design.chip(getString(label), icon) { startActivity(Intent(this, MonitoredActivity::class.java).putExtra("tab", i)) }, design.lp(-2, -2, end = Space.SM)) }
-                content.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
-                if (MediaHost.instance == null) content.addView(design.banner(Tone.Warning, Icon.Server, getString(R.string.series_server_off)).view, design.lp(bottom = Space.SM))
-                if (all.isEmpty()) {
-                    content.addView(design.state(Icon.Bookmark, getString(R.string.series_empty), getString(R.string.series_empty_body), getString(R.string.lib_go_discover)) { toDiscover() }, design.lp(top = Space.LG))
-                    return@onSuccess
-                }
-                val shown = all.filter { query.isEmpty() || it.optString("name").contains(query, ignoreCase = true) }
-                design.posterGrid(content, shown.map { s -> GridItem(s.optString("name"), stateOf(s), s.optString("poster").ifEmpty { null }) { openTitle(s) } })
-            }
+    private fun drawChips(all: List<Entry>) {
+        chips.removeAllViews()
+        if (all.isEmpty()) return
+        val n = LibraryCore.counts(all, type)
+        // A view with nothing in it is only there while it is the chosen one.
+        chips.addView(design.strip(VIEWS.filter { (v, _) -> v == look || v == LibraryCore.View.ALL || v == LibraryCore.View.SOON || n.getValue(v) > 0 }.map { (v, label) ->
+            design.chip("${getString(label)}  ${n.getValue(v)}", on = v == look) { if (v != look) { look = v; draw(true) } }
+        }))
+    }
+
+    private fun titles(list: List<Entry>, now: Long, dated: Boolean = false) =
+        if (cfg.libraryLines) design.titleLines(content, list.map { line(it, now, dated) })
+        else design.posterGrid(content, list.map { e -> line(e, now, true).let { l -> GridItem(e.name, l.state, e.poster.ifEmpty { null }, l.icon.takeIf { e.here && l.tone == Tone.Success }, more = l.more, onClick = l.onClick) } })
+
+    private fun line(e: Entry, now: Long, dated: Boolean): TitleItem {
+        val minutes = Regex("(\\d+) ?min\\w*\\.?").matchEntire(e.runtime)?.let { getString(R.string.title_minutes, it.groupValues[1]) }
+        val about = listOfNotNull(if (type == null) getString(if (e.movie) R.string.discover_movie else R.string.discover_show) else null, e.year.takeIf { it > 0 }?.toString(), minutes, e.rating.takeIf { it.isNotEmpty() }?.let { "★ $it" }).joinToString(" · ")
+        val value = when { dated -> inDays(e.day, now); !e.movie && e.total > 0 -> "${e.have}/${e.total}"; else -> inDays(e.day, now).takeIf { e.waiting } }
+        val (icon, state, tone) = if (e.movie) movieState(e, now) else showState(e, now, !dated)
+        return TitleItem(e.name, about, icon, state, tone, e.poster.ifEmpty { null }, if (!e.movie && e.total > 0 && !dated) e.have.toFloat() / e.total else null, e.coming, value, { actions(e) }) { openTitle(e.type, e.id, e.name, e.year, e.poster) }
+    }
+
+    private fun movieState(e: Entry, now: Long): Triple<Icon?, String, Tone?> = when {
+        e.status == "downloading" -> Triple(Icon.Download, statusText("downloading"), Tone.Primary)
+        e.here -> Triple(Icon.Check, getString(R.string.series_st_have), Tone.Success)
+        !e.active -> Triple(Icon.Pause, getString(R.string.lib_paused), null)
+        !e.out -> Triple(Icon.Calendar, outText(e.home, e.cinema, now), if (e.home > 0) Tone.Primary else null)
+        else -> Triple(Icon.Search, statusText("wanted"), Tone.Warning)
+    }
+
+    private fun showState(e: Entry, now: Long, all: Boolean): Triple<Icon?, String, Tone?> {
+        if (!e.tracked) return Triple(Icon.Check, resources.getQuantityString(R.plurals.lib_episodes_n, e.have, e.have), Tone.Success)
+        if (!e.active) return Triple(Icon.Pause, getString(R.string.lib_paused), null)
+        if (e.downloading > 0) return Triple(Icon.Download, resources.getQuantityString(R.plurals.home_downloading, e.downloading, e.downloading), Tone.Primary)
+        val missing = e.missing.takeIf { it > 0 && (all || e.next == 0L) }?.let { resources.getQuantityString(R.plurals.lib_missing_n, it, it) }
+        val next = e.next.takeIf { it > 0 }?.let { partText(e.nextPart, it, short = true) }
+        return when {
+            next != null -> Triple(Icon.Calendar, listOfNotNull(next, missing).joinToString(" · "), Tone.Primary)
+            missing != null -> Triple(Icon.Search, missing, Tone.Warning)
+            e.ended -> Triple(Icon.Check, getString(R.string.lib_ended), Tone.Success)
+            else -> Triple(Icon.Clock, getString(R.string.lib_no_next), null)
         }
     }
 
-    private fun stateOf(s: JSONObject): String =
-        if (!s.optBoolean("monitored")) statusText("unmonitored")
-        else s.optJSONObject("counts")?.let { getString(R.string.series_card_have, it.optInt("have"), it.optInt("total")) } ?: statusText(s.optString("status"), movie = true)
+    /** What can be done with a title without opening it. */
+    private fun actions(e: Entry) {
+        val s = design.sheet(e.name, listOfNotNull(if (e.nextTitle != null) getString(R.string.lib_part_next, "${e.nextPart} · ${e.nextTitle}") else null, line(e, System.currentTimeMillis(), true).state).joinToString("\n"))
+        val api = if (e.movie) "movies" else "series"; val id = JSONObject().put("id", e.id)
+        fun row(icon: Icon, label: Int, go: () -> Unit) = s.body.addView(design.listRow(icon, getString(label), null, Trailing.None) { s.close(); go() }.view)
+        fun call(path: String, body: JSONObject, done: (JSONObject) -> Unit = {}) = mediaCall("POST", "$api/$path", body = body) { r -> r.onFailure { design.snackbar(it.text(), long = true) }.onSuccess { done(it); load() } }
+        if (e.lacks) row(Icon.Search, R.string.series_ep_search) { call("search", id) { o ->
+            val n = o.optInt("queued")
+            design.snackbar(if (n == 0) getString(R.string.series_nothing_missing) else if (MediaHost.instance == null) getString(R.string.series_server_off) else resources.getQuantityString(R.plurals.searching_for, n, n), long = true)
+        } }
+        if (e.tracked) {
+            row(if (e.active) Icon.Pause else Icon.Play, if (e.active) R.string.lib_pause else R.string.lib_resume) { call("set", id.put("monitored", !e.active)) }
+            row(Icon.Close, R.string.series_stop) { design.confirm(getString(R.string.series_stop_title, e.name), getString(R.string.series_stop_body), getString(R.string.series_stop), destructive = true) { call("remove", id) } }
+        } else if (OrganizerCore.IMDB.matches(e.id)) row(Icon.Bookmark, if (e.movie) R.string.movie_monitor else R.string.series_monitor) {
+            FollowUi(this, design).start(FollowUi.Title(e.type, e.id, e.name, e.year, e.poster)) { load() }
+        }
+        row(Icon.Info, R.string.dl_details) { openTitle(e.type, e.id, e.name, e.year, e.poster) }
+        s.show()
+    }
 
     /** Lines for what goes on: files waiting for the user, and downloads. */
     private fun loadNotices() = mediaCall("GET", "library") { r ->
@@ -122,5 +196,11 @@ class LibraryActivity : MobileActivity() {
         if (active > 0) notices.addView(design.banner(Tone.Primary, Icon.Download, getString(R.string.lib_downloading_n, active), o.text("hold")?.let { getString(holdText(it)) }, getString(R.string.lib_show)) {
             openTab(Tab.DOWNLOADS)
         }.view, design.lp(bottom = Space.MD))
+    }
+
+    private companion object {
+        val VIEWS = listOf(LibraryCore.View.ALL to R.string.discover_all, LibraryCore.View.SOON to R.string.lib_view_soon, LibraryCore.View.FOLLOWED to R.string.lib_view_followed,
+            LibraryCore.View.MISSING to R.string.lib_view_missing, LibraryCore.View.HERE to R.string.lib_view_here)
+        val PARTS = mapOf(Part.TODAY to R.string.home_today, Part.TOMORROW to R.string.home_tomorrow, Part.WEEK to R.string.part_week, Part.MONTH to R.string.part_month, Part.LATER to R.string.part_later, Part.NO_DAY to R.string.part_no_day)
     }
 }

@@ -16,9 +16,8 @@ dependencies {
 
 /**
  * Release signing key: from keystore.properties (see keystore.properties.example; never
- * committed) or, in CI, from AUREL_KEYSTORE* environment variables. Without either,
- * release builds use app/debug.keystore. That key is public (it is in the repository), so it
- * only keeps builds updatable over each other until the real key is set up.
+ * committed) or from AUREL_KEYSTORE* environment variables. Without either, as in CI, release
+ * builds use app/debug.keystore: the key every published version has, by the owner's decision.
  */
 val releaseKey: Map<String, String>? = run {
     val file = rootProject.file("keystore.properties")
@@ -46,8 +45,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 126
-        versionName = "1.1.33"
+        versionCode = 127
+        versionName = "1.1.34"
     }
 
     signingConfigs {
@@ -72,7 +71,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

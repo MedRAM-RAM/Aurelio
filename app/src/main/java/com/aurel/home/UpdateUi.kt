@@ -60,7 +60,7 @@ class UpdateUi(private val activity: Activity, private val design: MobileUi) {
         val row = design.row().apply { setPaddingRelative(design.dp(Space.LG), 0, design.dp(Space.XS), 0) }
         row.addView(text, design.lp(0, -2, 1f)); row.addView(action, design.lp(-2, -2)); row.addView(close)
         slot.addView(row)
-        val progress = TickLine(activity, p).apply { alive = true }
+        val progress = FlowBar(activity, p).apply { alive = true }
         slot.addView(progress, design.lp(bottom = Space.MD, start = Space.LG, end = Space.LG))
         refresh = object : Runnable {
             override fun run() {
@@ -121,7 +121,7 @@ class UpdateUi(private val activity: Activity, private val design: MobileUi) {
         val s = design.sheet(word(R.string.settings_updates), word(R.string.update_installed, me.versionName.orEmpty(), me.longVersionCode))
         val line = design.text("", TypeStyle.BodyLarge, p.onSurfaceVariant).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         s.body.addView(line, design.lp(top = Space.SM))
-        val progress = TickLine(activity, p).apply { alive = true }
+        val progress = FlowBar(activity, p).apply { alive = true }
         s.body.addView(progress, design.lp(top = Space.MD))
         var now = Updater.Look(Updater.Phase.NONE)
         var asked = false

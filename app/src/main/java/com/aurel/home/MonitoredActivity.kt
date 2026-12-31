@@ -55,8 +55,8 @@ class MonitoredActivity : MobileActivity() {
                 val g = design.group(content, when (day) { today -> getString(R.string.series_today); tomorrow -> getString(R.string.series_tomorrow); else -> utcDay(list.first().getLong("released")) })
                 for (e in list) {
                     val movie = e.optString("type") == "movie"; val st = e.getString("status")
-                    g.item(design.listRow(statusIcon(st) ?: Icon.Bookmark, if (movie) e.getString("name") else "${e.getString("name")} · ${partOf(e)}",
-                        if (movie) getString(R.string.discover_movie) else e.optString("title").ifEmpty { null }, Trailing.None, value = statusText(st, movie)) { openTitle(e) }.view)
+                    g.item(design.posterLine(e.optString("poster").ifEmpty { null }, if (movie) e.getString("name") else "${e.getString("name")} · ${partOf(e)}",
+                        kindText(e) ?: e.optString("title").ifEmpty { null }, if (st == "unaired") null else statusText(st, movie)) { openTitle(e) })
                 }
             }
         }
