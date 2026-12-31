@@ -47,7 +47,7 @@ abstract class Tracker(
 
     /** What a backup needs to monitor the same titles on another phone. */
     fun backup(): JSONObject = JSONObject()
-        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush") }))
+        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "packLast", "packSkip", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush") }))
         .put("lists", JSONArray(store.peek().objects("lists").map { JSONObject(it.toString()).put("syncedAt", 0) }))
         .put("blocklist", store.peek().optJSONArray("blocklist") ?: JSONArray())
 
@@ -71,7 +71,7 @@ abstract class Tracker(
     }
 
     private fun ownChoice(t: JSONObject, base: PickCore.Choice): PickCore.Choice? =
-        t.optJSONObject("pick")?.let(PickCore::parse) ?: t.optJSONObject("override")?.takeIf { it.length() > 0 }?.let { PickCore.withOld(base, it) }
+        t.optJSONObject("pick")?.let { PickCore.parse(it, type == "movie") } ?: t.optJSONObject("override")?.takeIf { it.length() > 0 }?.let { PickCore.withOld(base, it) }
 
     /** What the title's own screen needs of its choice. */
     protected fun JSONObject.withChoice(t: JSONObject, rules: SeriesCore.Rules): JSONObject = put("pick", rules.choice.json()).put("own", t.has("pick") || (t.optJSONObject("override")?.length() ?: 0) > 0)
@@ -137,11 +137,11 @@ abstract class Tracker(
      * Looks for the best acceptable release and starts it. When something better than what is out may still come
      * ([PickCore.holdUntil]), it waits instead; [firstSeen] is when it began to (0: not yet), and null means the user asked for it now.
      */
-    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: Boolean, released: Long?, firstSeen: Long?): Outcome {
+    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: SeriesCore.Season?, released: Long?, firstSeen: Long?, skip: Set<String> = emptySet()): Outcome {
         val found = stremio.streams(type, videoId, background = true)
         if (found.addons == 0) return Outcome("noaddon", false)
         if (found.streams.isEmpty() && found.failed.size == found.addons) return Outcome("offline", false)
-        val rules = rules(t); val blocked = blocked(t.optString("id"))
+        val rules = rules(t); val blocked = blocked(t.optString("id")) + skip
         val best = SeriesCore.acceptable(found.streams, rules, blocked, haveScore, pack).firstOrNull { it.seeders != 0 }
             ?: return if (found.streams.isEmpty()) Outcome("none", true) else Outcome("unsuitable", true,
                 why = found.streams.mapNotNull { SeriesCore.refusal(it, rules, blocked, haveScore, pack) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.key)
@@ -151,9 +151,9 @@ abstract class Tracker(
             if (until > 0) return Outcome("waiting", false, until = until, found = best.quality.label)
         }
         body.put("type", type).put("id", t.optString("id")).put("name", t.optString("name")).put("year", t.optInt("year", 0))
-            .put("poster", t.optString("poster")).put("pack", pack).put("auto", true)
+            .put("poster", t.optString("poster")).put("pack", pack != null).put("count", pack?.episodes ?: 1).put("auto", true)
         return try {
-            engine.startDownload(body, best, pack)
+            engine.startDownload(body, best, pack != null)
             Outcome("grabbed", false, best.release)
         } catch (e: MediaEngine.ApiError) {
             // "Already downloading", "client not running" and "no space" are not the release's fault.
@@ -209,7 +209,8 @@ abstract class Tracker(
         for (l in store.peek().objects("lists").filter { now - it.optLong("syncedAt") >= LIST_MS }) {
             val url = l.optString("url"); val catalog = l.optString("catalog"); var added = 0
             runCatching {
-                val known = titles().map { it.optString("id") }.toSet()
+                // What the user removed is not brought back by the list it came from.
+                val known = titles().map { it.optString("id") }.toSet() + store.peek().strings("removed")
                 val fresh = engine.browse(url, type, catalog, 0, null).filter { it.id.startsWith("tt") }.take(l.optInt("limit", 25)).filter { it.id !in known }
                 for (m in fresh) if (runCatching { addFrom(m, l.optString("monitor")) }.isSuccess) added++
             }.onFailure { e -> log("List ${l.optString("name")} failed: ${e.message}") }
@@ -222,6 +223,7 @@ abstract class Tracker(
 
     fun remove(id: String): Boolean = edit { root ->
         val list = root.titleList(); val keep = list.objects().filter { it.optString("id") != id }
+        if (keep.size != list.length()) root.put("removed", JSONArray((root.strings("removed") - id + id).takeLast(500)))
         root.put(listKey, JSONArray(keep)); keep.size != list.length()
     }
 
@@ -231,7 +233,7 @@ abstract class Tracker(
         // The title's own choice of releases; null follows the settings again.
         if (b.has("pick")) {
             t.drop("override", "pick")
-            b.optJSONObject("pick")?.let { t.put("pick", PickCore.parse(it).json()) }
+            b.optJSONObject("pick")?.let { t.put("pick", PickCore.parse(it, type == "movie").json()) }
         }
         change(t, b)
         if (b.optBoolean("monitored")) t.put("checkedAt", 0)

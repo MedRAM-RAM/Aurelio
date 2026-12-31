@@ -28,7 +28,8 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-data class TorrentFile(val path: String, val size: Long, val done: Boolean, val selected: Boolean)
+/** [index] is its place in the torrent. */
+data class TorrentFile(val path: String, val size: Long, val done: Boolean, val selected: Boolean, val index: Int = -1)
 
 /** One download as the media engine sees it; a direct download is one with a single file and no info hash. */
 data class Torrent(
@@ -522,7 +523,7 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         val size = size(job, status)
         val got = received(job, status)
         val speed = job.speed
-        val files = files(job).map { TorrentFile(File(job.folder, it.path).path, it.size, job.done || it.size > 0 && it.done >= it.size, it.selected) }
+        val files = files(job).map { TorrentFile(File(job.folder, it.path).path, it.size, job.done || it.size > 0 && it.done >= it.size, it.selected, it.index) }
         val meta = if (job.torrent) status?.hasMetadata() == true else job.done || size > 0
         Torrent(ID, job.key, job.key.takeIf { job.torrent }, job.o.optString("name"), if (job.done) 1.0 else if (size > 0) got.toDouble() / size else 0.0,
             state(job, status), size, speed, if (speed > 0 && size > got) (size - got) / speed else -1, files, meta)

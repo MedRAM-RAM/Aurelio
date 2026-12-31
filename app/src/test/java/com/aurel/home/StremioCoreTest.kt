@@ -64,7 +64,7 @@ class StremioCoreTest {
         assertTrue(first.magnet()!!.contains("&tr=udp%3A%2F%2Ft.example"))
         assertEquals(3221225472L, list[4].sizeBytes)
 
-        val ranked = StremioCore.rank(list, StremioCore.Prefs(PickCore.Choice(PickCore.upTo(1080), maxGb = 10)))
+        val ranked = StremioCore.rank(list, StremioCore.Prefs(PickCore.Choice(PickCore.upTo(1080)).upToGb(10)))
         assertEquals(listOf("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null), ranked.take(2).map { it.infoHash })
         assertTrue(ranked.indexOfFirst { it.quality.source == "CAM" } > ranked.indexOfFirst { it.infoHash?.startsWith("b") == true } - 1)
         assertEquals("cccccccccccccccccccccccccccccccccccccccc", ranked.dropLast(1).last().infoHash.takeIf { false } ?: ranked.first { it.quality.source == "CAM" }.infoHash)

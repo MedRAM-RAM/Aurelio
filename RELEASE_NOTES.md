@@ -1,10 +1,12 @@
-## What's new in 1.1.3
+## What's new in 1.1.31
 
-- Choose which releases are taken by putting them in your own order: 4K, 1080p, 720p and 480p, first choice on top. What you leave out is never downloaded on its own.
-- Codecs can be ordered too: H.265, AV1, H.264 and others.
-- Wait for better: when only a lesser release is out, the app can hold on for your first choice, from 30 minutes to a week, and then takes the best there is. "Search now" takes it at once.
-- Movies and shows each have their own choice, and any title you monitor can have its own.
-- "Quality and search" is redesigned: three ready-made choices, rows you drag into order, and an example that shows what your settings would take and why.
-- Repaired releases (REPACK, PROPER) go first, and a release hardly anyone shares goes behind the others.
-- When nothing fits, the app says why, and the list of releases shows it for each one.
-- Your earlier limits and codec setting are kept.
+- A season that has finished airing now comes as one download. Before, the app often didn't recognise the season among the results or found it too thinly shared, and started its episodes one by one, two at a time.
+- Only the episodes you lack are taken from it. An episode that was crawling by itself comes with the season instead, and one the season doesn't have is looked for on its own.
+- A download that never begins is replaced after 20 minutes while others are moving, and one that only trickles no longer counts as moving.
+- Prefer the release groups and torrent sites you like, in your order. YTS goes first for movies and MeGusta for shows, and you can add any other name.
+- Set the smallest, the preferred and the largest size on one slider, for each resolution.
+- Torrentio is added as a source, with nothing filtered: your settings decide what is taken. You can remove it under Addons.
+- The options for whole seasons are now in the Shows tab only.
+- New ways to follow a show: recent and new episodes, the latest season, or the first episode only.
+- A title you stop monitoring is no longer added again by the list it came from.
+- Your earlier size limit is kept as the largest size.

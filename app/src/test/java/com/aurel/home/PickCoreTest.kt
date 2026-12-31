@@ -7,6 +7,7 @@ import com.aurel.home.PickCore.HEVC
 import com.aurel.home.PickCore.OTHER
 import com.aurel.home.PickCore.Preset
 import com.aurel.home.PickCore.Refusal
+import com.aurel.home.PickCore.Size
 import com.aurel.home.SeriesCore.DAY
 import com.aurel.home.SeriesCore.HOUR
 import org.json.JSONObject
@@ -40,13 +41,13 @@ class PickCoreTest {
     }
 
     @Test fun aRepairedReleaseGoesFirstWhenAskedTo() {
-        val all = arrayOf(s("A.1080p.BluRay", 900), s("B.REPACK.1080p.HDTV", 5), s("C.PROPER.720p.WEB-DL", 900))
+        val all = arrayOf(s("A.1080p.BluRay", 900), s("B.REPACK.1080p.HDTV", 30), s("C.PROPER.720p.WEB-DL", 900))
         assertEquals("B.REPACK.1080p.HDTV", order(Choice(), *all).first())
         assertEquals("A.1080p.BluRay", order(Choice(fixedFirst = false), *all).first())
     }
 
     @Test fun saysWhyAReleaseIsNotTaken() {
-        val r = SeriesCore.Rules(Choice(listOf(1080, 720), listOf(HEVC, AVC), maxGb = 4), minSeeders = 3, taste = StremioCore.Taste(blocked = listOf("grp"), noHdr = true, originalOnly = true))
+        val r = SeriesCore.Rules(Choice(listOf(1080, 720), listOf(HEVC, AVC)).upToGb(4), minSeeders = 3, taste = StremioCore.Taste(blocked = listOf("grp"), noHdr = true, originalOnly = true))
         fun why(name: String, seeders: Int? = 50, gb: Double = 1.0) = SeriesCore.refusal(s(name, seeders, gb), r)
         assertNull(why("A.1080p.WEB-DL.x265"))
         assertEquals(Refusal.CAMERA, why("A.1080p.HDCAM.x264")); assertEquals(Refusal.RESOLUTION, why("A.2160p.x265")); assertEquals(Refusal.CODEC, why("A.1080p.AV1"))
@@ -54,6 +55,66 @@ class PickCoreTest {
         assertEquals(Refusal.DUBBED, why("A.2024.GERMAN.1080p.x265")); assertEquals(Refusal.WORD, why("A.1080p.x265-GRP")); assertEquals(Refusal.SEEDERS, why("A.1080p.x265", 2))
         assertEquals(Refusal.NOT_BETTER, SeriesCore.refusal(s("A.720p.x265"), r, haveScore = q("A.1080p").score))
         s("A.1080p.x265").let { assertEquals(Refusal.BLOCKED, SeriesCore.refusal(it, r, setOf(it.infoHash!!))) }
+    }
+
+    // --- who released it, and how large ---------------------------------------------------------------
+
+    private fun t(name: String, seeders: Int? = 50, gb: Double = 1.0, site: String = "EXT", file: String? = null) = s("$name\n👤 $seeders 💾 $gb GB ⚙️ $site", seeders, gb).copy(filename = file)
+    private fun first(c: Choice, vararg all: StremioCore.Stream) = SeriesCore.acceptable(all.toList(), SeriesCore.Rules(c), emptySet()).first().title.lineSequence().first()
+
+    @Test fun findsTheGroupInTheNamesPeopleGiveTorrents() {
+        fun has(group: String, x: StremioCore.Stream) = PickCore.matches(group, x)
+        assertTrue(has("MeGusta", t("TIMBERLAKE S01E01 1080p HEVC x265-MeGusta", file = "TIMBERLAKE.S01E01.1080p.HEVC.x265-MeGusta[EZTVx.to].mkv")))
+        assertTrue(has("YTS", t("Dune.2021.1080p.BluRay.x265.10bit.AAC5.1 [YTS.MX]"))); assertTrue(has("YTS", t("Inception (2010) 1080p BrRip x264 - 1.85GB - YIFY")))
+        assertTrue("its site says so", has("YTS", t("Dune: Part Two 2024 1080p WEBRip", site = "YTS")))
+        assertTrue(has("QxR", t("Dune (2021) (1080p BluRay x265 10bit Tigole)"))); assertTrue(has("Erai-raws", t("[Erai-raws] Fool Night - 01 [1080p]")))
+        assertTrue("one the user wrote", has("RMTeam", t("Pride and Prejudice 2026 S01 1080p WEB HEVC x265 RMTeam")))
+        assertFalse("a word of the title", has("ELiTE", t("Elite S01E01 1080p WEB H264-CAKES"))); assertFalse(has("PSA", t("PSA Wars 2024 1080p WEB-DL x264-FLUX")))
+    }
+
+    @Test fun thePreferredGroupGoesFirstAmongEqualsOnly() {
+        val c = PickCore.preset(Preset.BALANCED, true)
+        val yts = t("Film.2024.1080p.WEBRip.x264-YTS", 40); val flux = t("Film.2024.1080p.WEB-DL.x264-FLUX", 90)
+        assertEquals("Film.2024.1080p.WEBRip.x264-YTS", first(c, flux, yts)); assertEquals("Film.2024.1080p.WEB-DL.x264-FLUX", first(c.copy(groups = emptyList(), sites = emptyList()), flux, yts))
+        assertEquals("the resolution comes first", "Film.2024.1080p.WEB-DL.x264-FLUX", first(c, flux, t("Film.2024.720p.WEBRip.x264-YTS", 900)))
+        assertEquals("a name is no use when hardly anyone shares it", "Film.2024.1080p.WEB-DL.x264-FLUX", first(c, flux, t("Film.2024.1080p.WEBRip.x264-YTS", 6)))
+        assertEquals("the second choice before none", "Film.2024.1080p.WEBRip.x265-PSA", first(c, flux, t("Film.2024.1080p.WEBRip.x265-PSA")))
+        assertEquals("A.1080p", first(Choice(sites = listOf("1337x")), t("B.1080p", 90), t("A.1080p", 60, site = "1337x")))
+    }
+
+    @Test fun theSizeHasLimitsAndAFavourite() {
+        val c = Choice().withSize(1080, Size(500, 2048, 6144))
+        assertNull(c.size(1080).refusal(null)); assertEquals(Refusal.SMALL, c.size(1080).refusal(400L shl 20)); assertEquals(Refusal.SIZE, c.size(1080).refusal(7L shl 30))
+        assertEquals("only of its own resolution", Size(), c.size(720)); assertEquals("one that doesn't say its resolution", Size(500, 2048, 6144), c.size(0))
+        val all = arrayOf(t("A.1080p.WEB-DL", gb = 5.8), t("B.1080p.WEB-DL", gb = 2.2), t("C.1080p.WEB-DL", gb = 0.6))
+        assertEquals("B.1080p.WEB-DL", first(c, *all)); assertEquals("C.1080p.WEB-DL", first(c.withSize(1080, Size(0, 600, 0)), *all))
+        assertEquals(Choice(), c.withSize(1080, Size())); assertEquals(Size(500, 1024, 1024), c.upToGb(1).size(1080)); assertEquals(Size(500, 2048, 0), c.upToGb(0).size(1080))
+        for (l in listOf(PickCore.MOVIE_SIZES, PickCore.SHOW_SIZES)) assertEquals(l.distinct().sorted(), l)
+    }
+
+    @Test fun whatVersion113KeptIsReadWithTheUsualGroups() {
+        val c = PickCore.parse(JSONObject("""{"res":[1080,720],"codec":[],"wait":0,"gb":3,"fixed":true,"upgrade":true,"cutoff":1080}"""), false)
+        assertEquals("MeGusta", c.groups.first()); assertEquals(Size(max = 3072), c.size(1080)); assertEquals(Size(max = 3072), c.size(720))
+        assertEquals("one who wants none keeps none", emptyList<String>(), PickCore.parse(JSONObject("""{"groups":[]}"""), false).groups)
+    }
+
+    // --- whole seasons --------------------------------------------------------------------------------
+
+    @Test fun knowsAWholeSeasonByTheNamesTorrentsReallyHave() {
+        fun holds(name: String, season: Int = 1, count: Int = 8, file: String? = null) = t(name, file = file).pack?.holds(season, count) == true
+        for (n in listOf("Blade Runner 2099 S01 Season 1 2026 1080p AMZN WEBRip AAC5.1 10bits x265-Rapta", "Trinity.2026.S01.Complete.1080p.WEBRip.10Bit.DDP5.1.x265-NeoNoir", "Show.S01-S03.1080p.BluRay",
+            "Бегущий по лезвию 2099 / Blade Runner 2099 / Сезон: 1 / Серии: 1-8 из 8 [2026 HDR10 WEB-DL 1080p]", "[Erai-raws] Fool Night - 01 ~ 12 [1080p NF WEB-DL HEVC EAC3][MultiSub] [BATCH]",
+            "The Show (2026) S01 EP (01-08) TRUE WEB-DL - 1080p - AVC", "Toos [Sezon 1] [MULTi] [1080p] [NF] [WEB-DL]", "Show.S01E01-E08.1080p.WEB-DL")) assertTrue(n, holds(n))
+        for (n in listOf("Show.S01E01.1080p.WEB.H264-CAKES", "Show / Сезон: 1 / Серии: 1-4 из 8 [2026 WEB-DL 1080p]", "Show.S02.1080p.WEB-DL", "Show.S01E01-E04.1080p.WEB-DL", "Show.2026.S01E01E02.1080p.WEB-DL")) assertFalse(n, holds(n))
+        assertTrue("only its file is an episode", holds("Trinity (2026) 1080p WEBRip x265 DDP 5.1 ESub", file = "Trinity S01 E01.mkv"))
+        assertFalse(holds("Trinity S01E01 1080p", file = "trinity.s01e01.1080p.mkv")); assertNull("a movie", t("Film 2024 1080p", file = "Film.2024.1080p.mkv").pack)
+    }
+
+    @Test fun ofASeasonTheSizeIsThatOfOneEpisode() {
+        val r = SeriesCore.Rules(Choice().upToGb(2)); val season = SeriesCore.Season(1, 8)
+        val whole = t("Show.S01.1080p.WEB-DL", gb = 12.0).copy(fileIdx = null)
+        assertNull(SeriesCore.refusal(whole, r, pack = season)); assertEquals(Refusal.SIZE, SeriesCore.refusal(whole.copy(sizeBytes = 20L shl 30), r, pack = season))
+        assertEquals("the addon gave the episode's own", Refusal.SIZE, SeriesCore.refusal(whole.copy(fileIdx = 0), r, pack = season))
     }
 
     // --- replacing a file ---------------------------------------------------------------------------
@@ -111,19 +172,19 @@ class PickCoreTest {
     // --- keeping it -----------------------------------------------------------------------------------
 
     @Test fun aChoiceIsKeptAndNonsenseIsNot() {
-        val c = Choice(listOf(720, 2160), listOf(AVC), 360, 7, false, false, 720)
-        assertEquals(c, PickCore.parse(c.json().toString()))
-        assertEquals(Choice(), PickCore.parse("{}")); assertNull(PickCore.parse("[")); assertNull(PickCore.parse(null as String?))
-        val odd = PickCore.parse(JSONObject("""{"res":[999,1080,1080,"x"],"codec":["vp7","av1",3],"wait":-5,"gb":9999,"cutoff":7}"""))
-        assertEquals(Choice(listOf(1080), listOf(AV1), 0, 500), odd)
-        assertEquals("an empty list would take nothing", Choice().resolutions, PickCore.parse("""{"res":[]}""")!!.resolutions)
+        val c = Choice(listOf(720, 2160), listOf(AVC), 360, listOf("YTS", "My Group"), listOf("1337x"), mapOf(720 to Size(300, 900, 2048), 2160 to Size(max = 9000)), false, false, 720)
+        assertEquals(c, PickCore.parse(c.json().toString(), true))
+        assertEquals(PickCore.preset(Preset.BALANCED, true), PickCore.parse("{}", true)); assertNull(PickCore.parse("[", true)); assertNull(PickCore.parse(null as String?, true))
+        val odd = PickCore.parse(JSONObject("""{"res":[999,1080,1080,"x"],"codec":["vp7","av1",3],"wait":-5,"groups":["x",5," Abc "],"sites":[],"size":{"1080":[900,100,500],"99":[1,2,3]},"cutoff":7}"""), true)
+        assertEquals(Choice(listOf(1080), listOf(AV1), 0, listOf("Abc"), sizes = mapOf(1080 to Size(0, 100, 500))), odd)
+        assertEquals("an empty list would take nothing", Choice().resolutions, PickCore.parse("""{"res":[]}""", true)!!.resolutions)
     }
 
     @Test fun theOldSettingsMeanWhatTheyDid() {
-        assertEquals("nothing was changed", Choice(), PickCore.fromOld(1080, 0, "any", true, 1080))
-        val hevc = PickCore.fromOld(0, 4, "hevc", true, 0)
-        assertEquals(PickCore.RESOLUTIONS, hevc.resolutions); assertEquals(HEVC, hevc.codecs.first()); assertEquals(4, hevc.maxGb); assertFalse("upgrade until: never", hevc.upgrade)
-        assertEquals(listOf(AVC, OTHER), PickCore.fromOld(720, 0, "avc", true, 1080).codecs)
+        assertEquals("nothing was changed", PickCore.preset(Preset.BALANCED, false), PickCore.fromOld(1080, 0, "any", true, 1080, false))
+        val hevc = PickCore.fromOld(0, 4, "hevc", true, 0, true)
+        assertEquals(PickCore.RESOLUTIONS, hevc.resolutions); assertEquals(HEVC, hevc.codecs.first()); assertTrue(PickCore.RESOLUTIONS.all { hevc.size(it).max == 4096 }); assertFalse("upgrade until: never", hevc.upgrade)
+        assertEquals(listOf(AVC, OTHER), PickCore.fromOld(720, 0, "avc", true, 1080, true).codecs)
         val title = PickCore.withOld(Choice(waitMinutes = 60), JSONObject("""{"maxRes":720,"upgrade":false}"""))
         assertEquals(listOf(720, 480, 0), title.resolutions); assertEquals(720, title.goal); assertFalse(title.upgrade); assertEquals(60, title.waitMinutes)
         assertEquals("above the settings' own largest", listOf(2160, 1080, 720, 480, 0), PickCore.withOld(Choice(), JSONObject("""{"maxRes":2160}""")).resolutions)
@@ -132,11 +193,11 @@ class PickCoreTest {
     @Test fun readyMadeChoicesAreRecognised() {
         for (movie in listOf(true, false)) for (p in Preset.values()) {
             val c = PickCore.preset(p, movie)
-            assertEquals(p, PickCore.presetOf(c, movie)); assertEquals(c, PickCore.parse(c.json()))
+            assertEquals(p, PickCore.presetOf(c, movie)); assertEquals(c, PickCore.parse(c.json(), movie))
             assertTrue(c.waitMinutes in if (movie) PickCore.MOVIE_WAITS else PickCore.SHOW_WAITS)
         }
-        assertEquals("what a new phone starts with", Preset.BALANCED, PickCore.presetOf(PickCore.fromOld(1080, 0, "any", true, 1080), true))
-        assertNull(PickCore.presetOf(Choice(maxGb = 9), true))
+        assertEquals("what a new phone starts with", Preset.BALANCED, PickCore.presetOf(PickCore.fromOld(1080, 0, "any", true, 1080, true), true))
+        assertNull(PickCore.presetOf(Choice().upToGb(9), true))
     }
 
     @Test fun arrangingTheList() {
