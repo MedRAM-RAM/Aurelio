@@ -212,14 +212,17 @@ object StremioCore {
         }
         val seasonPack get() = pack != null
 
+        /** What to call a download of the whole torrent: the file an addon names is one episode of it. */
+        val packName get() = torrentName.takeIf { MediaNameCore.pack(it) != null || guessedPack } ?: release
+
         /** Who released it, by its names (see [MediaNameCore.groups]). */
         val groups: Set<String> by lazy { MediaNameCore.groups(torrentName) + filename?.let(MediaNameCore::groups).orEmpty() }
 
         /** The site the torrent is from, when the addon says. */
         val site: String? by lazy { SITE.find(title)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() } }
 
-        fun magnet(): String? = infoHash?.let { h ->
-            "magnet:?xt=urn:btih:$h" + (if (release.isNotEmpty()) "&dn=${enc(release)}" else "") +
+        fun magnet(called: String = release): String? = infoHash?.let { h ->
+            "magnet:?xt=urn:btih:$h" + (if (called.isNotEmpty()) "&dn=${enc(called)}" else "") +
                 trackers.joinToString("") { "&tr=${enc(it)}" }
         }
 

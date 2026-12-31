@@ -211,14 +211,20 @@ object DownloadsCore {
 
     fun speedText(bytesPerSecond: Long): String = if (bytesPerSecond <= 0) "0 KB/s" else sizeText(bytesPerSecond) + "/s"
 
+    /** The words for second, minute, hour and day in [etaText]. */
+    data class Units(val s: String = "s", val min: String = "min", val h: String = "h", val d: String = "d")
+
     /** 45 s, 12 min, 3 h 20 min, 2 d 4 h; empty when unknown. */
-    fun etaText(seconds: Long): String = when {
+    fun etaText(seconds: Long, u: Units = Units()): String = when {
         seconds < 0 || seconds >= 100L * 86400 -> ""
-        seconds < 60 -> "$seconds s"
-        seconds < 3600 -> "${seconds / 60} min"
-        seconds < 86400 -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
-        else -> "${seconds / 86400} d ${(seconds % 86400) / 3600} h"
+        seconds < 60 -> "$seconds ${u.s}"
+        seconds < 3600 -> "${seconds / 60} ${u.min}"
+        seconds < 86400 -> "${seconds / 3600} ${u.h} ${(seconds % 3600) / 60} ${u.min}"
+        else -> "${seconds / 86400} ${u.d} ${(seconds % 86400) / 3600} ${u.h}"
     }
+
+    /** One line from Latin and Arabic parts: each keeps its own direction, so none pulls another's number to itself. */
+    fun joinParts(parts: List<String>): String = parts.joinToString("  ·  ") { "\u2068$it\u2069" }
 
     // --- lists ----------------------------------------------------------------------------------
 

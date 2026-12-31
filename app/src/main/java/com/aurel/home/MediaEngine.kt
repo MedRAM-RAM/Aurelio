@@ -471,7 +471,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     internal fun startDownload(body: JSONObject, stream: StremioCore.Stream, pack: Boolean): JSONObject {
         if (!downloader.running()) throw ApiError(409, tr(R.string.err_server_off))
-        val link = stream.magnet() ?: stream.url ?: throw ApiError(400, tr(R.string.err_nothing_to_download))
+        val called = if (pack) stream.packName else stream.release
+        val link = stream.magnet(called) ?: stream.url ?: throw ApiError(400, tr(R.string.err_nothing_to_download))
         val hash = stream.infoHash
         // One torrent can serve several requests: other episodes of it, or its next season.
         fun same(r: JSONObject) = if (pack) r.optBoolean("pack") && r.optInt("season", -1) == body.optInt("season", -1)
@@ -497,12 +498,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             .put("season", body.optInt("season", -1).takeIf { type == "series" && it >= 0 } ?: JSONObject.NULL)
             .put("episode", episode ?: JSONObject.NULL)
             .put("pack", pack).put("infoHash", hash ?: JSONObject.NULL).put("client", Downloader.ID).put("key", key)
-            .put("release", stream.release).put("quality", stream.quality.label).put("size", stream.sizeBytes ?: 0)
+            .put("release", called).put("quality", stream.quality.label).put("size", stream.sizeBytes ?: 0)
             .put("addon", stream.addon).put("state", "downloading").put("added", now).put("updated", now)
             .put("score", stream.quality.score).put("auto", body.optBoolean("auto")).put("progressAt", now)
         if (fileIdx != null) req.put("fileIdx", fileIdx)
         updateRequests { it += req }
-        organizer.log.add("Downloading ${stream.release}")
+        organizer.log.add("Downloading $called")
         return req
     }
 

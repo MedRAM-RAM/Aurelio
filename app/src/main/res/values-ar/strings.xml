@@ -463,6 +463,18 @@
     <string name="dl_speed">السرعة</string>
     <string name="dl_eta">الوقت المتبقي</string>
     <string name="dl_connections_n">الاتصالات</string>
+    <string name="dl_unit_s">ث</string>
+    <string name="dl_unit_min">د</string>
+    <string name="dl_unit_h">س</string>
+    <string name="dl_unit_d">ي</string>
+    <plurals name="dl_connections_count">
+        <item quantity="zero">%1$d اتصال</item>
+        <item quantity="one">اتصال واحد</item>
+        <item quantity="two">اتصالان</item>
+        <item quantity="few">%1$d اتصالات</item>
+        <item quantity="many">%1$d اتصالاً</item>
+        <item quantity="other">%1$d اتصال</item>
+    </plurals>
     <string name="dl_seeds">المصادر (Seeds)</string>
     <string name="dl_folder_label">المجلد</string>
     <string name="dl_error_label">الخطأ</string>

@@ -380,7 +380,12 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
                 val finished = status.hasMetadata() && job.selectionApplied && status.isFinished && status.state() != TorrentStatus.State.CHECKING_FILES &&
                     status.state() != TorrentStatus.State.CHECKING_RESUME_DATA
                 if (status.hasMetadata() && finished != job.done) { job.o.put("done", finished); dirty = true }
-                if (status.hasMetadata() && job.o.optString("name").isEmpty()) { job.o.put("name", status.name()); dirty = true }
+                if (status.hasMetadata()) handle.torrentFile()?.let { info ->
+                    // The one file picked from a torrent names the download; anything more is called what the torrent is.
+                    val one = job.selected()?.singleOrNull()?.takeIf { it in 0 until info.numFiles() }
+                    val name = one?.let { info.files().fileName(it) } ?: info.name()
+                    if (name.isNotEmpty() && name != job.o.optString("name")) { job.o.put("name", name); dirty = true }
+                }
                 job.speed = status.downloadPayloadRate().toLong()
                 val ratio = job.o.optDouble("ratio", 0.0)
                 val enough = ratio > 0 && status.totalWanted() > 0 && status.allTimeUpload() >= ratio * status.totalWanted()
