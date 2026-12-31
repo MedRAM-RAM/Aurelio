@@ -327,7 +327,9 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         val count = info.numFiles()
         if (picked != null && picked.none { it in 0 until count }) job.o.remove("selected")
         val now = job.selected()
-        handle.prioritizeFiles(Array(count) { if (now == null || it in now) Priority.DEFAULT else Priority.IGNORE })
+        // Programs beside a video stay out until the user picks them by hand.
+        val never = if (now == null) FakeCore.unwanted((0 until count).map { info.files().filePath(it) }) else emptySet()
+        handle.prioritizeFiles(Array(count) { if (if (now == null) it !in never else it in now) Priority.DEFAULT else Priority.IGNORE })
         job.selectionApplied = true
     }
 
@@ -639,6 +641,16 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
         // A direct download takes its limit when it starts.
         if (!job.torrent) stopHttp(job)
         save()
+    }
+
+    /** Stops a download that was found out, once: the user may still go on with it. True when it was stopped now. */
+    @Synchronized fun stopAs(key: String, why: String): Boolean {
+        val job = jobs.firstOrNull { it.key == key } ?: return false
+        if (job.o.optBoolean("warned")) return false
+        job.o.put("warned", true).put("error", why)
+        job.handle?.takeIf { it.isValid }?.pause()
+        save()
+        return true
     }
 
     /** Downloads only the files in [indices]. */

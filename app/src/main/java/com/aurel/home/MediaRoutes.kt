@@ -57,11 +57,13 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 }
                 if (!ok) Response.error(404, "No such addon") else Response.json(addonsJson())
             }
-            get && seg == listOf("catalogs") -> { stremio.ensureDefaults(); Response.json(JSONObject().put("catalogs", JSONArray(stremio.catalogs().map { it.json() } + engine.traktCatalogs()))) }
+            get && seg == listOf("catalogs") -> { stremio.ensureDefaults(); Response.json(JSONObject().put("catalogs", JSONArray(stremio.catalogs().map { it.json() } + engine.fresh.catalogs() + engine.traktCatalogs()))) }
             get && seg == listOf("browse") -> {
                 val url = r.query["url"].orEmpty(); val id = r.query["id"].orEmpty()
+                if (url == Fresh.URL) stremio.ensureDefaults()
                 val list = engine.browse(url, kind(r.query["type"]), id, r.query["skip"]?.toIntOrNull() ?: 0, r.query["genre"])
                 val o = JSONObject().put("results", JSONArray(list.map { it.json() }))
+                if (url == Fresh.URL) o.put("more", false)
                 if (url == MediaEngine.TRAKT) o.put("more", list.isNotEmpty() && TraktCore.shelves.firstOrNull { it.id == id }?.paged == true)
                 Response.json(o)
             }
@@ -76,7 +78,9 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             get && seg == listOf("meta") -> {
                 val type = r.query["type"].orEmpty(); val id = r.query["id"].orEmpty()
                 val m = stremio.meta(type, id) ?: return Response.error(404, engine.tr(R.string.err_no_meta))
-                Response.json(m.json())
+                val o = m.json()
+                if (type == "movie" && OrganizerCore.IMDB.matches(id)) engine.outlook(id, m.year, m.released).let { o.put("out", it.out).put("cinema", it.dates.cinema ?: 0L).put("home", it.dates.home ?: 0L) }
+                Response.json(o)
             }
             get && seg == listOf("similar") -> Response.json(JSONObject().put("results", JSONArray(engine.similar(kind(r.query["type"]), r.query["id"].orEmpty()).map { it.json() })))
             get && seg == listOf("streams") -> streams(r)
@@ -98,12 +102,13 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val found = stremio.streams(type, videoId)
         val season = r.query["season"]?.toIntOrNull() ?: 1
         val whole = if (packs) SeriesCore.Season(season, engine.series.episodes(id, season)) else null
-        val ranked = StremioCore.rank(found.streams, rules.prefs(whole)).filter { !packs || it.seasonPack }
+        val (fakes, real) = found.streams.partition { it.fake }
+        val ranked = StremioCore.rank(real, rules.prefs(whole)).filter { !packs || it.seasonPack }
         fun usable(s: StremioCore.Stream) = s.torrent || s.url != null
         val why = ranked.associateWith { SeriesCore.refusal(it, rules, pack = whole) }
         return Response.json(JSONObject()
             .put("streams", JSONArray(ranked.take(80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
-            .put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)
+            .put("fakes", fakes.size).put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)
             .put("best", ranked.indexOfFirst { it.seeders != 0 && usable(it) && why[it] == null }))
     }
 
@@ -132,6 +137,10 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val get = r.method == "GET"; val post = r.method == "POST"
         return when {
             get && seg.isEmpty() -> Response.json(libraryJson())
+            get && seg == listOf("overview") -> {
+                val tracked = listOf("movie" to engine.movies, "series" to engine.series).flatMap { (type, t) -> t.listJson().objects("items").onEach { it.put("type", type) } }
+                Response.json(JSONObject().put("items", JSONArray(LibraryCore.merge(tracked, engine.library.items(30_000)))))
+            }
             get && seg == listOf("item") -> Response.json(itemJson(kind(r.query["type"]), r.query["id"].orEmpty(), r.query["name"].orEmpty(), r.query["year"]?.toIntOrNull()?.takeIf { it > 0 }))
             get && seg == listOf("known") -> Response.json(JSONObject()
                 .put("have", jsonArray(engine.library.items().mapNotNull { it.imdb }))

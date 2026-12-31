@@ -4,17 +4,22 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Monitored movies, the way Radarr keeps them (state in movies.json, rules in [MovieCore], common parts in
- * [Tracker]): a movie that is out and not in the library is searched through the stream addons until a
+ * Monitored movies, the way Radarr keeps them (state in movies.json, rules in [MovieCore] and [ReleaseCore], common parts in
+ * [Tracker]): a movie that came out for the home and not in the library is searched through the stream addons until a
  * release fits the user's settings, and one filed below the cutoff is replaced when a better release appears.
  */
 class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer: Organizer, paths: Paths) :
     Tracker(engine, cfg, stremio, organizer, paths, "movie", "movies") {
 
     private fun JSONObject.releasedAt() = optLong("released", 0).takeIf { it > 0 }
-    private fun JSONObject.isOut(now: Long) = MovieCore.released(releasedAt(), year(), now)
+    private fun JSONObject.day(k: String) = optLong(k, 0).takeIf { it > 0 }
+    private fun JSONObject.dates() = ReleaseCore.Dates(day("cinema") ?: releasedAt(), day("digital"), day("physical"))
+    private fun JSONObject.isOut(now: Long) = dates().let { ReleaseCore.isOut(it.home, it.cinema, year(), now) }
+    /** When it could be had, as far as that is known. */
+    private fun JSONObject.outAt() = dates().let { it.home ?: it.cinema }
 
-    override fun checkDelay(t: JSONObject, now: Long) = MovieCore.checkDelay(t.isOut(now))
+    // One from before the dates were read, or while they could not be, is looked at again soon.
+    override fun checkDelay(t: JSONObject, now: Long) = if (!t.optBoolean("dated") && cfg.releaseDates) SeriesCore.HOUR else MovieCore.checkDelay(t.isOut(now))
 
     /** Whether the movie is in the library, and with what quality score (null when Aurel did not file it). */
     private class Have(val present: Boolean, val score: Int?)
@@ -31,19 +36,22 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
     // --- the clock --------------------------------------------------------------------------------
 
     override fun refresh(id: String, now: Long) {
+        val dates = engine.releases.of(id, fresh = true)
         val meta = stremio.meta(type, id, fresh = true) ?: throw java.io.IOException("No addon knows this movie")
         edit { root ->
             val t = root.find(id) ?: return@edit
-            fill(t, meta)
+            fill(t, meta, dates)
             t.put("checkedAt", now)
         }
     }
 
-    private fun fill(t: JSONObject, meta: StremioCore.Meta) {
+    private fun fill(t: JSONObject, meta: StremioCore.Meta, dates: ReleaseCore.Dates?) {
         if (meta.name.isNotEmpty()) t.put("name", meta.name)
         meta.year?.let { t.put("year", it) }
         meta.poster?.let { t.put("poster", it) }
         t.put("released", SeriesCore.parseReleased(meta.released) ?: 0L)
+        t.put("runtime", meta.runtime.orEmpty()).put("rating", meta.rating.orEmpty()).put("genres", JSONArray(meta.genres.take(3)))
+        if (dates != null) t.put("cinema", dates.cinema ?: 0L).put("digital", dates.digital ?: 0L).put("physical", dates.physical ?: 0L).put("dated", true)
     }
 
     override fun search(now: Long) {
@@ -55,14 +63,14 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
                 t.optBoolean("monitored", true) && SeriesCore.needsUpgrade(have.score, rules(t)) -> t.optLong("up")
                 else -> return@mapNotNull null
             }
-            if (at > now || (!t.isOut(now) && !t.optBoolean("force")) || running(t.optString("id")).isNotEmpty()) null else Due(t, have, at)
+            if (at > now || !t.isOut(now) || running(t.optString("id")).isNotEmpty()) null else Due(t, have, at)
         }.sortedWith(compareBy({ it.have.present }, { it.at })).take(MAX_SEARCHES)
         if (due.isEmpty()) return
         val ready = canDownload()
         for (d in due) {
             if (!ready) { note(d.t, Outcome("noclient", false), d.have, now); continue }
             val r = runCatching { grab(d.t, d.t.optString("id"), JSONObject(), if (d.have.present) d.have.score else null, pack = null,
-                d.t.releasedAt(), if (d.t.optBoolean("rush")) null else d.t.optLong("holdAt")) }
+                d.t.outAt(), if (d.t.optBoolean("rush")) null else d.t.optLong("holdAt")) }
                 .getOrElse { e -> log("Search for ${d.t.optString("name")} failed: ${e.message}"); Outcome("error", true) }
             if (r.release != null) log("${if (d.have.present) "Upgrading" else "Grabbed"} ${d.t.optString("name")}: ${r.release}")
             note(d.t, r, d.have, now)
@@ -84,7 +92,7 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         if (count) t.put("tries", t.optInt("tries") + 1)
         t.put("next", now + when {
             last == "waiting" -> PickCore.holdDelay(r.until, now)
-            count -> MovieCore.searchDelay(now, t.releasedAt(), t.optLong("since"))
+            count -> MovieCore.searchDelay(now, t.outAt(), t.optLong("since"))
             else -> SeriesCore.SEARCH_MS
         })
         if (last == "grabbed") t.drop("haveAt").put("tries", 0)
@@ -100,11 +108,12 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         // An addon that is down for a moment must not refuse the movie: its details are read again on the next pass.
         val meta = runCatching { stremio.meta(type, id, fresh = true) }.getOrNull()
         if (meta == null && name.isBlank()) throw Told(R.string.err_no_meta)
+        val dates = engine.releases.of(id)
         edit { root ->
             if (root.find(id) != null) return@edit
             val t = JSONObject().put("id", id).put("name", name).put("year", year ?: 0).put("poster", poster ?: "")
                 .put("monitored", monitor != SeriesCore.Monitor.NONE.key).put("added", now).put("since", now).put("checkedAt", if (meta == null) 0 else now)
-            meta?.let { fill(t, it) }
+            meta?.let { fill(t, it, dates) }
             root.titleList().put(t)
         }
         if (!silent) log("Monitoring ${meta?.name ?: name}")
@@ -121,12 +130,12 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         val now = System.currentTimeMillis(); val id = b.text("id")
         val wanted = titles().filter { t ->
             val h = have(t)
-            (if (id != null) t.optString("id") == id else t.optBoolean("monitored", true) && t.isOut(now)) &&
+            (if (id != null) t.optString("id") == id else t.optBoolean("monitored", true)) && t.isOut(now) &&
                 running(t.optString("id")).isEmpty() && (!h.present || SeriesCore.needsUpgrade(h.score, rules(t)))
         }.map { it.optString("id") }.toSet()
         if (wanted.isNotEmpty()) edit { root ->
             for (t in root.titleList().objects()) if (t.optString("id") in wanted) {
-                // Asked for by hand: also one that is not out yet or not monitored.
+                // Asked for by hand: also one that is not monitored.
                 t.put("next", 0).put("up", 0).put("since", t.optLong("since").takeIf { it > 0 } ?: now)
                 if (id != null || !cfg.seriesAuto) t.put("force", true)
                 if (id != null && !b.optBoolean("patient")) t.put("rush", true)
@@ -139,7 +148,9 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
 
     private fun brief(t: JSONObject, status: SeriesCore.Status): JSONObject = JSONObject()
         .put("id", t.optString("id")).put("name", t.optString("name")).put("year", t.optInt("year", 0)).put("poster", t.optString("poster"))
-        .put("released", t.releasedAt() ?: JSONObject.NULL).put("monitored", t.optBoolean("monitored", true)).put("status", status.name.lowercase())
+        .put("released", t.outAt() ?: JSONObject.NULL).put("cinema", t.dates().cinema ?: 0L).put("home", t.dates().home ?: 0L).put("out", t.isOut(System.currentTimeMillis()))
+        .put("runtime", t.optString("runtime")).put("rating", t.optString("rating")).put("genres", t.optJSONArray("genres") ?: JSONArray()).put("added", t.optLong("added"))
+        .put("monitored", t.optBoolean("monitored", true)).put("status", status.name.lowercase())
         .withState(t)
 
     override fun listJson(): JSONObject {
@@ -161,9 +172,15 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         }))
     }
 
+    /** The days of the monitored movies: when each comes to cinemas, and when it can be had at home. */
     override fun calendarJson(back: Int, ahead: Int): JSONObject {
-        val now = System.currentTimeMillis()
-        val list = titles().filter { t -> t.optBoolean("monitored", true) && t.releasedAt()?.let { it >= now - back * SeriesCore.DAY && it <= now + ahead * SeriesCore.DAY } == true }.sortedBy { it.releasedAt() }
-        return JSONObject().put("now", now).put("entries", JSONArray(list.map { t -> brief(t, status(t, have(t), rules(t), now)).put("day", SeriesCore.day(t.optLong("released"))) }))
+        val now = System.currentTimeMillis(); val span = now - back * SeriesCore.DAY..now + ahead * SeriesCore.DAY
+        val days = titles().filter { it.optBoolean("monitored", true) }.flatMap { t ->
+            val d = t.dates()
+            listOfNotNull(d.cinema?.takeIf { d.home == null || it < d.home!! }?.let { Triple(t, "cinema", it) }, d.home?.let { Triple(t, "home", it) })
+        }.filter { it.third in span }.sortedBy { it.third }
+        return JSONObject().put("now", now).put("entries", JSONArray(days.map { (t, kind, at) ->
+            brief(t, status(t, have(t), rules(t), now)).put("released", at).put("day", SeriesCore.day(at)).put("kind", kind)
+        }))
     }
 }

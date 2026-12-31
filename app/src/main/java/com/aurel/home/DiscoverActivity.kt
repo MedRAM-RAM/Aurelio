@@ -24,7 +24,7 @@ class DiscoverActivity : MobileActivity() {
     private lateinit var cfg: Config
     private lateinit var titles: DiscoverUi
     private lateinit var search: MobileUi.SearchBox
-    private lateinit var working: TickLine
+    private lateinit var working: FlowBar
     private lateinit var recent: LinearLayout
     private lateinit var modes: MobileUi.Segmented
     private lateinit var body: LinearLayout
@@ -59,7 +59,7 @@ class DiscoverActivity : MobileActivity() {
         search = design.searchBox(getString(R.string.discover_search_hint), ::typed) { ui.removeCallbacksAndMessages(null); remember(); search.hideKeyboard(); look() }
         search.edit.setOnFocusChangeListener { _, on -> search.view.isActivated = on; drawRecent() }
         page.addView(search.view, design.lp(top = Space.MD))
-        working = TickLine(this, p).apply { fraction = null; visibility = View.INVISIBLE }
+        working = FlowBar(this, p).apply { fraction = null; visibility = View.INVISIBLE }
         page.addView(working, design.lp(top = Space.XS, bottom = Space.XS))
         recent = design.column(); page.addView(recent)
         modes = design.segmented(listOf(R.string.discover_movies, R.string.discover_shows, R.string.discover_later).map(::getString), mode) { i ->
@@ -294,7 +294,7 @@ class DiscoverActivity : MobileActivity() {
 
     private fun hero(list: List<MetaPreview>): View {
         val box = design.column()
-        val marks = PageTicks(this, p, list.size)
+        val marks = PageDots(this, p, list.size)
         val w = design.contentWidth - design.dp(if (list.size > 1) 28 else 0)
         val row = SnapRow(this, design.dp(Space.MD)) { marks.go(it) }
         for (m in list) row.add(heroCard(m, w), w, design.dp(HERO))

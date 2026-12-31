@@ -94,14 +94,20 @@ class TitleActivity : MobileActivity() {
         val line = listOfNotNull(getString(if (series) R.string.discover_show else R.string.discover_movie), year.takeIf { it > 0 }?.toString(), m.words("runtime")?.let { r -> Regex("(\\d+) ?min\\w*\\.?").matchEntire(r)?.let { getString(R.string.title_minutes, it.groupValues[1]) } ?: r })
         words.addView(design.text(line.joinToString(" · "), TypeStyle.BodyMedium), design.lp(top = Space.XXS))
         m.strings("genres").take(3).takeIf { it.isNotEmpty() }?.let { g -> val names = DiscoverUi(this, design); words.addView(design.text(g.joinToString(getString(R.string.list_comma)) { names.genreName(it) }, TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS)) }
-        m.words("released")?.let { words.addView(design.text(getString(R.string.title_released, SeriesCore.parseReleased(it)?.let { d -> utcDay(d) } ?: it), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS)) }
+        for (d in dates(m)) words.addView(design.text(d, TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS))
         top.addView(words, design.lp(0, -2, 1f))
         head.addView(top)
-        m.words("description")?.let { head.addView(design.text(it, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.LG)) }
-        val people = listOf(R.string.title_directors to m.strings("directors").take(4).joinToString(", "), R.string.title_cast to m.strings("cast").take(8).joinToString(", "), R.string.title_country to m.words("country").orEmpty())
-        for ((label, value) in people) if (value.isNotEmpty()) {
-            head.addView(design.text(getString(label), TypeStyle.TitleSmall), design.lp(top = Space.MD))
-            head.addView(design.text(value, TypeStyle.BodyMedium, p.onSurfaceVariant))
+        // A few lines, so that what can be done with the title is on the first screen; a tap shows the rest.
+        m.words("description")?.let { words ->
+            val t = design.text(words, TypeStyle.BodyMedium, p.onSurfaceVariant).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = words }
+            t.setOnClickListener { t.maxLines = if (t.maxLines == 4) Int.MAX_VALUE else 4 }
+            head.addView(t, design.lp(top = Space.LG))
+        }
+        people.removeAllViews()
+        val who = listOf(R.string.title_directors to m.strings("directors").take(4).joinToString(", "), R.string.title_cast to m.strings("cast").take(8).joinToString(", "), R.string.title_country to m.words("country").orEmpty())
+        for ((label, value) in who) if (value.isNotEmpty()) {
+            people.addView(design.text(getString(label), TypeStyle.TitleSmall), design.lp(top = Space.LG))
+            people.addView(design.text(value, TypeStyle.BodyMedium, p.onSurfaceVariant))
         }
         if (!known) return
         val later = design.button(getString(if (Config(this).watchLater.any { it.id == id }) R.string.title_later_remove else R.string.title_later_add), ButtonKind.Outlined, Icon.Bookmark) { toggleLater() }
@@ -113,6 +119,13 @@ class TitleActivity : MobileActivity() {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer))) }
         }, design.lp(0, -2, 1f))
         head.addView(actions, design.lp(top = Space.LG))
+    }
+
+    /** When it came or comes out: of a movie the day in cinemas and the one for the home, when they are known. */
+    private fun dates(m: JSONObject): List<String> {
+        val cinema = m.optLong("cinema"); val home = m.optLong("home")
+        if (series || cinema == 0L && home == 0L) return listOfNotNull(m.words("released")?.let { getString(R.string.title_released, SeriesCore.parseReleased(it)?.let { d -> utcDay(d) } ?: it) })
+        return listOfNotNull(cinema.takeIf { it > 0 && (home == 0L || it < home) }?.let { getString(R.string.out_cinema, utcDay(it)) }, home.takeIf { it > 0 }?.let { getString(R.string.out_home, utcDay(it)) })
     }
 
     private fun toggleLater() {
@@ -136,7 +149,7 @@ class TitleActivity : MobileActivity() {
         }.view, design.lp(top = Space.LG))
         if (series) drawSeries(t) else drawMovie(t)
         if (present) drawLibrary()
-        parts.addView(alike)
+        parts.addView(people); parts.addView(alike)
         if (known && !askedAlike) {
             askedAlike = true
             val titles = DiscoverUi(this, design)
@@ -150,6 +163,7 @@ class TitleActivity : MobileActivity() {
         }
     }
 
+    private val people by lazy { design.column() }
     /** Titles like this one, under everything else. */
     private val alike by lazy { design.column() }
     private var askedAlike = false
@@ -158,10 +172,19 @@ class TitleActivity : MobileActivity() {
         val file = owned!!.objects("files").firstOrNull()
         if (file != null) parts.addView(design.button(getString(R.string.title_play), ButtonKind.Filled, Icon.Play, large = true) { play(file) }, design.lp(top = Space.LG))
         if (!known) return
+        // Of a movie that is only in cinemas there are camera recordings and fakes: it can be followed, not downloaded.
+        val out = if (t.has("out")) t.optBoolean("out") else meta?.optBoolean("out", true) ?: true
+        if (!out && file == null) {
+            val o = if (t.has("home")) t else meta!!
+            parts.addView(design.banner(Tone.Primary, Icon.Calendar, outText(o.optLong("home"), o.optLong("cinema")), getString(if (isTracked) R.string.add_follow_wait else R.string.err_not_out)).view, design.lp(top = Space.LG))
+            if (!isTracked) parts.addView(design.button(getString(R.string.title_follow_until), ButtonKind.Filled, Icon.Plus, large = true) { follow() }, design.lp(top = Space.MD))
+            else monitorEnd(monitorGroup(t, null), t)
+            return
+        }
         if (file == null) parts.addView(design.button(getString(R.string.title_download_best), ButtonKind.Filled, Icon.Plus, large = true) { best(null, null, false) }, design.lp(top = Space.LG))
         val row = design.row()
         row.addView(design.button(getString(R.string.title_choose_stream), ButtonKind.Tonal, Icon.Tune) { pick(null, null, false) }, design.lp(0, -2, 1f))
-        if (!isTracked) row.addView(design.button(getString(R.string.movie_monitor), ButtonKind.Tonal, Icon.Search) { addMonitored(null) }, design.lp(0, -2, 1f, start = Space.SM))
+        if (!isTracked) row.addView(design.button(getString(R.string.movie_monitor), ButtonKind.Tonal, Icon.Bookmark) { follow() }, design.lp(0, -2, 1f, start = Space.SM))
         parts.addView(row, design.lp(top = Space.SM))
         if (!isTracked) {
             if (file == null) parts.addView(design.text(getString(R.string.movie_monitor_body), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.SM))
@@ -170,7 +193,6 @@ class TitleActivity : MobileActivity() {
         val st = t.optString("status")
         val detail = when (st) {
             "wanted" -> listOfNotNull(whyText(t), t.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ")
-            "unaired" -> t.optLong("released").takeIf { it > 0 }?.let { getString(R.string.title_released, utcDay(it)) }
             else -> null
         }
         val g = monitorGroup(t, null)
@@ -181,11 +203,11 @@ class TitleActivity : MobileActivity() {
 
     /** The monitoring card, the season picker and the episodes of the chosen season. */
     private fun drawSeries(t: JSONObject) {
-        if (known && !isTracked) parts.addView(design.button(getString(R.string.series_monitor), ButtonKind.Filled, Icon.Bookmark, large = true) { askMode() }, design.lp(top = Space.LG))
+        if (known && !isTracked) parts.addView(design.button(getString(R.string.series_monitor), ButtonKind.Filled, Icon.Bookmark, large = true) { follow() }, design.lp(top = Space.LG))
         if (isTracked) {
             val c = t.optJSONObject("counts") ?: JSONObject()
             val summary = if (c.optInt("missing") > 0) getString(R.string.series_summary, c.optInt("have"), c.optInt("total"), c.optInt("missing")) else getString(R.string.series_summary_all, c.optInt("have"), c.optInt("total"))
-            val next = c.optLong("next").takeIf { it > 0 }?.let { getString(R.string.series_next_air, utcDay(it)) }
+            val next = c.optLong("next").takeIf { it > 0 }?.let { getString(R.string.lib_part_next, listOfNotNull(partText(c.text("nextPart"), it), c.text("nextTitle")).joinToString(" · ")) }
             val g = monitorGroup(t, listOfNotNull(summary, next).joinToString("\n"))
             g.item(design.listRow(Icon.Search, getString(R.string.series_search_missing), getString(R.string.series_search_missing_body), Trailing.None) { searchNow(null, null) }.view)
             monitorEnd(g, t)
@@ -196,9 +218,16 @@ class TitleActivity : MobileActivity() {
         val seasons = videos.map { it.optInt("season") }.distinct().sorted().let { all -> all.filter { it > 0 } + all.filter { it == 0 } }
         if (seasons.isEmpty()) return
         if (season !in seasons) season = seasons.first()
-        if (seasons.size > 1) parts.addView(design.listRow(Icon.Calendar, getString(R.string.title_pick_season), null, value = seasonName(season)) {
-            design.choose(getString(R.string.title_pick_season), seasons.map { seasonName(it) to null }, seasons.indexOf(season)) { i -> season = seasons[i]; drawParts() }
-        }.view.also { it.background = design.ripple(design.shape(design.containerColor, Shape.LG), design.shape(android.graphics.Color.WHITE, Shape.LG)) }, design.lp(top = Space.LG))
+        if (seasons.size > 1) {
+            val chips = seasons.map { n ->
+                val total = videos.count { it.optInt("season") == n }; val have = files.keys.count { it.startsWith("$n:") }
+                design.chip(if (n > 0 && have > 0) getString(R.string.title_season_have, n, have, maxOf(total, have)) else seasonName(n), if (have >= total && total > 0) Icon.Check else null, on = n == season) { if (n != season) { season = n; drawParts() } }
+            }
+            val strip = design.strip(chips) as android.widget.HorizontalScrollView
+            parts.addView(strip); (strip.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+            // The chosen one in sight.
+            strip.post { chips[seasons.indexOf(season)].let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
+        }
         drawSeason(videos.filter { it.optInt("season") == season }.sortedBy { it.optInt("episode") }, files)
     }
 
@@ -266,16 +295,7 @@ class TitleActivity : MobileActivity() {
         }
     }
 
-    /** Asked every time a show is added: what should be monitored. */
-    private fun askMode() = design.chooseMonitor(getString(R.string.series_monitor_title, name)) { addMonitored(it) }
-
-    private fun addMonitored(mode: String?) =
-        mediaCall("POST", "$api/add", body = body().put("name", name).put("year", year).put("poster", poster).put("monitor", mode ?: "all")) { r ->
-            r.onSuccess {
-                tracked = it; drawParts()
-                design.snackbar(if (MediaHost.instance == null) getString(R.string.series_server_off) else getString(R.string.series_now_monitoring, name), long = true)
-            }.onFailure { design.snackbar(it.text(), long = true) }
-        }
+    private fun follow() = FollowUi(this, design).start(FollowUi.Title(type, id, name, year, poster), meta?.objects("videos")?.map { it.optInt("season") }?.distinct()) { o -> if (o != null) { tracked = o; drawParts() } else refresh() }
 
     // --- the library ------------------------------------------------------------------------------
 
@@ -394,6 +414,7 @@ class TitleActivity : MobileActivity() {
             s.body.addView(design.text(getString(if (o.optInt("addons") == 0) R.string.title_no_addons else if (all) R.string.err_addons_offline else R.string.title_no_streams), TypeStyle.BodyMedium, p.onSurfaceVariant))
             if (all || failed.isEmpty()) return
         } else s.body.addView(design.text(getString(R.string.title_streams_from, streams.size, o.optInt("addons") - failed.size), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.SM))
+        o.optInt("fakes").let { n -> if (n > 0) s.body.addView(design.text(resources.getQuantityString(R.plurals.title_fakes, n, n), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(bottom = Space.SM)) }
         if (failed.isNotEmpty()) s.body.addView(design.text(getString(R.string.title_streams_failed, failed.joinToString(", ")), TypeStyle.BodySmall, p.error), design.lp(bottom = Space.SM))
         val bestAt = o.optInt("best", -1)
         fun row(i: Int): View {

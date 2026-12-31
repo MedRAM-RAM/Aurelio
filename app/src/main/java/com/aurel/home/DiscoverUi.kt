@@ -28,22 +28,31 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
 
     fun open(m: StremioCore.MetaPreview) = screen.openTitle(m.type, m.id, m.name, m.year ?: 0, m.poster.orEmpty())
 
-    fun line(m: StremioCore.MetaPreview) = listOfNotNull(m.year?.toString(), m.rating?.let { "★ " + String.format(java.util.Locale.ROOT, "%.1f", it) }).joinToString("  ").ifEmpty { null }
+    /** What stands under a title: on a shelf of what is new or comes next the day, elsewhere its year and rating. */
+    fun line(m: StremioCore.MetaPreview) = when {
+        m.part == ReleaseCore.CINEMA -> listOfNotNull(screen.getString(R.string.in_cinemas), m.at?.let { screen.whenText(it, short = true) }).joinToString(" · ")
+        m.at != null -> screen.partText(m.part, m.at, short = true)
+        else -> facts(m)
+    }
+
+    fun facts(m: StremioCore.MetaPreview) = listOfNotNull(m.year?.toString(), m.rating?.let { "★ " + String.format(java.util.Locale.ROOT, "%.1f", it) }).joinToString("  ").ifEmpty { null }
 
     fun item(m: StremioCore.MetaPreview, opened: () -> Unit = {}): GridItem {
         val badge = when (m.id) { in have -> Icon.Check to R.string.title_in_library; in monitored -> Icon.Bookmark to R.string.series_monitored; else -> null }
-        return GridItem(m.name, line(m), m.poster, badge?.first, badge?.second?.let(screen::getString), more = { quick(m) }) { opened(); open(m) }
+        return GridItem(m.name, line(m), m.poster, badge?.first, badge?.second?.let(screen::getString), more = { quick(m) },
+            add = if (badge != null || !OrganizerCore.IMDB.matches(m.id)) null else { done -> opened(); follow(m, done) }) { opened(); open(m) }
     }
 
     /** What can be done with a title without opening it. */
     fun quick(m: StremioCore.MetaPreview) {
-        val s = design.sheet(m.name, listOfNotNull(screen.getString(if (m.type == "series") R.string.discover_show else R.string.discover_movie), line(m), m.genres.take(3).joinToString(screen.getString(R.string.list_comma)) { genreName(it) }.ifEmpty { null }).joinToString(" · "))
+        val s = design.sheet(m.name, listOfNotNull(screen.getString(if (m.type == "series") R.string.discover_show else R.string.discover_movie), facts(m), m.genres.take(3).joinToString(screen.getString(R.string.list_comma)) { genreName(it) }.ifEmpty { null }).joinToString(" · "))
         m.description?.let { s.body.addView(design.text(it, TypeStyle.BodyMedium, design.p.onSurfaceVariant).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, design.lp(bottom = Space.SM)) }
         fun row(icon: Icon, label: Int, body: Int? = null, go: () -> Unit) = s.body.addView(design.listRow(icon, screen.getString(label), body?.let(screen::getString), Trailing.None) { s.close(); go() }.view)
         val known = OrganizerCore.IMDB.matches(m.id); val movie = m.type != "series"
-        if (known && movie && m.id !in have) row(Icon.Download, R.string.title_download_best, R.string.title_best_body) { download(m) }
-        if (known && m.id !in have && m.id !in monitored) row(Icon.Search, if (movie) R.string.movie_monitor else R.string.series_monitor, if (movie) R.string.movie_monitor_body else null) {
-            if (movie) monitor(m, "all") else design.chooseMonitor(screen.getString(R.string.series_monitor_title, m.name)) { monitor(m, it) }
+        val waits = movie && (m.part == ReleaseCore.CINEMA || (m.at ?: 0) > System.currentTimeMillis())
+        if (known && movie && m.id !in have && !waits) row(Icon.Download, R.string.title_download_best, R.string.title_best_body) { download(m) }
+        if (known && m.id !in have && m.id !in monitored) row(Icon.Plus, if (movie) R.string.movie_monitor else R.string.series_monitor, if (waits) R.string.add_follow_wait else if (movie) R.string.add_follow_now else null) {
+            follow(m) { savedChanged() }
         }
         val saved = cfg.watchLater.any { it.id == m.id }
         if (known) row(Icon.Bookmark, if (saved) R.string.discover_unsave else R.string.title_later_add) {
@@ -68,12 +77,9 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
         }
     }
 
-    private fun monitor(m: StremioCore.MetaPreview, mode: String) = screen.mediaCall("POST", (if (m.type == "series") "series" else "movies") + "/add", body = body(m).put("monitor", mode)) { r ->
-        r.onSuccess {
-            design.snackbar(if (MediaHost.instance == null) screen.getString(R.string.series_server_off) else screen.getString(R.string.series_now_monitoring, m.name), long = true)
-            refresh(savedChanged)
-        }.onFailure { design.snackbar(it.text(), long = true) }
-    }
+    /** [done] hears whether the title is followed now; again when that is undone. */
+    private fun follow(m: StremioCore.MetaPreview, done: (Boolean) -> Unit) =
+        FollowUi(screen, design).start(FollowUi.Title(m.type, m.id, m.name, m.year ?: 0, m.poster.orEmpty())) { o -> monitored = if (o != null) monitored + m.id else monitored - m.id; done(o != null) }
 
     // --- filters ----------------------------------------------------------------------------------
 
@@ -121,7 +127,8 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
 
     private fun catalogName(name: String) = when (name.lowercase()) {
         "popular", "top" -> R.string.cat_popular; "new" -> R.string.cat_new; "featured" -> R.string.cat_featured
-        "trending on trakt" -> R.string.cat_trending; "coming soon" -> R.string.cat_soon; "recommended for you" -> R.string.cat_recommended; else -> null
+        "trending on trakt" -> R.string.cat_trending; "coming soon" -> R.string.cat_soon; "recommended for you" -> R.string.cat_recommended;
+        "new digital releases" -> R.string.cat_digital; "new episodes" -> R.string.cat_episodes; else -> null
     }?.let(screen::getString) ?: name
 
     fun genreName(g: String) = when (g.lowercase()) {

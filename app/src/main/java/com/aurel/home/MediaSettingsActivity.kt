@@ -194,6 +194,7 @@ class MediaSettingsActivity : MobileActivity() {
         g.switch(Icon.Refresh, R.string.lib_auto, R.string.lib_auto_body, cfg.organizeAuto) { cfg.organizeAuto = it }
         g.switch(Icon.Search, R.string.lib_lookup, R.string.lib_lookup_body, cfg.organizeLookup) { cfg.organizeLookup = it }
         g.item(design.listRow(Icon.Key, getString(R.string.lib_tmdb), getString(R.string.lib_tmdb_body), value = getString(if (cfg.tmdbKey.isBlank()) R.string.lib_off else R.string.lib_tmdb_on)) { tmdbSheet() }.view)
+        g.switch(Icon.Calendar, R.string.dates_title, R.string.dates_body, cfg.releaseDates) { cfg.releaseDates = it }
         val f = design.group(content, getString(R.string.lib_folders), getString(R.string.lib_folders_body))
         for (k in MediaFolders.Kind.values())
             f.item(design.listRow(if (k == MediaFolders.Kind.DL_MOVIES || k == MediaFolders.Kind.DL_SHOWS) Icon.Download else Icon.Folder, folderTitle(k), folders.current(k).path) { chooseFolder(k) }.view)

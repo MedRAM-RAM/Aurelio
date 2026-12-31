@@ -19,6 +19,12 @@ internal object UpdateCore {
 
     private val debugPattern = Regex("""debug-[0-9]+\.[0-9]+\.[0-9]+""")
 
+    /** The key of app/debug.keystore, which every "debug-" release is signed with. */
+    private const val DEBUG_KEY = "59806bf37894a1804493e987c4676f6820683a7c761e75a0d591e394e51d8752"
+
+    /** Whether [certificate] is that key: what an update must match is the signature, not how the app was built. */
+    fun ownKey(certificate: ByteArray) = MessageDigest.getInstance("SHA-256").digest(certificate).joinToString("") { "%02x".format(it) } == DEBUG_KEY
+
     /** "v1.1.1" and "debug-1.1.1" are both 1.1.1. */
     fun version(release: JSONObject) = release.getString("tag_name").removePrefix("debug-").removePrefix("v")
 

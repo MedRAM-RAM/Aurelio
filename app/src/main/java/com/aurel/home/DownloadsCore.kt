@@ -292,7 +292,7 @@ object DownloadsCore {
         items.count { it.state == State.WAITING }, items.count { it.state == State.PAUSED || it.state == State.COMPLETE || it.state == State.ERROR })
 }
 
-/** The speeds of the last minutes, for the line of ticks: whoever looks at the downloads writes them down. */
+/** The speeds of the last minutes, for the line over the list: whoever looks at the downloads writes them down. */
 class SpeedLog(private val room: Int = 180, private val gapMs: Long = 900) {
     private val values = ArrayDeque<Long>()
     private var last = 0L

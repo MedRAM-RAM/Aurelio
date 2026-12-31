@@ -120,7 +120,7 @@ object Updater {
         try {
             val abi = "arm64-v8a"
             val stableOnly = !Config(ctx).updateBeta(installed(ctx).versionName.orEmpty())
-            val debug = ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            val debug = installed(ctx).signingInfo?.apkContentsSigners.orEmpty().any { UpdateCore.ownKey(it.toByteArray()) }
             val conn = open("https://api.github.com/repos/$REPO/releases?per_page=50", ctx)
             val releases = conn.inputStream.bufferedReader().use { JSONArray(it.readText()) }
             val rel = newest(releases, stableOnly, abi, debug)
@@ -369,7 +369,7 @@ object Updater {
         val text = AppLocale.wrap(ctx, cfg.language)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, text.getString(R.string.settings_updates), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, SettingsActivity::class.java).putExtra("updates", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, SettingsActivity::class.java).putExtra("updates", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         runCatching {
             nm.notify(NOTIFICATION_ID + 1, Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat)

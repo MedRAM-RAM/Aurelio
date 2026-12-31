@@ -19,6 +19,8 @@ import java.util.concurrent.TimeUnit
 class MediaEngine(private val ctx: Context, private val paths: Paths) {
     internal val cfg = Config(ctx)
     val stremio = Stremio(paths)
+    val releases = ReleaseDates(JsonFile.of(File(paths.root, "releases.json")), { cfg.releaseDates })
+    internal val fresh = Fresh(stremio, releases)
     private val folders = MediaFolders(ctx, cfg)
     val library = Library(::mediaDirs, JsonFile.of(File(paths.root, "identified.json"))) { type, name, year ->
         stremio.identify(name, year, type)?.let { Triple(it.id, it.name, it.year) }?.takeIf { OrganizerCore.IMDB.matches(it.first) }
@@ -142,6 +144,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         readySeen?.let { seen -> all.filter { it.id in readyNow && it.id !in seen }.forEach { notices.downloaded(it.name) } }
         readySeen = readyNow
         if (online) guard.run(all, downloader, now)
+        if (online) unmask(all)
         if (online) chooseFiles(all)
         val newlyComplete = follow(all, online, now)
         series.tick(now); movies.tick(now)
@@ -178,6 +181,37 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         lastManifests = every(lastManifests, SeriesCore.DAY, "Addon refresh") { stremio.refreshManifests() }
     }
 
+    // --- torrents that are not what they say ------------------------------------------------------
+
+    /** Those looked at: their file lists never change, and neither do the finished files. */
+    private val looked = HashSet<String>()
+
+    /**
+     * Looks at what each torrent really holds, as soon as it says so and again when it is finished. A fake that was
+     * fetched for a title goes with everything it brought, whoever picked it, and its release is never taken again;
+     * one added by hand is only stopped, for the user to decide.
+     */
+    private fun unmask(all: List<Torrent>) {
+        looked.retainAll(all.flatMap { listOf(it.key, it.key + "!") }.toSet())
+        for (t in all) {
+            if (!t.hasMetadata || t.files.isEmpty()) continue
+            val mark = if (ready(t)) t.key + "!" else t.key
+            if (mark in looked) continue
+            val reqs = requestsSnapshot().filter { it.optString("state") in OPEN_STATES && torrentFor(it, listOf(t)) != null }
+            val trick = FakeCore.trick(t.files.map { it.path to it.size }, reqs.firstOrNull()?.optString("name"), asked = reqs.isNotEmpty())
+                ?: if (ready(t) && t.files.any { f -> f.selected && MediaNameCore.isVideo(f.path) && FakeCore.disguised(f.path, head(File(host(f.path)))) }) FakeCore.Trick.DISGUISE else null
+            looked += mark
+            if (trick == null) continue
+            organizer.log.add("Fake torrent (${trick.name.lowercase()}): ${t.name}")
+            if (reqs.isEmpty()) { if (downloader.stopAs(t.key, tr(R.string.dl_fake))) notices.failed(t.name, tr(R.string.dl_fake)); continue }
+            val ids = reqs.map { it.optString("id") }.toSet(); val now = System.currentTimeMillis()
+            updateRequests { list -> list.filter { it.optString("id") in ids }.forEach { it.put("state", "failed").put("reason", "fake").put("updated", now) } }
+            for (r in reqs) giveUp(JSONObject(r.toString()).put("state", "failed").put("reason", "fake"), t)
+        }
+    }
+
+    private fun head(f: File): ByteArray = runCatching { f.inputStream().use { s -> ByteArray(16).let { b -> b.copyOf(maxOf(0, s.read(b))) } } }.getOrDefault(ByteArray(0))
+
     // --- what a season's torrent holds -------------------------------------------------------------
 
     /**
@@ -213,7 +247,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     private fun select(t: Torrent) {
         val on = requestsSnapshot().filter { it.optString("state") in OPEN_STATES && torrentFor(it, listOf(t)) != null }
         val wanted = on.flatMap { r -> indexes(r).ifEmpty { return } }.toSet()
-        val keep = t.files.filter { it.index in wanted || !MediaNameCore.isVideo(it.path) }.map { it.index }.toSet()
+        val keep = t.files.filter { it.index in wanted || !MediaNameCore.isVideo(it.path) && !FakeCore.runs(it.path) }.map { it.index }.toSet()
         if (keep.size < t.files.size || t.files.any { !it.selected }) runCatching { downloader.select(t.key, keep) }
     }
 
@@ -277,7 +311,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     private fun giveUp(req: JSONObject, t: Torrent?) {
         val reason = req.optString("reason")
         organizer.log.add("Download failed ($reason): ${req.optString("release")}")
-        if (t != null && req.optBoolean("auto")) discard(t, req)
+        if (t != null && (req.optBoolean("auto") || reason == "fake")) discard(t, req)
         val tracker = tracker(req.optString("type"))
         tracker.block(req, reason)
         if (!tracker.tracks(req.optString("imdb"))) notices.failed(req.optString("name"), tr(reasonText(reason)))
@@ -471,6 +505,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     internal fun startDownload(body: JSONObject, stream: StremioCore.Stream, pack: Boolean): JSONObject {
         if (!downloader.running()) throw ApiError(409, tr(R.string.err_server_off))
+        if (stream.fake) throw ApiError(409, tr(R.string.err_fake))
+        if (body.optString("type") == "movie") requireOut(body)
         val called = if (pack) stream.packName else stream.release
         val link = stream.magnet(called) ?: stream.url ?: throw ApiError(400, tr(R.string.err_nothing_to_download))
         val hash = stream.infoHash
@@ -507,11 +543,29 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         return req
     }
 
+    /** What is known of a movie's release. [out]: it can be had at home. */
+    class Outlook(val dates: ReleaseCore.Dates, val out: Boolean)
+
+    /** [first] is the addon's own date, when it was read already. */
+    internal fun outlook(id: String, year: Int?, first: String? = null): Outlook {
+        val d = releases.of(id) ?: ReleaseCore.Dates()
+        val cinema = d.cinema ?: SeriesCore.parseReleased(first ?: runCatching { stremio.meta("movie", id)?.released }.getOrNull())
+        return d.copy(cinema = cinema).let { Outlook(it, ReleaseCore.isOut(it.home, cinema, year, System.currentTimeMillis())) }
+    }
+
+    /** A movie that is only in cinemas has camera recordings and fakes: nothing of it is downloaded, by hand neither. */
+    private fun requireOut(b: JSONObject) {
+        val id = b.optString("id"); if (!OrganizerCore.IMDB.matches(id)) return
+        val o = outlook(id, b.optInt("year", 0).takeIf { it > 0 })
+        if (!o.out) throw ApiError(409, o.dates.home?.let { tr(R.string.err_not_out_until, AppLocale.wrap(ctx, cfg.language).utcDay(it)) } ?: tr(R.string.err_not_out))
+    }
+
     /** Finds the best stream for a title (or its season pack) that the settings allow, and starts it. */
     internal fun quick(b: JSONObject): JSONObject {
         val pack = b.optBoolean("pack")
         val type = b.optString("type"); val id = b.optString("id")
         val videoId = if (type == "series") StremioCore.videoId(id, b.optInt("season", 1), if (pack) 1 else b.optInt("episode", 1)) else id
+        if (type == "movie") requireOut(b)
         val found = stremio.streams(type, videoId)
         if (found.addons == 0) throw ApiError(404, tr(R.string.title_no_addons))
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
@@ -589,6 +643,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     /** One page of a catalog of an addon, or of a Trakt list. */
     internal fun browse(url: String, type: String, id: String, skip: Int, genre: String?): List<StremioCore.MetaPreview> {
+        if (url == Fresh.URL) return if (skip > 0) emptyList() else fresh.browse(type, id)
         if (url != TRAKT) return stremio.browse(url, type, id, skip, genre)
         val path = TraktCore.shelfPath(id, type, skip) ?: throw IllegalArgumentException("No such Trakt list")
         return TraktCore.titles(JSONArray(trakt.get(path)), type)
@@ -639,7 +694,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
         fun reasonText(reason: String): Int = when (reason) {
             "stalled" -> R.string.series_reason_stalled; "error" -> R.string.series_reason_error; "missing" -> R.string.series_reason_missing; "novideo" -> R.string.reason_novideo
-            "sample" -> R.string.reason_sample; "lower" -> R.string.reason_lower; "duplicate" -> R.string.reason_duplicate; else -> R.string.series_reason_removed
+            "sample" -> R.string.reason_sample; "fake" -> R.string.reason_fake; "lower" -> R.string.reason_lower; "duplicate" -> R.string.reason_duplicate; else -> R.string.series_reason_removed
         }
     }
 }

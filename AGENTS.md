@@ -14,14 +14,16 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   removed on purpose: Discover, the organizer and the series tracker replace them.
 - There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional Stremio library addon (7070). Both move to the next free port (`PortsCore`) when another app holds theirs, and start one higher when Aurel Server is installed: read `LinkServer.port` / `LibraryAddon.port`, never the constant.
 - Look: the owner's `alarm` app's, in Views. Ten looks, each dark and light (`LookCore`, `Palette` in `UiTokens.kt`): a solid plate of ink is what is chosen or
-  the main button, one accent for small marks only, Inter and IBM Plex Sans Arabic. Lights drift behind the pages (`Ground`); fine ticks are the app's one
-  mark (`TickRing`, `TickLine`, `SpeedTicks`) and show progress and nothing else. Colours only through `Palette`.
+  the main button, one accent for small marks only, Inter and IBM Plex Sans Arabic. Lights drift behind the pages (`Ground`); an arc is the app's one
+  mark (`UiArcs.kt`: `ArcRing`, `FlowBar`, `SpeedLine`) and shows progress and nothing else. No tick lines: the owner had them taken out. Colours only through `Palette`.
 - Motion (`UiMotion.kt`): everything through `Motion`, which obeys the app's switch and Android's own. Pages open out of what was tapped
-  (`RevealFrame`, `Pages.kt`); the four main screens (`Tab`) are opened with `openTab` only. Rows light up and give under the finger, no ripple.
+  (`RevealFrame`, `Pages.kt`); the five main screens (`Tab`: home, discover, library, downloads, settings) are opened with `openTab` only. Rows light up and give under the finger, no ripple.
 - Latin values in a line of text go through `sizeLabel`, `speedLabel` or `ltr`, or Arabic turns them round.
-- No telemetry; only contact services the user installed or addons the user added.
-  Two opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`) and the weekly
-  tracker list from GitHub (`TrackersCore.LIST_URL`).
+- Scrolling stays light: long lists go through `Wall` (only the rows near the screen have views), lights rest while a finger moves (`Drift.rest`), and an
+  answer that changed nothing draws nothing again.
+- No telemetry; only contact services the user installed, the addons the app comes with and those the user added.
+  Three opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`), the weekly tracker list from GitHub
+  (`TrackersCore.LIST_URL`), and the release dates of movies (`ReleaseDates`: api.radarr.video, the public list Radarr reads; no Radarr, account or key).
 
 ## Library server
 - `LinkServer` (+ `CatalogCore`, `ServerCore`) speaks YtsTor's own protocol under `/yts`, direct play only. It does not
@@ -49,8 +51,14 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - `SeriesTracker` + `SeriesCore` (series.json): monitored shows, Sonarr style. Every 30 min a show's episodes are read again (an
   aired, monitored, missing episode becomes wanted); a wanted episode is searched through the stream addons every 15 min until a
   release fits the user's settings; the engine tick (`MediaEngine.tick`) drives it on one background thread and fails downloads that
-  stall or vanish (blocklist, next release). Rules are pure and tested in `SeriesCoreTest`; screens: `SeriesActivity` (calendar, wanted,
-  history, import) and the Monitored tab of `LibraryActivity`; the API is `series/*` in `MediaEngine.handle`.
+  stall or vanish (blocklist, next release). Rules are pure and tested in `SeriesCoreTest`; screens: `MonitoredActivity` (calendar, wanted,
+  history, import) and `LibraryActivity`; the API is `series/*` in `MediaEngine.handle`.
+- Nothing of a movie is downloaded before it can be had at home, by hand neither: `ReleaseCore.isOut` decides from the digital, disc and cinema dates,
+  `MediaEngine.requireOut` guards `discover/quick` and `discover/download`, `MovieTracker` looks for it from that day on. Keep `ReleaseCoreTest` green.
+- `Fresh` makes Discover's own shelves (address `aurel:`): new digital releases, new episodes, coming soon. `FollowUi` is the one way a title is added.
+- `LibraryCore` + `library/overview`: the Library is one list of what is here and what is followed, with its next day; views All, Coming soon (by day), Following, Missing, In library.
+- Fake torrents (`FakeCore`): programs, screen savers, scripts, decoy readme videos and sizes that cannot be are never listed or taken; when the files of a
+  running torrent show it is one, `MediaEngine.unmask` removes it, blocks it and looks for the next. Keep `FakeCoreTest` green.
 - Which release is taken is one thing, `PickCore.Choice` (resolutions, codecs, release groups and sites in the user's order, wait,
   smallest / preferred / largest size per resolution, repaired first, upgrade goal): one for movies and one for shows (`Config.choice`, prefs `pick_movie` / `pick_series`), and a monitored title may have its own
   (`pick` in its state). `StremioCore.rank` orders, `SeriesCore.refusal` says why not, `Tracker.grab` waits for better (`holdAt`, `holdUntil`;
@@ -60,7 +68,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   season is taken as one (finished, three or more missing). The season is asked for before its episodes, which wait while its answer is open
   (`SeriesTracker.waitsForPack`). Once the torrent has its files, `MediaEngine.chooseFiles` keeps what is wanted (`eps`, `idx` in the request) and
   hands the rest back. The size of a season is judged per episode.
-- Built-in addons are `Stremio.DEFAULTS` (Cinemeta, OpenSubtitles, Torrentio with nothing filtered); each is offered once (`.addons-seeded`).
+- Built-in addons are `Stremio.DEFAULTS` (Cinemeta, OpenSubtitles, Torrentio with nothing filtered, Streaming Catalogs); each is offered once (`.addons-seeded`).
 - `Updater` updates the app itself from this repository's releases; `UpdateJobService` (JobScheduler, every 6 h on the network the user chose)
   runs `Updater.autoDownload`: it stages the verified APK in `files/updates/` and notifies; installing always needs the user's confirmation.
 - `DownloadsCore` (links, states, rates, filters; pure) and `DownloadHub` (`MediaEngine.downloads`): the download manager

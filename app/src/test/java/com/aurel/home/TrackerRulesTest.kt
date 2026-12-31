@@ -25,17 +25,13 @@ class TrackerRulesTest {
         assertNull(HoldCore.reason(heat, false, 90, true, 42f, null))
     }
 
-    @Test fun aMovieIsOutAfterItsDateOrItsYear() {
-        assertTrue(MovieCore.released(now - DAY, 2025, now)); assertFalse(MovieCore.released(now + DAY, 2025, now))
-        assertTrue(MovieCore.released(null, 2024, now)); assertFalse(MovieCore.released(null, 2025, now)); assertFalse(MovieCore.released(null, null, now))
-    }
-
     @Test fun movieStatusAndHowOftenItIsLookedFor() {
         assertEquals(Status.WANTED, MovieCore.status(true, false, false, false, true)); assertEquals(Status.UNAIRED, MovieCore.status(true, false, false, false, false))
         assertEquals(Status.UPGRADABLE, MovieCore.status(true, true, false, true, true)); assertEquals(Status.HAVE, MovieCore.status(false, true, false, false, true))
         assertEquals(Status.DOWNLOADING, MovieCore.status(false, false, true, false, true)); assertEquals(Status.UNMONITORED, MovieCore.status(false, false, false, false, true))
         assertEquals(SeriesCore.SEARCH_MS, MovieCore.searchDelay(now, now, now - HOUR))
         assertEquals(3 * HOUR, MovieCore.searchDelay(now, now - 60 * DAY, now - 40 * DAY)); assertEquals(12 * HOUR, MovieCore.searchDelay(now, now - 900 * DAY, now - 40 * DAY))
+        assertEquals("followed for long, but only just out", SeriesCore.SEARCH_MS, MovieCore.searchDelay(now, now - HOUR, now - 40 * DAY))
     }
 
     private fun stream(release: String) = StremioCore.parseStreams(org.json.JSONObject("""{"streams":[{"infoHash":"${"a".repeat(40)}","title":"$release\n👤 50 💾 4 GB"}]}"""), "T").single()
