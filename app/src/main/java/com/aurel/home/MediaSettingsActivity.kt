@@ -49,6 +49,7 @@ class MediaSettingsActivity : MobileActivity() {
         content.removeAllViews()
         when (section) {
             QUALITY -> drawQuality()
+            PROFILES -> drawProfiles()
             TITLE -> drawTitle()
             DOWNLOADS -> drawDownloads()
             SUBTITLES -> drawSubtitles()
@@ -171,7 +172,19 @@ class MediaSettingsActivity : MobileActivity() {
         if (cfg.organizeMethod == "link") torrents.switch(Icon.Trash, R.string.lib_remove_finished, R.string.lib_remove_finished_body, cfg.removeFinished) { cfg.removeFinished = it }
         val more = design.group(content)
         (more.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
-        more.switch(Icon.Bell, R.string.lib_notices, R.string.lib_notices_body, cfg.mediaNotices) { cfg.mediaNotices = it }
+        more.item(design.listRow(Icon.Bell, getString(R.string.notices_title), getString(R.string.notices_body)) { startActivity(Intent(this, NotificationsActivity::class.java)) }.view)
+    }
+
+    // --- sorting profiles ------------------------------------------------------------------------------
+
+    private fun drawProfiles() {
+        val all = cfg.profiles
+        content.addView(design.text(getString(R.string.profiles_body), TypeStyle.BodyMedium, design.p.onSurfaceVariant), design.lp(bottom = Space.MD))
+        if (all.isNotEmpty()) {
+            val g = design.group(content)
+            for (p in all) g.item(design.listRow(Icon.Tune, p.name, profileSummary(p)) { design.editProfile(cfg, p) { draw() } }.view)
+        }
+        if (all.size < ProfileCore.MOST) content.addView(design.button(getString(R.string.profile_new), ButtonKind.Filled, Icon.Plus, large = true) { design.editProfile(cfg, null) { draw() } }, design.lp(top = Space.LG))
     }
 
     // --- subtitles ------------------------------------------------------------------------------------
@@ -480,11 +493,11 @@ class MediaSettingsActivity : MobileActivity() {
 
     companion object {
         private val saves by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "title-choice").apply { isDaemon = true } } }
-        const val LIBRARY = "library"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"
+        const val LIBRARY = "library"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"; const val PROFILES = "profiles"
         private val STREMIO_APPS = listOf("com.stremio.one", "com.nuvio.app")
 
         fun titleOf(section: String) = when (section) {
-            QUALITY -> R.string.set_quality; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; else -> R.string.set_library
+            QUALITY -> R.string.set_quality; PROFILES -> R.string.profiles_title; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; else -> R.string.set_library
         }
 
         /** The page of one monitored title's own choice of releases. */

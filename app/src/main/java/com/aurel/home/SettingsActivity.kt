@@ -45,7 +45,11 @@ class SettingsActivity : MobileActivity() {
             Triple(Icon.Video, MediaSettingsActivity.QUALITY, R.string.set_quality_body), Triple(Icon.Folder, MediaSettingsActivity.LIBRARY, R.string.set_library_body),
             Triple(Icon.Download, MediaSettingsActivity.DOWNLOADS, R.string.set_downloads_body), Triple(Icon.Globe, MediaSettingsActivity.SUBTITLES, R.string.set_subtitles_body),
             Triple(Icon.Play, MediaSettingsActivity.DEVICES, R.string.set_devices_body),
-        )) open(media, icon, MediaSettingsActivity.titleOf(section), body, MediaSettingsActivity.intent(this, section))
+        )) {
+            open(media, icon, MediaSettingsActivity.titleOf(section), body, MediaSettingsActivity.intent(this, section))
+            if (section == MediaSettingsActivity.QUALITY) open(media, Icon.Sparkle, R.string.profiles_title, R.string.profiles_body, MediaSettingsActivity.intent(this, MediaSettingsActivity.PROFILES))
+        }
+        open(media, Icon.Bell, R.string.notices_title, R.string.notices_body, Intent(this, NotificationsActivity::class.java))
 
         val sources = design.group(page, getString(R.string.settings_services))
         open(sources, Icon.Plug, R.string.addons_title, R.string.settings_addons_body, Intent(this, AddonsActivity::class.java))

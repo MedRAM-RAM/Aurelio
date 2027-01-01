@@ -511,7 +511,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     private fun wantSubtitles(video: File, id: Identity) {
         val imdb = id.imdb ?: return
-        if (cfg.subtitleLangs.isBlank()) return
+        if (cfg.subtitleLangsFor(imdb).isEmpty()) return
         subtitles.want(video, id.type, if (id.series) StremioCore.videoId(imdb, id.season, id.episodes.firstOrNull()) else imdb)
         lastSubtitles = 0
     }
@@ -526,8 +526,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     /** Looks for subtitles now, for a movie, a show, a season or an episode. Returns how many videos still lack one. */
     internal fun findSubtitles(type: String, id: String, season: Int?, episode: Int?): Pair<Int, Int> {
-        if (cfg.subtitleLangs.isBlank()) throw ApiError(409, tr(R.string.err_no_subtitle_langs))
         val item = library.find(type, id) ?: throw ApiError(404, tr(R.string.err_not_in_library))
+        if (cfg.subtitleLangsFor(item.imdb ?: id).isEmpty()) throw ApiError(409, tr(R.string.err_no_subtitle_langs))
         val videos = item.videos.filterKeys { k -> season == null || (k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode")) }
             .entries.distinctBy { it.value }.take(60)
         val lacking = videos.count { (k, f) -> organizer.fetchSubtitles(f, type, if (k.isEmpty()) id else "$id:$k").isNotEmpty() }
@@ -610,9 +610,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (found.addons == 0) throw ApiError(404, tr(R.string.title_no_addons))
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
         // Asked for by hand: a pack needs no more seeders than anything else.
-        val rules = cfg.rules(type, isAnime(type, id)).let { it.copy(packMinSeeders = it.minSeeders) }
+        val anime = isAnime(type, id)
+        val rules = (tracker(type).rulesFor(id) ?: cfg.withProfile(cfg.rules(type, anime), id, anime)).let { it.copy(packMinSeeders = it.minSeeders) }
+        if (found.streams.isEmpty()) throw ApiError(404, tr(R.string.title_no_streams))
         val best = SeriesCore.acceptable(found.streams, rules, tracker(type).blocked(id) + b.strings("tried"), pack = if (pack) SeriesCore.Season(b.optInt("season", 1), series.episodes(id, b.optInt("season", 1))) else null).firstOrNull { it.seeders != 0 }
-            ?: throw ApiError(404, if (found.streams.isEmpty()) tr(R.string.title_no_streams) else if (pack) tr(R.string.err_no_pack) else tr(R.string.err_nothing_fits, found.streams.size))
+            // Nothing is as asked: the screen shows what there is, nearest first.
+            ?: return JSONObject().put("near", true)
         return startDownload(b.put("quick", !b.optBoolean("auto")), best, pack)
     }
 
@@ -667,6 +670,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         organizer.renamed(item.folder, dir)
         organizer.log.add("Renamed ${item.folder.name} to ${dir.name}")
         return dir.name
+    }
+
+    /** Says once in a while that a title with a profile finds nothing as asked. */
+    internal fun noFit(type: String, imdb: String, name: String, videoId: String, profile: String) {
+        val at = videoId.split(':')
+        notices.noFit(imdb, name, type == "series", at.getOrNull(1)?.toIntOrNull(), at.getOrNull(2)?.toIntOrNull(), profile)
     }
 
     // --- watched and done with --------------------------------------------------------------------

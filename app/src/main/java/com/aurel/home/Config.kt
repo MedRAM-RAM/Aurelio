@@ -192,6 +192,30 @@ class Config(ctx: Context) {
         set(v) = prefs.edit().putString("search_history", DiscoverCore.historyToJson(v)).apply()
 
     /** Titles saved for later without downloading them. */
+    /** Whether the phone is told of this kind of news ([NoticeCore]); the app's own list keeps it either way. */
+    fun noticeOn(g: NoticeCore.Group) = prefs.getBoolean(g.key, true)
+    fun setNoticeOn(g: NoticeCore.Group, on: Boolean) = prefs.edit().putBoolean(g.key, on).apply()
+
+    // --- sorting profiles ----------------------------------------------------------------------------
+
+    var profiles: List<ProfileCore.Profile>
+        get() = ProfileCore.parse(prefs.getString("profiles", null))
+        set(v) = prefs.edit().putString("profiles", ProfileCore.json(v)).apply()
+
+    private fun chosen() = runCatching { org.json.JSONObject(prefs.getString("title_profiles", "{}")!!) }.getOrElse { org.json.JSONObject() }
+
+    /** The profile chosen for a title, by its IMDb id. */
+    fun profileOf(imdb: String): ProfileCore.Profile? = chosen().optString(imdb).takeIf { it.isNotEmpty() }?.let { id -> profiles.firstOrNull { it.id == id } }
+
+    fun setProfile(imdb: String, id: String?) = prefs.edit().putString("title_profiles", chosen().apply { if (id == null) remove(imdb) else put(imdb, id) }.toString()).apply()
+
+    /** [rules] with the title's profile laid over them. */
+    fun withProfile(rules: SeriesCore.Rules, imdb: String, anime: Boolean): SeriesCore.Rules = profileOf(imdb)?.let { ProfileCore.apply(it, rules, anime) } ?: rules
+
+    /** The subtitle languages to fetch for a title: those of the settings and of its profile. */
+    fun subtitleLangsFor(imdb: String?): List<String> =
+        (subtitleLangs.split(',', ' ') + imdb?.let(::profileOf)?.subs.orEmpty()).mapNotNull { OrganizerCore.languageCode(it) }.distinct()
+
     var watchLater: List<StremioCore.MetaPreview>
         get() = DiscoverCore.watchLaterFromJson(prefs.getString("watch_later", null))
         set(v) = prefs.edit().putString("watch_later", DiscoverCore.watchLaterToJson(v)).apply()

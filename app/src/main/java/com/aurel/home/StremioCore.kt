@@ -347,7 +347,9 @@ object StremioCore {
 
     data class Prefs(val choice: PickCore.Choice = PickCore.Choice(), val torrentOnly: Boolean = false, val taste: Taste = Taste(),
         /** Looking for a season of this many episodes: a torrent's whole size is then shared between them. */
-        val episodes: Int = 0) {
+        val episodes: Int = 0,
+        /** The languages of the title's profile ([ProfileCore]); null: any. */
+        val need: ProfileCore.Need? = null) {
         /** The size of the movie or of one episode. */
         fun size(s: Stream): Long? = if (episodes > 1 && s.fileIdx == null && s.seasonPack) s.sizeBytes?.div(episodes) else s.sizeBytes
 
@@ -357,7 +359,7 @@ object StremioCore {
             s.quality.source == "CAM" -> PickCore.Refusal.CAMERA
             choice.rank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.RESOLUTION
             choice.codecRank(s.quality) == Int.MAX_VALUE -> PickCore.Refusal.CODEC
-            else -> choice.size(s.quality).refusal(size(s)) ?: taste.refusal(s)
+            else -> need?.refusal(s) ?: choice.size(s.quality).refusal(size(s)) ?: taste.refusal(s)
         }
     }
 
@@ -372,6 +374,7 @@ object StremioCore {
             val place = if (fits) prefs.choice.rank(s.quality) else 0
             val codec = if (fits) prefs.choice.codecRank(s.quality) else 0
             val words = if (fits) prefs.taste.bonus(s) else 0
+            val subs = if (fits) prefs.need?.subs(s) ?: 0 else 0
             val group = if (fits) prefs.choice.groupRank(s) else 0
             val site = if (fits) prefs.choice.siteRank(s) else 0
             var score = 0
@@ -387,7 +390,7 @@ object StremioCore {
         fun thin(r: Ranked) = r.s.seeders != null && r.s.seeders <= maxOf(THIN, minOf(THIN_NEXT_TO_MANY, (most[r.place] ?: 0) / 4))
         return all.sortedWith(
             compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
-                .thenBy { it.place }.thenBy { if (thin(it)) 1 else 0 }.thenBy { it.codec }.thenByDescending { it.words }.thenBy { it.group }.thenBy { it.site }
+                .thenBy { it.place }.thenBy { if (thin(it)) 1 else 0 }.thenByDescending { it.subs }.thenBy { it.codec }.thenByDescending { it.words }.thenBy { it.group }.thenBy { it.site }
                 .thenByDescending { it.score }.thenByDescending { it.s.seeders ?: 0 }
         ).map { it.s }
     }

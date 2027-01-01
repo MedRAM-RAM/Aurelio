@@ -195,7 +195,7 @@ object PickCore {
 
     // --- why a release is not taken -----------------------------------------------------------------
 
-    enum class Refusal { FAKE, CAMERA, RESOLUTION, CODEC, SIZE, SMALL, HDR, DUBBED, WORD, SEEDERS, BLOCKED, WHOLE_SEASON, NOT_BETTER;
+    enum class Refusal { FAKE, CAMERA, AUDIO, SUBS, RESOLUTION, CODEC, SIZE, SMALL, HDR, DUBBED, WORD, SEEDERS, BLOCKED, WHOLE_SEASON, NOT_BETTER;
         val key get() = name.lowercase()
     }
 

@@ -109,12 +109,12 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val packs = r.query["packs"] == "1"
         val videoId = if (type == "series") StremioCore.videoId(id, r.query["season"]?.toIntOrNull() ?: 1, if (packs) 1 else r.query["episode"]?.toIntOrNull() ?: 1) else id
         val anime = engine.isAnime(type, id)
-        val rules = cfg.rules(type, anime).let { it.copy(packMinSeeders = it.minSeeders) }
+        val rules = (engine.tracker(type).rulesFor(id) ?: cfg.withProfile(cfg.rules(type, anime), id, anime)).let { it.copy(packMinSeeders = it.minSeeders) }
         val found = stremio.streams(type, videoId)
         val season = r.query["season"]?.toIntOrNull() ?: 1
         val whole = if (packs) SeriesCore.Season(season, engine.series.episodes(id, season)) else null
         val (fakes, real) = found.streams.partition { it.fake }
-        val ranked = StremioCore.rank(real, rules.prefs(whole)).filter { !packs || it.seasonPack }
+        var ranked = StremioCore.rank(real, rules.prefs(whole)).filter { !packs || it.seasonPack }
         fun usable(s: StremioCore.Stream) = s.torrent || s.url != null
         // The anime settings offer every group that has shown up.
         if (anime) {
@@ -123,9 +123,12 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             AnimeCore.remember(seen, ranked.mapNotNull { ReleaseViewCore.group(it, known) }).let { if (it != seen) cfg.animeGroups = it }
         }
         val why = ranked.associateWith { SeriesCore.refusal(it, rules, pack = whole) }
+        // After a search on its own found nothing as asked: the wanted sound first, then the best shared.
+        if (r.query["near"] == "1") ranked = ranked.sortedWith(compareByDescending<StremioCore.Stream> { why[it] == null }.thenByDescending { rules.need?.hasAudio(it) ?: true }.thenByDescending { it.seeders ?: 0 })
         return Response.json(JSONObject()
             .put("streams", JSONArray(ranked.take(if (r.query["all"] == "1") 300 else 80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
             .put("fakes", fakes.size).put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)
+            .put("profile", cfg.profileOf(id)?.name.orEmpty())
             .put("best", ranked.indexOfFirst { it.seeders != 0 && usable(it) && why[it] == null }))
     }
 

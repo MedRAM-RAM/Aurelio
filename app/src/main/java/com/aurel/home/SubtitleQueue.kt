@@ -38,7 +38,7 @@ class SubtitleQueue(private val cfg: Config, private val organizer: Organizer, p
         for (item in items) {
             val imdb = item.imdb ?: continue
             for ((key, file) in item.videos.entries.distinctBy { it.value }) {
-                if (organizer.missingSubtitles(file).isEmpty()) continue
+                if (organizer.missingSubtitles(file, imdb).isEmpty()) continue
                 want(file, item.type, if (key.isEmpty()) imdb else "$imdb:$key"); n++
             }
         }
