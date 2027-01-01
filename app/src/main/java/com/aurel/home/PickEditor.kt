@@ -19,7 +19,9 @@ import kotlin.math.abs
  */
 class PickEditor(private val design: MobileUi, private val movie: Boolean, private var choice: PickCore.Choice,
                  /** The settings around the choice (words, HDR, language), for the example. */
-                 private val rules: () -> SeriesCore.Rules, private val changed: (PickCore.Choice) -> Unit) {
+                 private val rules: () -> SeriesCore.Rules,
+                 /** The choice for anime shows: its own teams and sites, with [seen] ones from searches beside the known. */
+                 private val anime: Boolean = false, private val seen: List<String> = emptyList(), private val changed: (PickCore.Choice) -> Unit) {
     private val activity = design.activity
     private val p = design.p
     val view: LinearLayout = design.column()
@@ -40,8 +42,8 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         view.removeAllViews()
         summary()
         val presets = PickCore.Preset.values()
-        view.addView(design.segmented(listOf(R.string.pick_small, R.string.pick_balanced, R.string.pick_best).map { str(it) }, PickCore.presetOf(choice, movie)?.ordinal ?: -1) {
-            change(PickCore.preset(presets[it], movie))
+        view.addView(design.segmented(listOf(R.string.pick_small, R.string.pick_balanced, R.string.pick_best).map { str(it) }, PickCore.presetOf(choice, movie, anime)?.ordinal ?: -1) {
+            change(PickCore.preset(presets[it], movie, anime))
         }.view, design.lp(top = Space.LG))
 
         view.addView(design.header(str(R.string.pick_resolution), str(R.string.pick_resolution_body)))
@@ -54,12 +56,18 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         if (choice.codecs.isNotEmpty())
             view.addView(Ladder(PickCore.CODECS, choice.codecs, ::codec, { str(CODEC_BODY.getValue(it)) }) { change(choice.copy(codecs = it)) }, design.lp(top = Space.SM))
 
+        // Every team on the page itself, those taken first.
+        if (anime) {
+            view.addView(design.header(str(R.string.anime_teams), str(R.string.anime_teams_body)))
+            view.addView(Ladder((choice.groups + offeredGroups()).distinctBy(MediaNameCore::plain), choice.groups, { it }, ::teamBody, R.string.pick_others, canEmpty = true) { change(choice.copy(groups = it)) }, design.lp())
+        }
+
         val who = design.group(view, str(R.string.pick_who), str(R.string.pick_who_body))
         who.item(design.listRow(Icon.Star, str(R.string.pick_groups), str(R.string.pick_groups_body), value = names(choice.groups)) {
-            nameSheet(R.string.pick_groups, R.string.pick_groups_sheet, R.string.pick_group_add, PickCore.offeredGroups(movie), { choice.groups }, { GROUP_BODY[it]?.let { b -> str(b) } }) { change(choice.copy(groups = it)) }
+            nameSheet(R.string.pick_groups, R.string.pick_groups_sheet, R.string.pick_group_add, offeredGroups(), { choice.groups }, { if (anime) teamBody(it) else GROUP_BODY[it]?.let { b -> str(b) } }) { change(choice.copy(groups = it)) }
         }.view)
         who.item(design.listRow(Icon.Globe, str(R.string.pick_sites), str(R.string.pick_sites_body), value = names(choice.sites)) {
-            nameSheet(R.string.pick_sites, R.string.pick_sites_sheet, R.string.pick_site_add, PickCore.offeredSites(movie), { choice.sites }, { null }) { change(choice.copy(sites = it)) }
+            nameSheet(R.string.pick_sites, R.string.pick_sites_sheet, R.string.pick_site_add, if (anime) AnimeCore.SITES else PickCore.offeredSites(movie), { choice.sites }, { null }) { change(choice.copy(sites = it)) }
         }.view)
         sizes()
 
@@ -78,6 +86,13 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         }
         example()
     }
+
+    private fun offeredGroups() = if (anime) (AnimeCore.GROUPS.keys + seen).toList() else PickCore.offeredGroups(movie)
+
+    private fun teamBody(team: String) = str(when (AnimeCore.GROUPS[team]) {
+        AnimeCore.Kind.SIMULCAST -> R.string.anime_team_weekly; AnimeCore.Kind.MULTI_SUB -> R.string.anime_team_subs; AnimeCore.Kind.SMALL -> R.string.anime_team_small
+        AnimeCore.Kind.DUAL -> R.string.anime_team_dual; AnimeCore.Kind.DISC -> R.string.anime_team_disc; null -> R.string.anime_team_seen
+    })
 
     /** The whole choice in one line, and the rest of it under that. */
     private fun summary() {
@@ -157,7 +172,7 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
     private fun example() {
         view.addView(design.header(str(R.string.pick_example), str(if (movie) R.string.pick_example_movie else R.string.pick_example_show)))
         val r = rules().copy(choice = choice)
-        val ranked = StremioCore.rank(PickCore.examples(movie), r.prefs)
+        val ranked = StremioCore.rank(PickCore.examples(movie, anime), r.prefs)
         val list = design.column(); view.addView(list, design.lp())
         var place = 0
         for (s in ranked) {

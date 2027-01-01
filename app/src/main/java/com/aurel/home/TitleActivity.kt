@@ -395,6 +395,7 @@ class TitleActivity : MobileActivity() {
         season?.let { q["season"] = it.toString() }
         episode?.let { q["episode"] = it.toString() }
         if (pack) q["packs"] = "1"
+        q["all"] = "1"
         mediaCall("GET", "discover/streams", q) { r ->
             s.body.removeAllViews()
             r.onFailure { s.body.addView(design.text(it.text(), TypeStyle.BodyMedium, p.error)) }
@@ -427,9 +428,12 @@ class TitleActivity : MobileActivity() {
                 if (ok) take(st) else design.snackbar(getString(R.string.title_not_downloadable_body), long = true)
             }.view
         }
-        // First what the settings allow; the rest can still be picked by hand.
-        val (fits, others) = streams.indices.partition { streams[it].optBoolean("fits") }
-        if (fits.isNotEmpty()) design.group(s.body).let { g -> fits.forEach { g.item(row(it)) } }
-        if (others.isNotEmpty()) design.group(s.body, getString(R.string.title_streams_outside)).let { g -> others.forEach { g.item(row(it)) } }
+        if (streams.isEmpty()) return
+        ReleaseFilters(design, streams, s.body) { box, shown, ordered ->
+            // In the search's own order: first what the settings allow; the rest can still be picked by hand.
+            val (fits, others) = if (ordered) shown to emptyList() else shown.partition { streams[it].optBoolean("fits") }
+            if (fits.isNotEmpty()) design.group(box).let { g -> fits.forEach { g.item(row(it)) } }
+            if (others.isNotEmpty()) design.group(box, getString(R.string.title_streams_outside)).let { g -> others.forEach { g.item(row(it)) } }
+        }
     }
 }

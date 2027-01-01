@@ -169,7 +169,11 @@ object PickCore {
 
     enum class Preset { SMALL, BALANCED, BEST }
 
-    fun preset(p: Preset, movie: Boolean): Choice = when (p) {
+    /** With [anime], from those who release anime, whatever the choice takes otherwise. */
+    fun preset(p: Preset, movie: Boolean, anime: Boolean = false): Choice =
+        preset0(p, movie).let { if (anime) it.copy(groups = AnimeCore.DEFAULT_GROUPS, sites = AnimeCore.DEFAULT_SITES) else it }
+
+    private fun preset0(p: Preset, movie: Boolean): Choice = when (p) {
         Preset.SMALL -> Choice(listOf(720, 480, 0), listOf(HEVC, AV1, AVC, OTHER), if (movie) 360 else 120, usualGroups(movie), usualSites(movie),
             if (movie) mapOf(720 to Size(0, 900, 2048), 480 to Size(0, 700, 2048)) else mapOf(720 to Size(0, 300, 1024), 480 to Size(0, 200, 1024)), cutoff = 720)
         Preset.BALANCED -> Choice(groups = usualGroups(movie), sites = usualSites(movie))
@@ -179,7 +183,7 @@ object PickCore {
     private fun usualGroups(movie: Boolean) = if (movie) listOf("YTS", "PSA", "QxR") else listOf("MeGusta", "PSA", "ELiTE")
     private fun usualSites(movie: Boolean) = if (movie) listOf("YTS") else listOf("EZTV")
 
-    fun presetOf(c: Choice, movie: Boolean): Preset? = Preset.values().firstOrNull { preset(it, movie) == c }
+    fun presetOf(c: Choice, movie: Boolean, anime: Boolean = false): Preset? = Preset.values().firstOrNull { preset(it, movie, anime) == c }
 
     // --- changing a list --------------------------------------------------------------------------
 
@@ -218,10 +222,13 @@ object PickCore {
     // --- the example on the settings screen ----------------------------------------------------------
 
     /** Five releases as they typically come out, to show what a choice does with them. */
-    fun examples(movie: Boolean): List<StremioCore.Stream> = listOf(
+    fun examples(movie: Boolean, anime: Boolean = false): List<StremioCore.Stream> = (if (anime) listOf(
+        Triple("2160p.WEB-DL.x265-ToonsHub", 6.0, 2.6), Triple("1080p.BluRay.x265-Judas", 2.4, 0.5), Triple("1080p.WEB-DL.x264-SubsPlease", 5.0, 1.4),
+        Triple("1080p.WEB-DL.AV1-EMBER", 1.7, 0.4), Triple("720p.WEB-DL.x264-Erai", 2.0, 0.7),
+    ) else listOf(
         Triple("2160p.WEB-DL.HDR.x265-FLUX", 14.0, 5.5), Triple("1080p.WEB-DL.x264-NTb", 5.2, 2.4), Triple(if (movie) "1080p.WEBRip.x264-YTS" else "1080p.WEB.x265-MeGusta", 2.1, 0.5),
         Triple("1080p.WEB-DL.AV1", 1.7, 0.6), Triple("720p.WEBRip.x265-PSA", 0.9, 0.3),
-    ).mapIndexed { i, (name, film, episode) ->
+    )).mapIndexed { i, (name, film, episode) ->
         StremioCore.Stream("", "", name, "$i".repeat(40), 0, null, null, emptyList(), 50, ((if (movie) film else episode) * (1L shl 30)).toLong(), MediaNameCore.quality(name))
     }
 }

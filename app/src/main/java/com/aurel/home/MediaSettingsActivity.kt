@@ -79,14 +79,16 @@ class MediaSettingsActivity : MobileActivity() {
 
     // --- quality and search ----------------------------------------------------------------------
 
-    /** Movies and shows each have their choice of releases. */
+    /** Movies, shows and anime each have their choice of releases. */
     private var kind = "movie"
 
     private fun drawQuality() {
-        content.addView(design.segmented(listOf(getString(R.string.discover_movies), getString(R.string.discover_shows)), if (kind == "movie") 0 else 1) {
-            kind = if (it == 0) "movie" else "series"; draw()
+        val kinds = listOf("movie", "series", StremioCore.ANIME)
+        content.addView(design.segmented(listOf(R.string.discover_movies, R.string.discover_shows, R.string.discover_anime).map(::getString), kinds.indexOf(kind)) {
+            kind = kinds[it]; draw()
         }.view, design.lp(top = Space.SM))
-        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(kind) }) { cfg.setChoice(kind, it) }
+        val anime = kind == StremioCore.ANIME
+        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(if (anime) "series" else kind, anime) }, anime, if (anime) cfg.animeGroups else emptyList()) { cfg.setChoice(kind, it) }
         content.addView(e.view, design.lp())
         content.addView(design.button(getString(R.string.lib_suggest), ButtonKind.Tonal, Icon.Phone) { suggest() }, design.lp(-2, -2, top = Space.LG))
 
@@ -133,11 +135,12 @@ class MediaSettingsActivity : MobileActivity() {
             }
             return
         }
-        val own = t.optBoolean("own"); val choice = t.optJSONObject("pick")?.let { PickCore.parse(it, titleType == "movie") } ?: cfg.choice(titleType)
+        val own = t.optBoolean("own"); val choice = t.optJSONObject("pick")?.let { PickCore.parse(it, titleType == "movie") } ?: cfg.choice(if (t.optBoolean("anime")) StremioCore.ANIME else titleType)
         val g = design.group(content)
         (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
         g.switch(Icon.Tune, R.string.pick_own, R.string.pick_own_body, own) { on -> saveTitle(if (on) choice else null, redraw = true) }
-        if (own) content.addView(PickEditor(design, titleType == "movie", choice, { cfg.rules(titleType) }) { saveTitle(it, redraw = false) }.view, design.lp())
+        val anime = t.optBoolean("anime")
+        if (own) content.addView(PickEditor(design, titleType == "movie", choice, { cfg.rules(titleType, anime) }, anime, cfg.animeGroups) { saveTitle(it, redraw = false) }.view, design.lp())
     }
 
     /** Saved one after the other: the last change is the one that stays, also when the page is left at once. */

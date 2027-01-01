@@ -11,6 +11,9 @@ import java.util.Locale
  * [Stremio] does the network calls.
  */
 object StremioCore {
+    /** The catalog type of anime addons; what is in them are movies and shows. */
+    const val ANIME = "anime"
+
     data class Catalog(
         val type: String, val id: String, val name: String, val search: Boolean, val searchRequired: Boolean,
         /** Genre filter options, and whether one must be given. */
@@ -18,7 +21,7 @@ object StremioCore {
         /** Some other extra (not search, genre or skip) is required: the catalog can't be browsed plainly. */
         val otherRequired: Boolean = false,
     ) {
-        val browsable get() = (type == "movie" || type == "series") && !searchRequired && !otherRequired && (!genreRequired || genres.isNotEmpty())
+        val browsable get() = (type == "movie" || type == "series" || type == ANIME) && !searchRequired && !otherRequired && (!genreRequired || genres.isNotEmpty())
     }
 
     data class Resource(val name: String, val types: List<String>?, val idPrefixes: List<String>?)
@@ -92,7 +95,8 @@ object StremioCore {
                 val required = c.optJSONArray("extraRequired")?.strings().orEmpty()
                 val extras = extra?.let { e -> (0 until e.length()).map(e::getJSONObject) }.orEmpty()
                 val genre = extras.firstOrNull { it.optString("name") == "genre" }
-                val genreOptions = genre?.optJSONArray("options")?.strings().orEmpty()
+                // An anime list's adult genre is not offered.
+                val genreOptions = genre?.optJSONArray("options")?.strings().orEmpty().filter { c.optString("type") != ANIME || !it.equals("Hentai", true) }
                 val genreRequired = genre?.optBoolean("isRequired") == true || "genre" in required
                 val otherRequired = extras.any { it.optBoolean("isRequired") && it.optString("name") !in setOf("search", "genre", "skip") } ||
                     required.any { it !in setOf("search", "genre", "skip") }
@@ -127,7 +131,9 @@ object StremioCore {
                            /** Out of ten, as IMDb has it. */
                            val rating: Double? = null, val background: String? = null, val genres: List<String> = emptyList(), val tmdb: Int? = null,
                            /** On a shelf of what is new or comes next: the day, and which episode it is (or [ReleaseCore.CINEMA]). */
-                           val at: Long? = null, val part: String? = null) {
+                           val at: Long? = null, val part: String? = null,
+                           /** The IMDb id an addon with ids of its own gives beside them (see [AnimeCore.titles]). */
+                           val imdb: String? = null) {
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("description", description ?: JSONObject.NULL)
             .put("imdbRating", rating ?: JSONObject.NULL).put("background", background ?: JSONObject.NULL).put("genres", JSONArray(genres))
@@ -144,6 +150,8 @@ object StremioCore {
         /** Of a show: "Continuing", "Ended". */
         val status: String? = null,
     ) {
+        val anime get() = AnimeCore.isAnime(genres, country)
+
         fun json(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name)
             .put("year", year ?: JSONObject.NULL).put("poster", poster ?: JSONObject.NULL).put("background", background ?: JSONObject.NULL)
             .put("description", description ?: JSONObject.NULL).put("genres", JSONArray(genres)).put("runtime", runtime ?: JSONObject.NULL)
@@ -170,7 +178,7 @@ object StremioCore {
             MetaPreview(id, m.optString("type"), m.optString("name"), year(m), httpsOrNull(m.optString("poster")), m.text("description"),
                 m.optString("imdbRating").toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }, httpsOrNull(m.optString("background")),
                 (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty(), m.optInt("moviedb_id").takeIf { it > 0 },
-                m.optLong("at").takeIf { it > 0 }, m.text("part"))
+                m.optLong("at").takeIf { it > 0 }, m.text("part"), m.text("imdb_id"))
         }
     }.orEmpty()
 

@@ -107,6 +107,7 @@ object MediaNameCore {
         return if (BATCH.containsMatchIn(name)) Pack(seasons) else null
     }
 
+    private val HYPHENATED = Regex("""(?<=-)[\p{L}\p{N}]+-[\p{L}\p{N}]+$""")
     private val BRACKETS = Regex("""[\[(]([^\[\]()]{2,20})[\])]""")
 
     /** A group's name as it is compared: letters and digits only. */
@@ -121,6 +122,8 @@ object MediaNameCore {
         val bare = BRACKETS.replace(stem, " ").trim()
         val out = BRACKETS.findAll(stem).mapTo(LinkedHashSet()) { plain(it.groupValues[1]) }
         out += plain(bare.substringAfterLast('-', "").trim().substringBefore(' '))
+        // "-Erai-raws", "-Tsundere-Raws": the name has a dash of its own.
+        HYPHENATED.find(bare)?.let { out += plain(it.value) }
         out += plain(bare.substringAfterLast(' ').substringAfterLast('.'))
         return out.filterTo(LinkedHashSet()) { it.length >= 2 }
     }

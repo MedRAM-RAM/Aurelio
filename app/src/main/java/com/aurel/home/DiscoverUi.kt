@@ -126,8 +126,8 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
     fun shelfName(s: DiscoverCore.Shelf) = s.genre?.takeIf { !s.genreRequired }?.let(::genreName) ?: (catalogName(s.name) + if (s.genreRequired) s.genre?.let { " · " + genreName(it) }.orEmpty() else "")
 
     private fun catalogName(name: String) = when (name.lowercase()) {
-        "popular", "top" -> R.string.cat_popular; "new" -> R.string.cat_new; "featured" -> R.string.cat_featured
-        "trending on trakt" -> R.string.cat_trending; "coming soon" -> R.string.cat_soon; "recommended for you" -> R.string.cat_recommended;
+        "popular", "top", "kitsu most popular" -> R.string.cat_popular; "new" -> R.string.cat_new; "featured" -> R.string.cat_featured
+        "trending on trakt" -> R.string.cat_trending; "kitsu trending" -> R.string.cat_anime_trending; "kitsu top airing" -> R.string.cat_airing; "kitsu highest rated" -> R.string.cat_rated; "coming soon" -> R.string.cat_soon; "recommended for you" -> R.string.cat_recommended;
         "new digital releases" -> R.string.cat_digital; "new episodes" -> R.string.cat_episodes; else -> null
     }?.let(screen::getString) ?: name
 

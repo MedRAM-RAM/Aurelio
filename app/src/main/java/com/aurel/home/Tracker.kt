@@ -66,7 +66,7 @@ abstract class Tracker(
 
     /** The settings, with the title's own choice of releases when it has one. */
     protected fun rules(t: JSONObject): SeriesCore.Rules {
-        val r = cfg.rules(type)
+        val r = cfg.rules(type, t.optBoolean("anime"))
         return ownChoice(t, r.choice)?.let { r.copy(choice = it) } ?: r
     }
 

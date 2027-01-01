@@ -57,7 +57,7 @@ class Stremio(private val paths: Paths) {
 
     /**
      * Stremio's own Cinemeta (titles) and OpenSubtitles (subtitles), and Torrentio (releases) as it comes, with nothing filtered:
-     * the user's settings decide here what is taken; and Streaming Catalogs (what each service shows). Each is added once; one that can't be reached is tried again later.
+     * the user's settings decide here what is taken; Streaming Catalogs (what each service shows) and Anime Kitsu (anime). Each is added once; one that can't be reached is tried again later.
      */
     fun ensureDefaults() = synchronized(seeded) {
         val offered = if (seeded.exists()) seeded.readLines().filter { it.isNotBlank() }.ifEmpty { DEFAULTS.take(2) } else emptyList()
@@ -121,15 +121,25 @@ class Stremio(private val paths: Paths) {
 
     /** Searches every catalog that takes a search, movies and series, in parallel. Throws when none could be reached. */
     fun search(query: String, type: String?): List<StremioCore.MetaPreview> {
-        val jobs = active().flatMap { a ->
-            a.manifest.searchCatalogs.filter { type == null || it.type == type }.filter { it.type == "movie" || it.type == "series" }
-                .map { c -> Callable { ask(a, "catalog", c.type, c.id, mapOf("search" to query), keepMs = 10 * 60_000) { StremioCore.parseMetas(it) }.map { it.copy(type = it.type.ifEmpty { c.type }) } } }
+        val asked = active().flatMap { a ->
+            a.manifest.searchCatalogs.filter { it.type == StremioCore.ANIME || (it.type == "movie" || it.type == "series") && (type == null || it.type == type) }.map { a to it }
+        }
+        val byJapaneseName = asked.indices.filter { asked[it].second.type == StremioCore.ANIME }.toSet()
+        val jobs = asked.map { (a, c) ->
+            Callable {
+                val found = ask(a, "catalog", c.type, c.id, mapOf("search" to query), keepMs = 10 * 60_000) { StremioCore.parseMetas(it) }
+                // Anime is found by its Japanese names there.
+                if (c.type == StremioCore.ANIME) AnimeCore.titles(found).filter { type == null || it.type == type } else found.map { it.copy(type = it.type.ifEmpty { c.type }) }
+            }
         }
         // A slow addon does not hold up the others: after four seconds what is there is shown.
         val results = pool.all(jobs, 12_000, softMs = 4_000) { r -> r.sumOf { it.size } >= 10 }
         if (results.isNotEmpty() && results.all { it.isFailure }) results.first().getOrThrow()
-        // Several addons often return the same titles: keep the first (the user's order).
-        return results.flatMap { it.getOrDefault(emptyList()) }.distinctBy { it.type + ":" + it.id }.take(60)
+        // Several addons often return the same titles: keep the first (the user's order). The anime list's finds are added
+        // to the others', not cut off behind them.
+        val (anime, others) = results.indices.partition { it in byJapaneseName }
+        fun found(of: List<Int>, most: Int) = of.flatMap { results[it].getOrDefault(emptyList()) }.distinctBy { it.type + ":" + it.id }.take(most)
+        return (found(others, 60) + found(anime, 20)).distinctBy { it.type + ":" + it.id }
     }
 
     data class CatalogRef(val addon: String, val url: String, val catalog: StremioCore.Catalog) {
@@ -141,12 +151,16 @@ class Stremio(private val paths: Paths) {
     fun catalogs(): List<CatalogRef> = active().flatMap { a -> a.manifest.catalogs.filter { it.browsable }.map { CatalogRef(a.manifest.name, a.url, it) } }
 
     /** One page (about 100 titles) of a catalog, from [skip]. */
-    fun browse(addonUrl: String, type: String, id: String, skip: Int, genre: String?): List<StremioCore.MetaPreview> {
+    fun browse(addonUrl: String, type: String, id: String, skip: Int, genre: String?): List<StremioCore.MetaPreview> = page(addonUrl, type, id, skip, genre).first
+
+    /** [browse] with how many entries the addon sent: where its next page starts. */
+    fun page(addonUrl: String, type: String, id: String, skip: Int, genre: String?): Pair<List<StremioCore.MetaPreview>, Int> {
         val a = active().firstOrNull { it.url == addonUrl } ?: throw Told(R.string.err_addon_off)
         val extra = linkedMapOf<String, String>()
         if (!genre.isNullOrEmpty()) extra["genre"] = genre
         if (skip > 0) extra["skip"] = skip.toString()
-        return ask(a, "catalog", type, id, extra, keepMs = 30 * 60_000) { StremioCore.parseMetas(it) }.map { it.copy(type = it.type.ifEmpty { type }) }
+        val found = ask(a, "catalog", type, id, extra, keepMs = 30 * 60_000) { StremioCore.parseMetas(it) }
+        return (if (type == StremioCore.ANIME) AnimeCore.titles(found) else found.map { it.copy(type = it.type.ifEmpty { type }) }) to found.size
     }
 
     /** One page of a list, for [gather]. */
@@ -244,7 +258,9 @@ class Stremio(private val paths: Paths) {
 
         val DEFAULTS = listOf("https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io", "https://torrentio.strem.fun",
             // What each streaming service shows now: the lists of Discover beside Cinemeta's.
-            "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club")
+            "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club",
+            // Lists of anime, and a search that knows the Japanese names.
+            "https://anime-kitsu.strem.fun")
 
         fun getJson(url: String, timeoutMs: Int = 12_000, cache: Boolean = false): JSONObject = JSONObject(String(get(url, timeoutMs, 4 shl 20, cache), Charsets.UTF_8))
 
