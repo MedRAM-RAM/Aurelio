@@ -137,7 +137,7 @@ class FadeScroll(ctx: Context) : ScrollView(ctx) {
 
     init { isFillViewport = true; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = false }
 
-    fun edges(top: View, bottom: View) { above = top; under = bottom }
+    fun edges(top: View, bottom: View?) { above = top; under = bottom }
 
     fun onScroll(f: (Int) -> Unit) { listeners += f }
     fun offScroll(f: (Int) -> Unit) { listeners -= f }

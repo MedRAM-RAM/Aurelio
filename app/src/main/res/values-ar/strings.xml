@@ -658,9 +658,6 @@
     <string name="lib_suggest">اقترح ما يناسب هذا الهاتف</string>
     <string name="lib_suggest_result">حتى %1$s، و%2$s لكل تنزيل.</string>
     <string name="lib_suggest_apply">طبّق</string>
-    <string name="feedback_idea">اقترح فكرة</string>
-    <string name="feedback_problem">أبلغ عن مشكلة</string>
-    <string name="feedback_body">يفتح صفحة في GitHub وفيها طراز هاتفك وإصدار التطبيق. تقرؤها ثم ترسلها أنت.</string>
     <string name="discover_saved_search">ابحث في المحفوظات</string>
     <string name="dl_paste_empty">لا يوجد نص للصقه</string>
     <string name="backup_bad_file">تعذّرت قراءة النسخة الاحتياطية. الحد الأقصى 16 ميغابايت.</string>
@@ -1191,4 +1188,17 @@
     <string name="dates_title">تواريخ الإصدار الرقمي</string>
     <string name="dates_body">من القائمة العامة التي يعتمدها Radarr. عند الإيقاف يُعدّ الفيلم صادرًا بعد 90 يومًا من عرضه في السينما.</string>
     <string name="lib_follow_more">متابعة ما في المكتبة</string>
+    <string name="feedback_share">شاركنا رأيك</string>
+    <string name="feedback_idea">اقتراح</string>
+    <string name="feedback_problem">مشكلة</string>
+    <string name="feedback_message">رسالتك</string>
+    <string name="feedback_body">تُرسل إلى مطوّر Aurelio مع طراز هاتفك وإصدار التطبيق. لا ملفات ولا عناوين أعمال ولا مفاتيح.</string>
+    <string name="feedback_send">إرسال</string>
+    <string name="feedback_short">اكتب 10 أحرف على الأقل.</string>
+    <string name="feedback_sending">جارٍ الإرسال…</string>
+    <string name="feedback_sent">وصلت رسالتك. شكرًا لك.</string>
+    <string name="feedback_limit">رسائل كثيرة اليوم. حاول غدًا.</string>
+    <string name="feedback_failed">لم تُرسل. تحقق من الإنترنت وحاول مرة أخرى.</string>
+    <string name="settings_stats">إحصاءات مجهولة</string>
+    <string name="settings_stats_body">طراز الهاتف وإصدار التطبيق والميزات المفعّلة. لا عناوين أعمال ولا ملفات ولا عناوين شبكة.</string>
 </resources>

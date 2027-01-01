@@ -89,6 +89,7 @@ open class MobileActivity : Activity() {
         made = style()
         Motion.allowed = cfg.motion
         Stremio.keepCopies(this)
+        Usage.start(this)
         val dark = Palette.isDark(this, cfg)
         setTheme(when { mainTab != null -> if (dark) R.style.AppTheme else R.style.AppTheme_Light; dark -> R.style.AppTheme_Page; else -> R.style.AppTheme_Light_Page })
         super.onCreate(savedInstanceState)

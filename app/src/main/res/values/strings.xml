@@ -645,9 +645,6 @@
     <string name="lib_suggest">Suggest for this phone</string>
     <string name="lib_suggest_result">Up to %1$s, and %2$s per download.</string>
     <string name="lib_suggest_apply">Apply</string>
-    <string name="feedback_idea">Suggest an idea</string>
-    <string name="feedback_problem">Report a problem</string>
-    <string name="feedback_body">Opens a GitHub page with your phone model and app version filled in. You read it and send it.</string>
     <string name="discover_saved_search">Search Watch later</string>
     <string name="dl_paste_empty">No text to paste</string>
     <string name="backup_bad_file">Could not read the backup. The maximum size is 16 MB.</string>
@@ -1122,4 +1119,18 @@
     <string name="dates_title">Digital release dates</string>
     <string name="dates_body">From the public list Radarr uses. When off, a movie counts as out 90 days after cinemas.</string>
     <string name="lib_follow_more">Follow what is in the library</string>
+    <string name="feedback_share">Share your opinion</string>
+    <string name="feedback_kofi" translatable="false">Ko-fi</string>
+    <string name="feedback_idea">Suggestion</string>
+    <string name="feedback_problem">Problem</string>
+    <string name="feedback_message">Your message</string>
+    <string name="feedback_body">Sent to Aurelio\'s developer with your phone model and app version. No files, titles or keys.</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_short">Write at least 10 characters.</string>
+    <string name="feedback_sending">Sending…</string>
+    <string name="feedback_sent">Sent. Thank you.</string>
+    <string name="feedback_limit">Too many messages today. Try again tomorrow.</string>
+    <string name="feedback_failed">Not sent. Check the internet and try again.</string>
+    <string name="settings_stats">Anonymous statistics</string>
+    <string name="settings_stats_body">Phone model, app version and which features are on. Never titles, files or addresses.</string>
 </resources>

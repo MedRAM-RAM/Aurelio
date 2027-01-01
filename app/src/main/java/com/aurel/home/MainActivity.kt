@@ -26,7 +26,6 @@ class MainActivity : MobileActivity() {
     private lateinit var number: RollingText
     private lateinit var label: TextView
     private lateinit var rates: TextView
-    private lateinit var toggle: UiButton
 
     private lateinit var trouble: MobileUi.Banner
     private lateinit var heat: MobileUi.Banner
@@ -120,9 +119,7 @@ class MainActivity : MobileActivity() {
         val size = design.dp(264)
         block.addView(dial, design.lp(size, size, top = Space.SM))
         rates = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_LTR; fontFeatureSettings = "tnum" }
-        block.addView(rates, design.lp(top = Space.SM))
-        toggle = design.button(getString(R.string.home_start_server), ButtonKind.Filled, Icon.Power, large = true) { onToggle() }
-        block.addView(toggle, design.lp(top = Space.LG, bottom = Space.LG))
+        block.addView(rates, design.lp(top = Space.SM, bottom = Space.LG))
         return block
     }
 
@@ -141,11 +138,6 @@ class MainActivity : MobileActivity() {
         if (problem != null) trouble.set(Tone.Warning, Icon.Warning, getString(R.string.home_needs_attention), problem)
         trouble.view.setVisibleIfChanged(problem != null)
 
-        val title = getString(if (active) R.string.home_stop_server else R.string.home_start_server)
-        if (toggle.text.toString() != title) {
-            toggle.text = title; toggle.icon = if (active) Icon.Stop else Icon.Power
-            toggle.paint(if (active) ButtonKind.Tonal else ButtonKind.Filled)
-        }
         drawDial(on, active)
     }
 
@@ -186,16 +178,11 @@ class MainActivity : MobileActivity() {
         if (r != null) rates.contentDescription = getString(R.string.home_network_spoken, speedLabel(r.first), speedLabel(r.second))
     }
 
+    /** Starting needs no button here: the dial starts a stopped server. Stopping lives at the top of Settings. */
     private fun onToggle() {
-        if (ServerService.active) {
-            design.confirm(getString(R.string.home_stop_title), getString(R.string.home_stop_body), getString(R.string.home_stop_server), destructive = true) {
-                ServerService.stop(this); design.haptic(toggle, Haptic.Confirm)
-                ui.postDelayed(::refresh, 300)
-            }
-        } else {
-            design.haptic(toggle, Haptic.Confirm)
-            ServerService.start(this); ui.postDelayed(::refresh, 300)
-        }
+        if (ServerService.active) return
+        design.haptic(dial, Haptic.Confirm)
+        ServerService.start(this); ui.postDelayed(::refresh, 300)
     }
 
     // --- what goes on -----------------------------------------------------------------------------

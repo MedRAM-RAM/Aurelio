@@ -21,7 +21,9 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - Latin values in a line of text go through `sizeLabel`, `speedLabel` or `ltr`, or Arabic turns them round.
 - Scrolling stays light: long lists go through `Wall` (only the rows near the screen have views), lights rest while a finger moves (`Drift.rest`), and an
   answer that changed nothing draws nothing again.
-- No telemetry; only contact services the user installed, the addons the app comes with and those the user added.
+- One report of anonymous usage numbers (`Usage`, switch in Settings; `FeedbackCore.usage` is all it sends: no titles, files, addresses or keys) and
+  the suggestions or problems the user writes, both to the stats worker in Aurel-Dashboard (`app: "aurelio"`). Beyond that only contact services the
+  user installed, the addons the app comes with and those the user added.
   Three opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`), the weekly tracker list from GitHub
   (`TrackersCore.LIST_URL`), and the release dates of movies (`ReleaseDates`: api.radarr.video, the public list Radarr reads; no Radarr, account or key).
 
