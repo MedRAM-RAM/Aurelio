@@ -17,7 +17,7 @@ Read AGENTS.md first.
 - **Release notes = only this release's app changes**, in English only, in `RELEASE_NOTES.md` as
   `What's new in <version>`; add the same to `CHANGELOG.md`. Never include site, deployment or admin changes.
 - After pushing, wait for the run, check it succeeded and give the user
-  https://github.com/MedRAM-RAM/YtsTor/releases and the APK size. Never offer a CI artifact as the way to get the app.
+  https://github.com/MedRAM-RAM/Aurelio/releases and the APK size. Never offer a CI artifact as the way to get the app.
 - While an update downloads, the app shows that it is downloading.
 
 ## Security and CI

@@ -60,6 +60,8 @@ class UpdaterTest {
         assertTrue(Updater.newer("1.1.01", "1.1.0"))
         assertTrue(Updater.newer("1.1.02", "1.1.01"))
         assertTrue(Updater.newer("1.1.1", "1.1.02"))
+        // The stable after the 1.1.3x betas.
+        assertTrue(Updater.newer("1.1.4", "1.1.37"))
         assertFalse(Updater.newer("1.1.01", "1.1.1"))
     }
 

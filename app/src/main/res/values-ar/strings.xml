@@ -673,6 +673,7 @@
     <string name="err_nothing_fits">وُجد %1$d مصدر ولا يناسب أي منها إعدادات الجودة. اختر بنفسك أو غيّر الحدود من الإعدادات</string>
     <string name="err_no_subtitle_langs">اختر لغات الترجمة من الإعدادات أولاً</string>
     <string name="err_not_in_library">هذا العنوان ليس في المكتبة</string>
+    <string name="err_aurel_server_files">هذه الملفات تابعة لـ Aurel Server. احذفها أو أعد تسميتها من هناك.</string>
     <string name="err_offline">لا يوجد اتصال بالإنترنت</string>
     <string name="err_no_meta">لا توجد إضافة تعرف هذا العنوان</string>
     <string name="err_organizing">الترتيب جارٍ بالفعل</string>

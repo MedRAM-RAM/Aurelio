@@ -660,6 +660,7 @@
     <string name="err_nothing_fits">%1$d sources found, but none fits your quality settings. Choose one yourself, or change the limits in Settings</string>
     <string name="err_no_subtitle_langs">Choose the subtitle languages in Settings first</string>
     <string name="err_not_in_library">This title is not in the library</string>
+    <string name="err_aurel_server_files">These files belong to Aurel Server. Delete or rename them there.</string>
     <string name="err_offline">No internet connection</string>
     <string name="err_no_meta">No addon knows this title</string>
     <string name="err_organizing">Already organizing</string>

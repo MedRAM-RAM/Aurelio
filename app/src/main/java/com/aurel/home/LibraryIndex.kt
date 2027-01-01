@@ -38,9 +38,9 @@ object LibraryIndex {
     }
 
     /** Every title on disk, newest first; [keys] can remember what [episodeKeys] said about a file. */
-    fun scan(movies: File, shows: File, keys: (File) -> List<String> = ::episodeKeys): List<Item> {
+    fun scan(movies: File?, shows: File?, keys: (File) -> List<String> = ::episodeKeys): List<Item> {
         fun videos(d: File) = d.listFiles { f -> !f.name.startsWith(".") && MediaNameCore.isVideo(f.name) && f.isFile }.orEmpty()
-        fun titles(top: File) = top.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty()
+        fun titles(top: File?) = top?.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty()
         val out = mutableListOf<Item>()
         for (d in titles(movies)) {
             val video = videos(d).maxByOrNull { it.length() } ?: continue
@@ -59,15 +59,18 @@ object LibraryIndex {
 
     /**
      * Folders that turned out to be the same show become one. It keeps the id of its oldest folder, the one
-     * that was watched from; an episode in two folders is taken from the first.
+     * that was watched from; an episode in two folders is taken from the first. A movie two folders hold is
+     * listed once, the first of them.
      */
     fun merge(items: List<Item>): List<Item> {
-        val shows = items.filter { it.type == "series" && it.imdb != null }.groupBy { it.imdb }.filterValues { it.size > 1 }
-        if (shows.isEmpty()) return items
-        val done = HashSet<String?>()
+        fun key(i: Item) = i.type + ":" + (i.imdb ?: i.id)
+        val same = items.groupBy(::key).filterValues { it.size > 1 }
+        if (same.isEmpty()) return items
+        val done = HashSet<String>()
         return items.mapNotNull { i ->
-            val all = shows[i.imdb]?.takeIf { i.type == "series" } ?: return@mapNotNull i
-            if (!done.add(i.imdb)) return@mapNotNull null
+            val all = same[key(i)] ?: return@mapNotNull i
+            if (!done.add(key(i))) return@mapNotNull null
+            if (i.type != "series") return@mapNotNull i
             val old = all.sortedWith(compareBy({ s -> s.videos.values.minOf { it.lastModified() } }, { it.folder.name }))
             val videos = LinkedHashMap<String, File>()
             for (s in old) for ((k, f) in s.videos) videos.putIfAbsent(k, f)

@@ -18,6 +18,8 @@ import java.util.concurrent.Executors
  * @param found where what was looked up is remembered; misses are tried again after a week.
  */
 class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = null,
+              /** Movies and shows folders of another server on this phone ([AurelServerCore]), read only. */
+              private val others: (MediaDirs) -> List<Pair<File?, File?>> = { emptyList() },
               private val identify: ((type: String, name: String, year: Int?) -> Triple<String, String, Int?>?)? = null) {
     private val lookups = Executors.newSingleThreadExecutor { r -> Thread(r, "identify").apply { isDaemon = true } }
     private val asked = ConcurrentHashMap.newKeySet<String>()
@@ -33,9 +35,25 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
         return synchronized(this) {
             cache?.takeIf { System.currentTimeMillis() - it.first < maxAgeMs && it.second == d }?.third ?: run {
                 val at = System.currentTimeMillis()
-                LibraryIndex.scan(d.movies, d.shows) { f -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }.let(::named).let(LibraryIndex::merge).also { cache = Triple(at, d, it) }
+                val keys = { f: File -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }
+                // Aurelio's own first: of a movie both have, its own copy is the one listed.
+                val found = LibraryIndex.scan(d.movies, d.shows, keys) + others(d).flatMap { (movies, shows) -> LibraryIndex.scan(movies, shows, keys) }
+                found.let(::named).let(LibraryIndex::merge).sortedByDescending { it.added }.also { cache = Triple(at, d, it) }
             }
         }
+    }
+
+    /** The folders of [others] as they are now. */
+    fun otherFolders(): List<File> = others(dirs()).flatMap { listOfNotNull(it.first, it.second) }
+
+    /** Throws when the title, or the part of it named, has files that belong to the other server. */
+    fun requireOwn(item: LibraryIndex.Item, season: Int? = null, episode: Int? = null) {
+        val d = dirs()
+        val own = listOf(d.movies, d.shows).map { it.absoluteFile.normalize() }
+        val folders = if (season == null) listOf(item.folder) + item.more else item.videos.filterKeys { k ->
+            k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode")
+        }.values.map { f -> generateSequence(f.absoluteFile.normalize().parentFile) { it.parentFile }.firstOrNull { it.parentFile in own } ?: f }
+        if (folders.any { it.absoluteFile.normalize().parentFile !in own }) throw Told(R.string.err_aurel_server_files)
     }
 
     private fun named(items: List<LibraryIndex.Item>): List<LibraryIndex.Item> {
@@ -71,6 +89,7 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
 
     /** Deletes a movie or a show, or one season or episode of it, with the subtitles beside each video. Returns the bytes freed. */
     fun delete(item: LibraryIndex.Item, season: Int? = null, episode: Int? = null): Long {
+        requireOwn(item, season, episode)
         val d = dirs(); val top = if (item.type == "series") d.shows else d.movies
         val folders = listOf(item.folder) + item.more
         for (f in folders) if (f.parentFile?.absoluteFile?.normalize() != top.absoluteFile.normalize()) throw IOException("Not a library folder: ${f.path}")
@@ -96,6 +115,7 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
 
     /** Gives a title's folder the name of what it really is, which is what Jellyfin goes by. Returns the new folder. */
     fun rename(item: LibraryIndex.Item, id: OrganizerCore.Identity): File {
+        requireOwn(item)
         val to = File(item.folder.parentFile, OrganizerCore.folderName(id))
         if (to == item.folder) return to
         if (to.exists()) throw Told(R.string.err_in_library, to.name)

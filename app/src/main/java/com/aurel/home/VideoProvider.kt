@@ -24,7 +24,7 @@ class VideoProvider : ContentProvider() {
     private fun file(uri: Uri): File {
         val f = File(uri.path.orEmpty()).canonicalFile
         val dirs = MediaHost.dirs(context!!)
-        val inside = listOf(dirs.movies, dirs.shows).any { f.startsWith(it.canonicalFile) }
+        val inside = (listOf(dirs.movies, dirs.shows) + MediaHost.engine(context!!).library.otherFolders()).any { f.startsWith(it.canonicalFile) }
         if (!inside || !f.isFile || !(MediaNameCore.isVideo(f.name) || MediaNameCore.isSubtitle(f.name))) throw FileNotFoundException(uri.lastPathSegment)
         return f
     }
