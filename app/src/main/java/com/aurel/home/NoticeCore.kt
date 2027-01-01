@@ -7,7 +7,7 @@ object NoticeCore {
     /** What the user switches on and off. */
     enum class Group { DOWNLOADS, PROBLEMS, SEARCHES, CLEANUP; val key get() = "notice_${name.lowercase()}" }
     enum class Kind(val group: Group) {
-        DOWNLOADED(Group.DOWNLOADS), FILED(Group.DOWNLOADS), FAILED(Group.PROBLEMS), REVIEW(Group.PROBLEMS), SOUND(Group.PROBLEMS), SPACE(Group.PROBLEMS), ERROR(Group.PROBLEMS),
+        DOWNLOADED(Group.DOWNLOADS), FILED(Group.DOWNLOADS), AHEAD(Group.DOWNLOADS), FAILED(Group.PROBLEMS), REVIEW(Group.PROBLEMS), SOUND(Group.PROBLEMS), SPACE(Group.PROBLEMS), ERROR(Group.PROBLEMS),
         NOFIT(Group.SEARCHES), CLEANED(Group.CLEANUP);
         val key get() = name.lowercase()
 
@@ -22,7 +22,7 @@ object NoticeCore {
     /** [items] (oldest first) with [entry] at the end; null when it was said a short while ago. */
     fun add(items: List<JSONObject>, entry: JSONObject): List<JSONObject>? {
         val key = entry.optString("key"); val at = entry.optLong("at")
-        val wait = if (entry.optString("kind") == Kind.NOFIT.key) NOFIT_AGAIN else SOON
+        val wait = if (entry.optString("kind") in listOf(Kind.NOFIT.key, Kind.AHEAD.key)) NOFIT_AGAIN else SOON
         if (items.any { it.optString("key") == key && at - it.optLong("at") in 0 until wait }) return null
         return (items.filter { it.optString("key") != key } + entry).takeLast(KEEP)
     }

@@ -49,6 +49,7 @@ class TitleActivity : MobileActivity() {
         type = intent.getStringExtra("type").orEmpty(); id = intent.getStringExtra("id").orEmpty()
         name = intent.getStringExtra("name").orEmpty(); year = intent.getIntExtra("year", 0); poster = intent.getStringExtra("poster").orEmpty().ifEmpty { if (known) LibraryIndex.poster(id) else "" }
         season = savedInstanceState?.getInt("season", -1) ?: -1
+        playing = savedInstanceState?.getString("playing")?.let(::JSONObject)
         showNear = savedInstanceState == null && intent.getBooleanExtra("pick", false)
         val page = design.page(null, name, back = true)
         head = design.column(); page.addView(head)
@@ -57,7 +58,7 @@ class TitleActivity : MobileActivity() {
         loadMeta()
     }
 
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("season", season) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("season", season); playing?.let { out.putString("playing", it.toString()) } }
     override fun onResumeUnlocked() = refresh()
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); super.onDestroy() }
 
@@ -274,6 +275,7 @@ class TitleActivity : MobileActivity() {
             val g = monitorGroup(t, listOfNotNull(summary, next).joinToString("\n"))
             g.item(design.listRow(Icon.Search, getString(R.string.series_search_missing), getString(R.string.series_search_missing_body), Trailing.None) { searchNow(null, null) }.view)
             monitorEnd(g, t)
+            t.optJSONObject("ahead")?.let(::drawAhead)
         }
         val files = owned!!.objects("files").flatMap { f -> f.strings("keys").map { it to f } }.toMap()
         // Without the addons' list, the episodes are the ones in the library.
@@ -294,6 +296,19 @@ class TitleActivity : MobileActivity() {
         drawSeason(videos.filter { it.optInt("season") == season }.sortedBy { it.optInt("episode") }, files)
     }
 
+    /** A show that comes a few episodes at a time: why, how it stands, and all of it at once after all. */
+    private fun drawAhead(a: JSONObject) {
+        val waiting = a.optInt("waiting"); val size = a.optLong("size")
+        val now = listOfNotNull(getString(R.string.ahead_ready, a.optInt("ready")), a.optInt("coming").takeIf { it > 0 }?.let { getString(R.string.ahead_coming, it) },
+            waiting.takeIf { it > 0 }?.let { getString(R.string.ahead_waiting, it) }).joinToString(" · ")
+        val g = design.group(parts, getString(R.string.ahead_title), now)
+        (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+        g.item(design.listRow(Icon.Info, aheadWhy(AheadCore.Why.of(a.optString("why")), a.optLong("bytes"), -1), getString(R.string.ahead_how), Trailing.None).view)
+        if (waiting > 0) g.item(design.listRow(Icon.Download, getString(R.string.ahead_all), if (size > 0) getString(R.string.ahead_all_size, sizeLabel(size * waiting)) else null, Trailing.None) {
+            design.confirm(getString(R.string.ahead_all), getString(R.string.ahead_all_body), getString(R.string.ahead_all_do)) { post("series/ahead", body().put("whole", true)) }
+        }.view)
+    }
+
     private fun seasonName(n: Int) = if (n == 0) getString(R.string.title_specials) else getString(R.string.title_season, n)
 
     private fun drawSeason(eps: List<JSONObject>, files: Map<String, JSONObject>) {
@@ -312,9 +327,11 @@ class TitleActivity : MobileActivity() {
             val n = e.optInt("episode"); val state = states["$season:$n"]; val file = files["$season:$n"]
             val st = state?.optString("status") ?: if (file != null) "have" else null
             val title = e.words("title") ?: file?.optString("name") ?: getString(R.string.title_episode, n)
-            val why = if (st == "wanted") state?.takeIf { it.text("last") != null }?.let(::whyText) else null
+            val seen = file != null && "$season:$n" in file.strings("watched")
+            val later = state?.optBoolean("later") == true
+            val why = if (seen) getString(R.string.ep_watched) else if (st == "wanted") state?.takeIf { later || it.text("last") != null }?.let(::whyText) else null
             val detail = listOfNotNull(e.words("released")?.let { SeriesCore.parseReleased(it) }?.let(::utcDay), why, file?.optString("quality")?.ifEmpty { null }).joinToString(" · ")
-            val row = design.listRow(statusIcon(st), "$n · $title", detail.ifEmpty { null }, Trailing.None, value = if (isTracked && st != null && file == null) statusText(st) else null) { episodeSheet(season, n, st, state?.optBoolean("monitored") == true, file) }
+            val row = design.listRow(if (later) Icon.Clock else statusIcon(st), "$n · $title", detail.ifEmpty { null }, Trailing.None, value = if (later) getString(R.string.ahead_later_short) else if (isTracked && st != null && file == null) statusText(st) else null) { episodeSheet(season, n, st, state?.optBoolean("monitored") == true, file) }
             if (file != null) row.end.addView(design.iconButton(Icon.Play, getString(R.string.title_play_episode, n)) { play(file, "$name ${episodeCode(season, n)}") })
             list.item(row.view)
         }
@@ -367,7 +384,26 @@ class TitleActivity : MobileActivity() {
     // --- the library ------------------------------------------------------------------------------
 
     private fun play(file: JSONObject, title: String = name) =
-        runCatching { VideoProvider.play(this, File(file.getString("path")), title) }.onFailure { design.snackbar(it.text(), long = true) }
+        runCatching {
+            val key = file.strings("keys").firstOrNull().orEmpty().ifEmpty { null }
+            playing = part(key?.substringBefore(':')?.toIntOrNull(), key?.substringAfter(':')?.toIntOrNull())
+            VideoProvider.play(this, File(file.getString("path")), title, PLAY)
+            if (key != null) mediaCall("POST", "library/opened", body = playing!!) {}
+        }.onFailure { design.snackbar(it.text(), long = true) }
+
+    /** What was last opened in a player, for when it says where it stopped. */
+    private var playing: JSONObject? = null
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        val what = playing.takeIf { requestCode == PLAY } ?: return
+        val (at, of, end) = VideoProvider.stopped(data) ?: return
+        if (AheadCore.finished(at, of, end)) what.put("on", true) else what.put("position", at).put("duration", of)
+        mediaCall("POST", "library/watched", body = what) { refresh() }
+    }
+
+    private companion object { const val PLAY = 41 }
 
     private fun drawLibrary() {
         val o = owned!!; val files = o.objects("files")
@@ -421,6 +457,10 @@ class TitleActivity : MobileActivity() {
         val options = mutableListOf<Pair<String, String?>>(); val actions = mutableListOf<() -> Unit>()
         fun add(label: Int, detail: Int? = null, action: () -> Unit) { options += getString(label) to detail?.let(::getString); actions += action }
         if (file != null) add(R.string.title_play) { play(file, "$name ${episodeCode(season, episode)}") }
+        if (file != null) ("$season:$episode" in file.strings("watched")).let { seen -> add(if (seen) R.string.ep_unwatch else R.string.ep_watch) {
+            mediaCall("POST", "library/watched", body = part(season, episode).put("on", !seen)) { r -> r.onSuccess { refresh() }.onFailure { design.snackbar(it.text()) } }
+        } }
+        if (file == null && tracked?.optJSONObject("ahead") != null && st == "wanted") add(R.string.ahead_from, R.string.ahead_from_body) { post("series/ahead", body().put("season", season).put("episode", episode)) }
         if (known) {
             if (isTracked && (st == "wanted" || st == "unmonitored" || st == "upgradable")) add(R.string.series_ep_search) { searchNow(season, episode) }
             if (file == null) add(R.string.title_download_best, R.string.title_best_body) { best(season, episode, false) }
@@ -432,9 +472,27 @@ class TitleActivity : MobileActivity() {
     }
 
     private fun choice(season: Int, episode: Int?, pack: Boolean) =
-        design.choose(getString(R.string.title_season_pack_for, season), listOf(getString(R.string.title_download_best) to getString(R.string.title_best_body), getString(R.string.title_choose_stream) to null), -1) { i ->
-            if (i == 0) best(season, episode, pack) else pick(season, episode, pack)
+        design.choose(getString(R.string.title_season_pack_for, season), listOf(getString(R.string.title_download_best) to getString(R.string.title_best_body), getString(R.string.title_choose_stream) to null, getString(R.string.ahead_title) to getString(R.string.ahead_how)), -1) { i ->
+            when (i) { 0 -> best(season, episode, pack); 1 -> pick(season, episode, pack); else -> few(season) }
         }
+
+    /** Only the next episodes of [season], another for each one watched. */
+    private fun few(season: Int) {
+        design.snackbar(getString(R.string.title_looking), long = true)
+        mediaCall("POST", "series/ahead", body = request(season, null, true)) { r -> r.onSuccess { design.snackbar(getString(R.string.ahead_started), long = true); refresh() }.onFailure { design.snackbar(it.text(), long = true) } }
+    }
+
+    /** A whole season that is a burden for this phone: how large, how long, and the lighter way. */
+    private fun askLarge(season: Int, o: JSONObject, yes: () -> Unit) {
+        val s = design.sheet(getString(R.string.large_title), aheadWhy(AheadCore.Why.of(o.optString("why")), o.optLong("bytes"), o.optLong("seconds", -1)))
+        val g = design.group(s.body)
+        g.item(design.listRow(Icon.Storage, getString(R.string.large_size), null, Trailing.None, value = sizeLabel(o.optLong("bytes"))).view)
+        g.item(design.listRow(Icon.Folder, getString(R.string.large_free), null, Trailing.None, value = sizeLabel(o.optLong("free"))).view)
+        leftText(o.optLong("seconds", -1))?.let { g.item(design.listRow(Icon.Clock, getString(R.string.large_time), null, Trailing.None, value = it).view) }
+        g.item(design.listRow(Icon.Layers, getString(R.string.ahead_title), getString(R.string.ahead_how)) { s.close(); few(season) }.view)
+        s.actions(getString(R.string.large_yes)) { yes(); true }
+        s.show()
+    }
 
     private fun request(season: Int?, episode: Int?, pack: Boolean) = JSONObject().put("type", type).put("id", id).put("name", name)
         .put("year", year).put("poster", poster).put("pack", pack).apply {
@@ -448,10 +506,17 @@ class TitleActivity : MobileActivity() {
     }
 
     /** Takes the best release the settings and the profile allow; [auto]: as the tracker would. */
-    private fun best(season: Int?, episode: Int?, pack: Boolean, auto: Boolean = false) {
+    private fun best(season: Int?, episode: Int?, pack: Boolean, auto: Boolean = false, whole: Boolean = false) {
         design.snackbar(getString(R.string.title_looking), long = true)
-        mediaCall("POST", "discover/quick", body = request(season, episode, pack).put("auto", auto)) { r ->
-            r.onSuccess { if (it.optBoolean("near")) pick(season, episode, pack, near = true) else added(it.optString("release")) }.onFailure { design.snackbar(it.text(), getString(R.string.title_choose_stream), long = true) { pick(season, episode, pack) } }
+        mediaCall("POST", "discover/quick", body = request(season, episode, pack).put("auto", auto).put("whole", whole)) { r ->
+            r.onSuccess {
+                when {
+                    it.optBoolean("near") -> pick(season, episode, pack, near = true)
+                    it.optBoolean("large") -> askLarge(season!!, it) { best(season, episode, pack, auto, whole = true) }
+                    it.optBoolean("apart") -> { design.snackbar(getString(if (it.optBoolean("few")) R.string.ahead_started else R.string.ahead_started_each), long = true); refresh() }
+                    else -> added(it.optString("release"))
+                }
+            }.onFailure { design.snackbar(it.text(), getString(R.string.title_choose_stream), long = true) { pick(season, episode, pack) } }
         }
     }
 
@@ -476,9 +541,12 @@ class TitleActivity : MobileActivity() {
                 }
                 drawStreams(s, o) { st ->
                 s.close()
-                mediaCall("POST", "discover/download", body = request(season, episode, pack).put("stream", st)) { res ->
-                    res.onSuccess { added(it.optString("release")) }.onFailure { e -> design.snackbar(e.text(), long = true) }
+                fun take(whole: Boolean) {
+                    mediaCall("POST", "discover/download", body = request(season, episode, pack).put("stream", st).put("whole", whole).put("count", meta?.objects("videos")?.count { it.optInt("season") == season } ?: 0)) { res ->
+                        res.onSuccess { if (it.optBoolean("large")) askLarge(season!!, it) { take(true) } else added(it.optString("release")) }.onFailure { e -> design.snackbar(e.text(), long = true) }
+                    }
                 }
+                take(false)
             } }
         }
     }

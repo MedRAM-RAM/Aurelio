@@ -225,6 +225,7 @@ class MediaSettingsActivity : MobileActivity() {
         val watched = design.group(content, getString(R.string.clean_title), getString(R.string.clean_body))
         watched.cleanAfter(Icon.Video, R.string.discover_movies, cfg.cleanMovieDays) { cfg.cleanMovieDays = it }
         watched.cleanAfter(Icon.Layers, R.string.clean_episodes, cfg.cleanEpisodeDays) { cfg.cleanEpisodeDays = it }
+        watched.switch(Icon.Storage, R.string.clean_ahead, R.string.clean_ahead_body, cfg.cleanAhead) { cfg.cleanAhead = it }
         val f = design.group(content, getString(R.string.lib_folders), getString(R.string.lib_folders_body))
         for (k in MediaFolders.Kind.values())
             f.item(design.listRow(if (k == MediaFolders.Kind.DL_MOVIES || k == MediaFolders.Kind.DL_SHOWS) Icon.Download else Icon.Folder, folderTitle(k), folders.current(k).path) { chooseFolder(k) }.view)

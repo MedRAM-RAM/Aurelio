@@ -97,7 +97,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             post && seg == listOf("download") -> {
                 val b = r.json()
                 val stream = b.optJSONObject("stream")?.let(StremioCore::streamFromJson) ?: return Response.error(400, engine.tr(R.string.err_nothing_to_download))
-                Response.json(engine.startDownload(b, stream, b.optBoolean("pack")))
+                Response.json(engine.take(b, stream))
             }
             post && seg == listOf("quick") -> Response.json(engine.quick(r.json()))
             else -> null
@@ -109,7 +109,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val packs = r.query["packs"] == "1"
         val videoId = if (type == "series") StremioCore.videoId(id, r.query["season"]?.toIntOrNull() ?: 1, if (packs) 1 else r.query["episode"]?.toIntOrNull() ?: 1) else id
         val anime = engine.isAnime(type, id)
-        val rules = (engine.tracker(type).rulesFor(id) ?: cfg.withProfile(cfg.rules(type, anime), id, anime)).let { it.copy(packMinSeeders = it.minSeeders) }
+        val rules = engine.rulesOf(type, id, anime)
         val found = stremio.streams(type, videoId)
         val season = r.query["season"]?.toIntOrNull() ?: 1
         val whole = if (packs) SeriesCore.Season(season, engine.series.episodes(id, season)) else null
@@ -185,6 +185,11 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             post && seg == listOf("delete") -> r.json().let { b ->
                 Response.json(JSONObject().put("freed", engine.deleteFromLibrary(kind(b.optString("type")), b.optString("id"), b.number("season"), b.number("episode"))))
             }
+            post && seg == listOf("opened") -> r.json().let { b -> engine.series.opened(b.optString("id"), b.getInt("season"), b.getInt("episode")); Response.ok() }
+            post && seg == listOf("watched") -> r.json().let { b ->
+                engine.watched(kind(b.optString("type")), b.optString("id"), b.number("season"), b.number("episode"), b.optLong("position"), b.optLong("duration"), if (b.has("on")) b.getBoolean("on") else null)
+                Response.ok()
+            }
             post && seg == listOf("rematch") -> r.json().let { b -> Response.json(JSONObject().put("folder", engine.rematch(kind(b.optString("type")), b.optString("id"), identity(b.getJSONObject("to"))))) }
             post && seg == listOf("subtitles") -> r.json().let { b ->
                 val (videos, lacking) = engine.findSubtitles(kind(b.optString("type")), b.optString("id"), b.number("season"), b.number("episode"))
@@ -202,12 +207,13 @@ internal class MediaRoutes(private val engine: MediaEngine) {
     /** What the library holds of one title, file by file. */
     private fun itemJson(type: String, id: String, name: String, year: Int?): JSONObject {
         val item = engine.library.find(type, id, name, year) ?: return JSONObject().put("present", false)
+        val seen = if (type == "series") engine.watchedOf(item) else emptySet()
         val files = item.videos.entries.groupBy({ it.value }, { it.key }).map { (f, keys) ->
             val key = keys.first()
             JSONObject().put("path", f.path).put("name", f.name).put("size", f.length())
                 // Files are filed under clean names: what they were is on record.
                 .put("quality", MediaNameCore.quality(f.name).label.ifEmpty { engine.organizer.quality(f)?.let(MediaNameCore.Quality::labelOf).orEmpty() })
-                .put("keys", jsonArray(keys)).put("season", key.substringBefore(':').toIntOrNull() ?: JSONObject.NULL).put("episode", key.substringAfter(':', "").toIntOrNull() ?: JSONObject.NULL)
+                .put("watched", jsonArray(keys.filter { it in seen })).put("keys", jsonArray(keys)).put("season", key.substringBefore(':').toIntOrNull() ?: JSONObject.NULL).put("episode", key.substringAfter(':', "").toIntOrNull() ?: JSONObject.NULL)
                 .put("subs", jsonArray(LibraryIndex.subtitles(f).mapNotNull { OrganizerCore.subtitleInfo(it.name, f.name.substringBeforeLast('.')).lang }.distinct()))
         }
         return JSONObject().put("present", true).put("id", item.id).put("name", item.name).put("year", item.year ?: 0).put("folder", item.folder.name)

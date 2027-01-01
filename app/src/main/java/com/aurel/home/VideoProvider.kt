@@ -52,16 +52,25 @@ class VideoProvider : ContentProvider() {
         private fun uri(ctx: Context, f: File): Uri = Uri.Builder().scheme("content").authority("${ctx.packageName}.video").path(f.canonicalPath).build()
 
         /** Opens [video] in a player of the user's choice, with the subtitles beside it for the players that take them. */
-        fun play(ctx: Context, video: File, title: String) {
+        fun play(ctx: android.app.Activity, video: File, title: String, request: Int) {
             val subs = LibraryIndex.subtitles(video).map { uri(ctx, it) }
             val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri(ctx, video), type(video.name).takeIf { it.startsWith("video/") } ?: "video/*")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra("title", title)
+                .putExtra("return_result", true) // MX Player, and players that follow it, then say where they stopped
             if (subs.isNotEmpty()) {
                 i.putExtra("subs", subs.toTypedArray()) // MX Player and players that follow it
                 i.putExtra("subtitles_location", subs[0].toString()) // VLC
                 i.clipData = android.content.ClipData.newRawUri(null, i.data).apply { subs.forEach { addItem(android.content.ClipData.Item(it)) } }
             }
-            ctx.startActivity(Intent.createChooser(i, title))
+            @Suppress("DEPRECATION") ctx.startActivityForResult(Intent.createChooser(i, title), request)
+        }
+
+        /** Where the player stopped and how long the video is, in milliseconds, and whether it ran to its end; null when it does not say. */
+        fun stopped(data: Intent?): Triple<Long, Long, Boolean>? {
+            val x = data?.extras ?: return null
+            fun ms(vararg keys: String) = keys.firstNotNullOfOrNull { k -> @Suppress("DEPRECATION") (x.get(k) as? Number)?.toLong()?.takeIf { it > 0 } } ?: 0L
+            val at = ms("position", "extra_position"); val of = ms("duration", "extra_duration"); val end = x.getString("end_by") == "playback_completion"
+            return if (at > 0 && of > 0 || end) Triple(at, of, end) else null
         }
     }
 }

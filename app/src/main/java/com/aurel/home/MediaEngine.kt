@@ -150,6 +150,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         readySeen?.let { seen -> all.filter { it.id in readyNow && it.id !in seen }.forEach { notices.downloaded(it.name) } }
         readySeen = readyNow
         if (online) guard.run(all, downloader, now)
+        measure(all)
         if (online) unmask(all)
         if (online) chooseFiles(all)
         if (online) listen(all)
@@ -162,6 +163,44 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             // On a thread of its own: copying a season to a card takes minutes, and downloads must be watched meanwhile.
             filing.execute { try { organizeNow(false) } catch (e: Exception) { organizer.log.add("Organizing failed: ${e.message}") } finally { organizing = false } }
         }
+    }
+
+    /** The usual download speed in bytes a second; 0 while it is not known. */
+    val speed: Long get() = usual.known
+    @Volatile private var usual = AheadCore.Speed.of(cfg.usualSpeed)
+    private fun measure(all: List<Torrent>) {
+        val now = all.filter { !it.complete && !it.stopped && !it.waiting }.sumOf { it.downSpeed }
+        if (now <= 0) return
+        usual = usual.plus(now)
+        if (usual.samples < 720 && usual.samples % 12 == 0 || System.currentTimeMillis() - speedSaved > 10 * 60_000L) { speedSaved = System.currentTimeMillis(); cfg.usualSpeed = usual.text() }
+    }
+    private var speedSaved = 0L
+
+    /** Why [bytes] are too much for this phone and its connection to fetch without asking; null when they are not. */
+    internal fun tooLarge(bytes: Long): AheadCore.Why? = AheadCore.tooLarge(bytes, freeForDownloads(), speed)
+
+    /** Room for an episode of [size] beside what the guard keeps free; what was watched of shows that come a few at a time goes for it. */
+    internal fun roomFor(size: Long): Boolean {
+        fun enough() = freeForDownloads() > (if (size > 0) size else AheadCore.TYPICAL) + AheadCore.RESERVE / 2 + (512L shl 20)
+        if (enough()) return true
+        cleanup.makeRoom(::enough).let { if (it.isNotEmpty()) notices.cleaned(it) }
+        return enough()
+    }
+
+    internal fun saysAhead(id: String, name: String, season: Int, why: AheadCore.Why, bytes: Long, ready: Int?, missing: Int) = notices.ahead(id, name, season, why, bytes, if (speed > 0) bytes / speed else -1, ready, missing)
+    internal fun saysAheadNext(id: String, name: String, next: List<String>, full: Boolean) = notices.aheadNext(id, name, next, full)
+
+    /** The "s:e" keys of [item]'s files that somebody watched to the end. */
+    internal fun watchedOf(item: LibraryIndex.Item): Set<String> = ServerHost.accounts(ctx).allWatch().let { all -> item.videos.keys.filter { k -> Catalog.id("episode:${item.id}:$k").let { id -> all.any { it[id]?.played == true } } }.toSet() }
+
+    /** A player opened from the app says where it stopped, or the user says that it was watched ([on]; false takes that back). */
+    internal fun watched(type: String, id: String, season: Int?, episode: Int?, position: Long, duration: Long, on: Boolean?) {
+        val item = library.find(type, id) ?: return
+        val accounts = ServerHost.accounts(ctx); val person = accounts.ensureOwner(android.os.Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
+        val key = Catalog.id(if (type == "movie") "movie:${item.id}" else "episode:${item.id}:$season:$episode")
+        if (on == null) accounts.progress(person.id, key, position * 10_000, duration * 10_000, true)
+        else accounts.mark(person.id, listOf(key)) { if (on) it.copy(played = true, playCount = it.playCount + 1, positionTicks = 0, last = System.currentTimeMillis()) else it.copy(played = false, playCount = 0, positionTicks = 0) }
+        if (type == "series") series.wake()
     }
 
     private val filing = Executors.newSingleThreadExecutor()
@@ -370,7 +409,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             tracker.block(req, reason, retryNow = false)
             // Several in a row with the wrong sound: the names are not to be trusted here, the user chooses.
             if (reason == "sound" && req.strings("tried").size >= MOST_WRONG_SOUND) return nothingAsked(req)
-            work.execute { runCatching { if (again(req).optBoolean("near")) nothingAsked(req) }.onFailure { notices.failed(req.optString("name"), tr(reasonText(reason))) } }
+            work.execute { runCatching { if (again(req).let { it.optBoolean("near") || it.optBoolean("large") }) nothingAsked(req) }.onFailure { notices.failed(req.optString("name"), tr(reasonText(reason))) } }
             return
         }
         tracker.block(req, reason)
@@ -388,12 +427,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     private fun ours(req: JSONObject) = req.optBoolean("auto") || req.optBoolean("quick")
 
     /** Starts the next best release of what [req] was for, leaving out all that were tried. */
-    private fun again(req: JSONObject): JSONObject {
+    private fun again(req: JSONObject, whole: Boolean = req.optBoolean("whole")): JSONObject {
         val tried = req.strings("tried") + req.optString("infoHash").lowercase()
         val b = JSONObject().put("type", req.optString("type")).put("id", req.optString("imdb")).put("name", req.optString("name")).put("year", req.optInt("year", 0))
             .put("poster", req.optString("poster")).put("pack", req.optBoolean("pack")).put("auto", req.optBoolean("auto")).put("tried", JSONArray(tried.filter { it.isNotEmpty() }.distinct()))
         for (k in listOf("season", "episode")) if (!req.isNull(k)) b.put(k, req.getInt(k))
-        return quick(b)
+        return quick(b.put("whole", whole))
     }
 
     /** The open request that download [key] serves; null for one the user added by a link. */
@@ -405,7 +444,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     /** Another release instead of download [key], which goes only once the other one has begun. The key of the new one. */
     fun another(key: String): String {
         val req = requestOf(key) ?: throw ApiError(404, tr(R.string.dl_gone))
-        val next = again(req)
+        // Another one of the same: the season stays whole.
+        val next = again(req, whole = true)
         if (next.optBoolean("near")) throw ApiError(404, tr(R.string.err_nothing_fits))
         dropRequest(req.optString("id"), again = false)
         return next.optString("key")
@@ -625,6 +665,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
                 ?.let { m -> AnimeCore.span(m.videos.map { it.season to it.episode }, season) }
                 ?.let { req.put("before", it.before).put("count", it.count) }
         if (body.optBoolean("quick")) req.put("quick", true)
+        if (body.optBoolean("whole")) req.put("whole", true)
         body.optJSONArray("tried")?.let { req.put("tried", it) }
         updateRequests { it += req }
         organizer.log.add("Downloading $called")
@@ -657,15 +698,47 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         val found = stremio.streams(type, videoId)
         if (found.addons == 0) throw ApiError(404, tr(R.string.title_no_addons))
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
-        // Asked for by hand: a pack needs no more seeders than anything else.
         val anime = isAnime(type, id)
-        val rules = (tracker(type).rulesFor(id) ?: cfg.withProfile(cfg.rules(type, anime), id, anime)).let { it.copy(packMinSeeders = it.minSeeders) }
+        val rules = rulesOf(type, id, anime)
         if (found.streams.isEmpty()) throw ApiError(404, tr(R.string.title_no_streams))
-        val best = SeriesCore.acceptable(found.streams, rules, tracker(type).blocked(id) + b.strings("tried"), pack = if (pack) SeriesCore.Season(b.optInt("season", 1), series.episodes(id, b.optInt("season", 1))) else null).firstOrNull { it.seeders != 0 }
-            // Nothing is as asked: the screen shows what there is, nearest first.
-            ?: return JSONObject().put("near", true)
-        return startDownload(b.put("quick", !b.optBoolean("auto")), best, pack)
+        val season = b.optInt("season", 1)
+        val missing = if (pack && season > 0 && OrganizerCore.IMDB.matches(id)) series.missingOf(id, b.optString("name"), b.optInt("year", 0).takeIf { it > 0 }, season) else emptyList()
+        val episodes = if (pack) maxOf(series.episodes(id, season), missing.maxOrNull() ?: 0) else 0
+        if (pack) b.put("count", episodes)
+        val fit = SeriesCore.acceptable(found.streams, rules, tracker(type).blocked(id) + b.strings("tried"), pack = if (pack) SeriesCore.Season(season, episodes) else null).filter { it.seeders != 0 }
+        // Of the seasons that fit, one this phone can take goes first.
+        val best = (if (pack) fit.firstOrNull { tooLarge(SeriesCore.packBytes(it, episodes, episodes)) == null } else null) ?: fit.firstOrNull()
+        if (pack && !b.optBoolean("whole")) {
+            // A season that is too much for this phone, or that nobody has as asked: its episodes, all or a few at a time.
+            val bytes = best?.let { SeriesCore.packBytes(it, episodes, episodes) } ?: 0L
+            val why = if (best == null) AheadCore.Why.NOFIT else tooLarge(bytes)
+            if (why != null && series.apart(id, b.optString("name"), b.optInt("year", 0).takeIf { it > 0 }, b.text("poster"), season, why, bytes, missing, tell = true))
+                return JSONObject().put("apart", true).put("few", id in series.ahead())
+            if (best != null && why != null) return asks(why, bytes)
+        }
+        // Nothing is as asked: the screen shows what there is, nearest first.
+        if (best == null) return JSONObject().put("near", true)
+        return startDownload(b.put("quick", !b.optBoolean("auto")), best, pack).also { if (pack && b.optBoolean("whole")) series.whole(id) }
     }
+
+    /** The answer for a season too large to fetch before the user says so. */
+    private fun asks(why: AheadCore.Why, bytes: Long) = JSONObject().put("large", true).put("why", why.key).put("bytes", bytes).put("seconds", if (speed > 0) bytes / speed else -1).put("free", freeForDownloads())
+
+    /** A release picked by hand; of a season that is too large, the question instead, until the user said yes ("whole"). */
+    internal fun take(b: JSONObject, stream: StremioCore.Stream): JSONObject {
+        val pack = b.optBoolean("pack")
+        if (pack && !b.optBoolean("whole")) {
+            val n = maxOf(series.episodes(b.optString("id"), b.optInt("season", 1)), b.optInt("count"))
+            b.put("count", n)
+            val bytes = SeriesCore.packBytes(stream, n, n)
+            tooLarge(bytes)?.let { return asks(it, bytes) }
+        }
+        return startDownload(b, stream, pack).also { if (pack && b.optBoolean("whole")) series.whole(b.optString("id")) }
+    }
+
+    /** What is allowed of a title, followed or not. Asked for by hand, a season's torrent needs no more seeders than anything else. */
+    internal fun rulesOf(type: String, id: String, anime: Boolean = isAnime(type, id)): SeriesCore.Rules =
+        (tracker(type).rulesFor(id) ?: cfg.withProfile(cfg.rules(type, anime), id, anime)).let { it.copy(packMinSeeders = it.minSeeders) }
 
     /** What a backup keeps of the monitored titles, by type. */
     fun backupMonitored(): JSONObject = JSONObject().put("series", series.backup()).put("movies", movies.backup())

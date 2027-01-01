@@ -93,6 +93,22 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         post(NoticeCore.Kind.SOUND, ID_SOUND + (key.hashCode() and 0xfff), title, text, extra, key)
     }
 
+    /** A season that does not come whole: [ready] of its [missing] episodes now, or all of them one by one (null). Said with the reason. */
+    fun ahead(imdb: String, name: String, season: Int, why: AheadCore.Why, bytes: Long, seconds: Long, ready: Int?, missing: Int) {
+        val s = strings; val count = { n: Int -> s.resources.getQuantityString(R.plurals.ahead_episodes, n, n) }
+        val text = s.aheadWhy(why, bytes, seconds) + " " +
+            if (ready == null) s.getString(R.string.ahead_notice_each, count(missing)) else s.getString(if (cfg.cleanAhead) R.string.ahead_notice_few_clean else R.string.ahead_notice_few, count(ready))
+        post(NoticeCore.Kind.AHEAD, ID_AHEAD + (imdb.hashCode() and 0xfff), "$name · ${s.getString(R.string.title_season, season)}", text, show(imdb, name), "${NoticeCore.Kind.AHEAD.key}:$imdb:$season:${ready != null}")
+    }
+
+    /** [next] follow what was watched; [full]: there is no room for them. */
+    fun aheadNext(imdb: String, name: String, next: List<String>, full: Boolean) {
+        val codes = next.joinToString(strings.getString(R.string.list_comma)) { ltr(episodeCode(it.substringBefore(':').toInt(), it.substringAfter(':').toInt())) }
+        post(NoticeCore.Kind.AHEAD, ID_AHEAD + (imdb.hashCode() and 0xfff), name, strings.getString(if (full) R.string.ahead_notice_full else R.string.ahead_notice_next, codes), show(imdb, name), "${NoticeCore.Kind.AHEAD.key}:$imdb:$next:$full")
+    }
+
+    private fun show(imdb: String, name: String) = JSONObject().put("type", "series").put("imdb", imdb).put("name", name)
+
     companion object {
         private const val CHANNEL = "media"
         private const val CHANNEL_SIGN_IN = "sign_in"
@@ -106,6 +122,7 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         private const val ID_FAILED = 12000
         private const val ID_NOFIT = 16100
         private const val ID_SOUND = 20200
+        private const val ID_AHEAD = 24300
 
         /** The screen an entry of the list is about. */
         fun open(ctx: Context, entry: JSONObject): Intent = when (NoticeCore.Kind.of(entry.optString("kind"))) {
@@ -114,6 +131,7 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
             NoticeCore.Kind.NOFIT, NoticeCore.Kind.SOUND -> Intent(ctx, TitleActivity::class.java).putExtra("type", entry.optString("type")).putExtra("id", entry.optString("imdb"))
                 .putExtra("name", entry.optString("name")).putExtra("pick", true)
                 .putExtra("pick_season", entry.optInt("season", -1)).putExtra("pick_episode", entry.optInt("episode", -1))
+            NoticeCore.Kind.AHEAD -> Intent(ctx, TitleActivity::class.java).putExtra("type", "series").putExtra("id", entry.optString("imdb")).putExtra("name", entry.optString("name"))
             else -> Intent(ctx, DownloadsActivity::class.java)
         }
     }

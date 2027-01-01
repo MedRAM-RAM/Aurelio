@@ -47,7 +47,7 @@ abstract class Tracker(
 
     /** What a backup needs to monitor the same titles on another phone. */
     fun backup(): JSONObject = JSONObject()
-        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "packLast", "packSkip", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush") }))
+        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "packLast", "packSkip", "whole", "ahead", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush") }))
         .put("lists", JSONArray(store.peek().objects("lists").map { JSONObject(it.toString()).put("syncedAt", 0) }))
         .put("blocklist", store.peek().optJSONArray("blocklist") ?: JSONArray())
 
@@ -134,23 +134,33 @@ abstract class Tracker(
      * What a search ended with. [counted]: it says something about the releases there are. "waiting" has the time it waits
      * until and what it found; "unsuitable" has the most common reason.
      */
-    protected class Outcome(val last: String, val counted: Boolean, val release: String? = null, val until: Long = 0, val found: String? = null, val why: String? = null)
+    protected class Outcome(val last: String, val counted: Boolean, val release: String? = null, val until: Long = 0, val found: String? = null, val why: String? = null,
+        /** What was taken, or what was too large ([large] says why). */
+        val size: Long = 0, val large: AheadCore.Why? = null)
 
     /**
      * Looks for the best acceptable release and starts it. When something better than what is out may still come
      * ([PickCore.holdUntil]), it waits instead; [firstSeen] is when it began to (0: not yet), and null means the user asked for it now.
+     * [few]: the show comes a few episodes at a time, where one over the largest size is better than none. [brings]: how many
+     * episodes of a [pack] are missing; 0: take it however large it is.
      */
-    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: SeriesCore.Season?, released: Long?, firstSeen: Long?, skip: Set<String> = emptySet()): Outcome {
+    protected fun grab(t: JSONObject, videoId: String, body: JSONObject, haveScore: Int?, pack: SeriesCore.Season?, released: Long?, firstSeen: Long?, skip: Set<String> = emptySet(),
+                       few: Boolean = false, brings: Int = 0): Outcome {
         val found = stremio.streams(type, videoId, background = true)
         if (found.addons == 0) return Outcome("noaddon", false)
         if (found.streams.isEmpty() && found.failed.size == found.addons) return Outcome("offline", false)
         val rules = rules(t); val blocked = blocked(t.optString("id")) + skip
-        val best = SeriesCore.acceptable(found.streams, rules, blocked, haveScore, pack).firstOrNull { it.seeders != 0 }
+        fun size(s: StremioCore.Stream) = if (pack == null) 0L else SeriesCore.packBytes(s, pack.episodes, brings)
+        val fit = SeriesCore.acceptable(found.streams, rules, blocked, haveScore, pack).filter { it.seeders != 0 }
+        // Of the seasons that fit, one this phone can take goes first.
+        val best = (if (pack != null && brings > 0) fit.firstOrNull { engine.tooLarge(size(it)) == null } else null) ?: fit.firstOrNull()
+            ?: if (few) SeriesCore.smallest(found.streams, rules, blocked) else null
         // Releases are out, but none is as the title's profile asks: the user may want to choose one.
         if (best == null && found.streams.isNotEmpty() && haveScore == null && pack == null)
             cfg.profileOf(t.optString("id"))?.let { engine.noFit(type, t.optString("id"), t.optString("name"), videoId, it.name) }
         if (best == null) return if (found.streams.isEmpty()) Outcome("none", true) else Outcome("unsuitable", true,
                 why = found.streams.mapNotNull { SeriesCore.refusal(it, rules, blocked, haveScore, pack) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.key)
+        if (pack != null && brings > 0) size(best).let { bytes -> engine.tooLarge(bytes)?.let { return Outcome("large", true, size = bytes, large = it) } }
         if (haveScore == null && firstSeen != null) {
             val now = System.currentTimeMillis()
             val until = PickCore.holdUntil(rules.choice, best.quality, if (firstSeen > 0) firstSeen else now, released, type == "movie", now)
@@ -160,7 +170,7 @@ abstract class Tracker(
             .put("poster", t.optString("poster")).put("pack", pack != null).put("count", pack?.episodes ?: 1).put("auto", true)
         return try {
             engine.startDownload(body, best, pack != null)
-            Outcome("grabbed", false, best.release)
+            Outcome("grabbed", false, best.release, size = if (pack == null) best.sizeBytes ?: 0 else 0)
         } catch (e: MediaEngine.ApiError) {
             // "Already downloading", "client not running" and "no space" are not the release's fault.
             Outcome(if (e.status == 409) "busy" else if (e.status == 507) "nospace" else "error", e.status != 409)

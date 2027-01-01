@@ -49,4 +49,16 @@ class CleanupCoreTest {
     @Test fun aClockThatWasNeverSetDeletesNothing() {
         assertTrue(CleanupCore.pick(listOf(film), listOf(mapOf(filmId to Watch(played = true, last = 1))), 1, 1, 1000L * day) { 0 }.isEmpty())
     }
+
+    private fun ahead(since: Int, watch: Map<String, Watch>, other: Map<String, Watch> = emptyMap(), afterMs: Long = day) =
+        CleanupCore.pick(listOf(film, show), listOf(watch, other), 0, 0, now, CleanupCore.Ahead(mapOf("tt2" to now - since * day), afterMs)) { now - 100 * day }.map { "e${it.episode}" }
+
+    @Test fun ofAShowThatComesAFewAtATimeWatchedEpisodesGoAfterADay() {
+        assertEquals(listOf("e1"), ahead(5, mapOf(episode(1) to seen(2), filmId to seen(50))))
+        assertTrue("finished today", ahead(5, mapOf(episode(1) to seen(0))).isEmpty())
+        assertEquals("the room is needed", listOf("e1"), ahead(5, mapOf(episode(1) to Watch(played = true, last = now - 3_600_000)), afterMs = 1_800_000))
+        assertTrue("watched before the show came that way", ahead(5, mapOf(episode(1) to seen(8))).isEmpty())
+        assertTrue("a favourite", ahead(5, mapOf(episode(1) to seen(2)), mapOf(episode(1) to Watch(favorite = true))).isEmpty())
+        assertTrue("somebody is half way", ahead(5, mapOf(episode(1) to seen(2)), mapOf(episode(1) to Watch(positionTicks = 9))).isEmpty())
+    }
 }
