@@ -212,7 +212,8 @@ class Stremio(private val paths: Paths) {
         return StreamResult(results.flatMap { it.getOrDefault(emptyList()) }, all.size, failed.map { it.manifest.name })
     }
 
-    data class Subtitle(val url: String, val lang: String)
+    /** [load] gets the file: addons give a plain address, the built-in services need more. */
+    data class Subtitle(val url: String, val lang: String, val load: () -> ByteArray = { get(url, 20_000, 3 shl 20) })
 
     /** Subtitles from every subtitle addon. Throws when none could be reached. */
     fun subtitles(type: String, videoId: String, extra: Map<String, String>): List<Subtitle> {
@@ -265,7 +266,8 @@ class Stremio(private val paths: Paths) {
         fun getJson(url: String, timeoutMs: Int = 12_000, cache: Boolean = false): JSONObject = JSONObject(String(get(url, timeoutMs, 4 shl 20, cache), Charsets.UTF_8))
 
         /** A GET with a size cap; follows redirects within http(s). With [cache] the phone's own copy serves for as long as the site allows; with a [body] it is a POST of JSON. */
-        fun get(url: String, timeoutMs: Int = 12_000, max: Int = 4 shl 20, cache: Boolean = false, body: String? = null): ByteArray {
+        fun get(url: String, timeoutMs: Int = 12_000, max: Int = 4 shl 20, cache: Boolean = false, body: String? = null,
+                headers: Map<String, String> = emptyMap()): ByteArray {
             // Opening the store reads the disk: the first request does it, on its own thread.
             if (cache && copies != null) copying
             var target = URL(url)
@@ -275,6 +277,8 @@ class Stremio(private val paths: Paths) {
                 c.connectTimeout = minOf(timeoutMs, 10_000); c.readTimeout = timeoutMs; c.instanceFollowRedirects = false; c.useCaches = cache
                 c.setRequestProperty("User-Agent", "Aurelio")
                 c.setRequestProperty("Accept", "application/json, */*")
+                // A key goes to the host it was meant for, never along a redirect to another.
+                if (target.host == URL(url).host) headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
                 // A connection whose answer was read to the end is used again for the next request: closing it would cost a new handshake.
                 var done = false
                 try {

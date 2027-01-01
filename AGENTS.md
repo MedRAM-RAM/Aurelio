@@ -39,6 +39,8 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   A list never opens files (`ServerDeck.known`); `ServerHost.warm` reads new ones in the background (`server/probes.json`).
 - A node a player opens also carries `chapters` (MKV), `segments` (`PlaybackCore`) and `trickplay` (`SeekPictures`, made only while
   nobody watches; sheets under `v1/trickplay/<id>/<n>`). Aurel Player's `Yts.kt` reads them: change the two together.
+- `SubtitleSources` / `SubtitleSourcesCore` are the subtitle addon inside the app (keys in `SecretStore`, installed from Addons or the
+  site's `aurelio://addon/subtitles` link). Keep `SubtitleSourcesCoreTest` green.
 - Subtitles kept per language are chosen by `SubtitleTimingCore` (Aurel Server's `SubtitleTiming`).
 - Subtitles leave through `FileServe.subtitle` (`SubtitleText`: always UTF-8, srt to vtt when asked).
 - Only loopback and home network addresses are answered. Keys, tokens and passwords never go to a log. Keep `ServerTest` green

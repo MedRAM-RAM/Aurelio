@@ -35,6 +35,7 @@ class AddonsActivity : MobileActivity() {
 
     private fun draw(o: JSONObject) {
         list.removeAllViews()
+        builtInSubtitles()
         playback()
         val all = o.objects("addons")
         if (all.isEmpty()) { list.addView(design.state(Icon.Plug, getString(R.string.addons_none), getString(R.string.addons_none_body), getString(R.string.addons_add)) { addSheet() }, design.lp(top = Space.LG)); return }
@@ -48,6 +49,35 @@ class AddonsActivity : MobileActivity() {
         }
         val other = all.filter { it.strings("kinds").isEmpty() }
         if (other.isNotEmpty()) { val g = design.group(list, getString(R.string.addons_other)); for (a in other) g.item(row(a, "")) }
+    }
+
+    /** The subtitle addon inside the app: installing it is giving it a key. */
+    private fun builtInSubtitles() {
+        val cfg = Config(this)
+        val g = design.group(list, getString(R.string.own_subs), getString(R.string.own_subs_body))
+        g.item(design.listRow(Icon.Key, getString(if (cfg.subtitleSources) R.string.own_subs_keys else R.string.own_subs_install),
+            getString(if (cfg.subtitleSources) R.string.own_subs_on else R.string.own_subs_off)) { subtitleSheet() }.view)
+    }
+
+    private fun subtitleSheet() {
+        val cfg = Config(this)
+        val s = design.sheet(getString(R.string.own_subs), getString(R.string.own_subs_sheet))
+        val subdl = design.field(s.body, "SubDL", cfg.subdlKey, secret = true)
+        val subsource = design.field(s.body, "SubSource", cfg.subsourceKey, secret = true)
+        val wyzie = design.field(s.body, "Wyzie", cfg.wyzieKey, secret = true)
+        val oscom = design.field(s.body, "OpenSubtitles.com", cfg.oscomKey, secret = true)
+        fun save(on: Boolean) {
+            cfg.subdlKey = subdl.edit.text.toString(); cfg.subsourceKey = subsource.edit.text.toString()
+            cfg.wyzieKey = wyzie.edit.text.toString(); cfg.oscomKey = oscom.edit.text.toString()
+            cfg.subtitleSources = on
+            s.close(); onResumeUnlocked()
+        }
+        s.body.addView(design.button(getString(if (cfg.subtitleSources) R.string.common_save else R.string.own_subs_install), ButtonKind.Filled, Icon.Plus, large = true) {
+            if (listOf(subdl, subsource, wyzie, oscom).all { it.edit.text.isNullOrBlank() }) design.snackbar(getString(R.string.own_subs_need_key))
+            else save(true)
+        }, design.lp(top = Space.LG))
+        if (cfg.subtitleSources) s.body.addView(design.button(getString(R.string.common_remove), ButtonKind.DangerText) { save(false) }, design.lp(top = Space.XS))
+        s.done(); s.show()
     }
 
     /** What comes with the app for playing, beside the Stremio addons: each can be switched off. */
@@ -118,7 +148,8 @@ class AddonsActivity : MobileActivity() {
     private fun offerLink() {
         val link = intent?.data?.toString() ?: return
         intent.data = null
-        addSheet(link)
+        // The site's "Install in Aurelio" button: the built-in addon, which the user still installs by hand.
+        if (link.startsWith("aurelio://addon/subtitles")) subtitleSheet() else addSheet(link)
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }

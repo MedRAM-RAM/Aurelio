@@ -1,3 +1,7 @@
+# Aurelio 1.1.67 | Android 9+ · ARM64
+
+- Aurelio Subtitles: a subtitle addon inside the app, with SubDL, SubSource, Wyzie and OpenSubtitles.com. Install it in Addons with your own keys; nothing else to set up on the phone.
+
 # Aurelio 1.1.66 | Android 9+ · ARM64
 
 - Subtitles: choose how many to keep per language (1 to 5), and let the app check their timing. It keeps the ones that agree with each other or with the video's own subtitle, and fixes a constant delay. This works with every subtitle addon.

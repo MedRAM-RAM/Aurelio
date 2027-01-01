@@ -100,6 +100,27 @@ class Config(ctx: Context) {
         get() = secrets.get("tmdb_key").orEmpty()
         set(v) = secrets.put("tmdb_key", v.trim())
 
+    /** The built-in subtitle addon ([SubtitleSources]): installed, and the user's key of each service. */
+    var subtitleSources: Boolean
+        get() = prefs.getBoolean("subtitle_sources", false)
+        set(v) = prefs.edit().putBoolean("subtitle_sources", v).apply()
+
+    var subdlKey: String
+        get() = secrets.get("subdl_key").orEmpty()
+        set(v) = secrets.put("subdl_key", v.trim())
+
+    var wyzieKey: String
+        get() = secrets.get("wyzie_key").orEmpty()
+        set(v) = secrets.put("wyzie_key", v.trim())
+
+    var subsourceKey: String
+        get() = secrets.get("subsource_key").orEmpty()
+        set(v) = secrets.put("subsource_key", v.trim())
+
+    var oscomKey: String
+        get() = secrets.get("oscom_key").orEmpty()
+        set(v) = secrets.put("oscom_key", v.trim())
+
     /** Refresh the public tracker list weekly from a well-known list on GitHub. */
     var trackersAuto: Boolean
         get() = prefs.getBoolean("trackers_auto", true)

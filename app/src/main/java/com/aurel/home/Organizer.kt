@@ -19,6 +19,8 @@ class Organizer(
     private val stremio: Stremio,
     private val mediaDirs: () -> MediaDirs,
 ) {
+    private val sources = SubtitleSources(cfg)
+
     private val store = JsonFile.of(File(paths.root, "organizer.json"))
     val log = LogRing(300)
     @Volatile var running = false; private set
@@ -431,7 +433,10 @@ class Organizer(
         val base = dest.name.substringBeforeLast('.')
         val missing = missingSubtitles(dest, videoId.substringBefore(':')).toMutableSet()
         if (missing.isEmpty()) return missing
-        val found = stremio.subtitles(type, videoId, mapOf("filename" to dest.name, "videoSize" to dest.length().toString()))
+        val own = sources.search(videoId, missing.toList())
+        // The addons failing is an outage only when the built-in services gave nothing either.
+        val found = own + runCatching { stremio.subtitles(type, videoId, mapOf("filename" to dest.name, "videoSize" to dest.length().toString())) }
+            .getOrElse { if (own.isEmpty()) throw it else emptyList() }
         val count = cfg.subtitleCount
         // With the timing check there is a choice to make: more are fetched than are kept.
         val enough = if (cfg.subtitleTiming) (count + 3).coerceAtMost(8) else count
@@ -445,7 +450,7 @@ class Organizer(
             for (sub in found.filter { OrganizerCore.languageCode(it.lang) == lang || it.lang == lang }) {
                 if (got.size >= enough || tries++ >= enough * 2) break
                 runCatching {
-                    val raw = Stremio.get(sub.url, 20_000, 3 shl 20)
+                    val raw = sub.load()
                     val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
                     got += bytes to (OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file"))
                 }
