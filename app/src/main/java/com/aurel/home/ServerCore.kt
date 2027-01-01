@@ -12,7 +12,7 @@ import javax.crypto.spec.PBEKeySpec
  * The first person made is the owner. A person has a watch link (a secret key in an address) and may have a
  * password; without one they sign in by link only.
  */
-class ServerAccounts(private val store: JsonFile) {
+class ServerAccounts(private val store: JsonFile, private val watchedPct: () -> Int = { 90 }) {
     data class Person(val id: String, val name: String, val admin: Boolean, val key: String, val hasPassword: Boolean)
     data class Watch(val positionTicks: Long = 0, val played: Boolean = false, val favorite: Boolean = false, val playCount: Int = 0, val last: Long = 0)
 
@@ -109,7 +109,7 @@ class ServerAccounts(private val store: JsonFile) {
     fun progress(user: String, item: String, position: Long, runtime: Long, stopped: Boolean, now: Long = System.currentTimeMillis()) =
         mark(user, listOf(item)) { w ->
             when {
-                runtime > 0 && position >= runtime * 9 / 10 -> w.copy(positionTicks = 0, played = true, playCount = w.playCount + if (stopped) 1 else 0, last = now)
+                runtime > 0 && position >= runtime * watchedPct() / 100 -> w.copy(positionTicks = 0, played = true, playCount = w.playCount + if (stopped) 1 else 0, last = now)
                 // The first moments are no start: a title opened by mistake stays unseen.
                 position < 60 * TICKS -> w.copy(positionTicks = 0, last = if (w.positionTicks > 0) now else w.last)
                 else -> w.copy(positionTicks = position, last = now)

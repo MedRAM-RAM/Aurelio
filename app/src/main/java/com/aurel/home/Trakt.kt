@@ -39,6 +39,11 @@ class Trakt(private val cfg: Config) {
         return exchange(uri.getQueryParameter("code"), pending)
     }
 
+    fun finishFromPaste(pasted: String): String? {
+        val pending = runCatching { JSONObject(cfg.traktPending) }.getOrNull() ?: return "Start the sign-in again."
+        return exchange(TraktCore.codeFrom(pasted), pending)
+    }
+
     private fun exchange(code: String?, pending: JSONObject): String? = try {
         if (code.isNullOrEmpty()) "No code."
         else {

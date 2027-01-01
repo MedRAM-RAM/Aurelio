@@ -732,11 +732,7 @@
     <string name="trakt_discover">Discover</string>
     <string name="trakt_shelves">Trakt rows</string>
     <string name="trakt_shelves_body">Trending, Coming soon and, when signed in, Recommended for you appear in Discover.</string>
-    <string name="trakt_download">Download list</string>
-    <string name="trakt_auto">Download what I add on Trakt</string>
-    <string name="trakt_auto_body">Creates a private Trakt list called Download. A movie added to it is downloaded; a show gets its first season. Needs the server running.</string>
     <string name="trakt_list_ready">The Download list is ready on Trakt</string>
-    <string name="trakt_watch">Watching</string>
     <string name="trakt_scrobble">Send what I watch to Trakt</string>
     <string name="trakt_scrobble_body">Films and episodes playing in other players on this phone, such as Stremio or Nuvio, are sent to Trakt while Aurelio runs.</string>
     <string name="trakt_access">Notification access</string>
@@ -1301,4 +1297,120 @@
         <item quantity="one">%1$d comes out</item>
         <item quantity="other">%1$d come out</item>
     </plurals>
+    <string name="trakt_history">History</string>
+    <string name="trakt_lists">Lists</string>
+    <string name="trakt_paste">Sign in with a code instead</string>
+    <string name="trakt_paste_body">Trakt shows a code on its page: paste it here.</string>
+    <string name="trakt_code">Code</string>
+    <string name="trakt_sync_now">Sync now</string>
+    <string name="trakt_syncing">Working…</string>
+    <string name="trakt_not_synced">Not synced yet.</string>
+    <string name="trakt_synced">%1$d sent to Trakt · %2$d marked watched here</string>
+    <string name="trakt_sync_failed">Failed: %1$s</string>
+    <string name="trakt_shared">What is shared</string>
+    <string name="trakt_push">Send to Trakt</string>
+    <string name="trakt_push_body">What you finish here is added to your Trakt history.</string>
+    <string name="trakt_pull">Bring back from Trakt</string>
+    <string name="trakt_pull_body">What you watched elsewhere is marked as watched in the library.</string>
+    <string name="trakt_external">Other players on this phone too</string>
+    <string name="trakt_external_body">Any video player or addon, also for titles that are not in your library.</string>
+    <string name="trakt_watched_when">When a title counts as watched</string>
+    <string name="trakt_watched_pct">Watched after</string>
+    <string name="trakt_watched_pct_body">How far into it, in the library.</string>
+    <string name="trakt_lists_intro">Titles in these Trakt lists are monitored by themselves. Each list has its own filters.</string>
+    <string name="trakt_off">Off</string>
+    <string name="trakt_list_add">Add a list</string>
+    <string name="trakt_list_download">Make the Download list</string>
+    <string name="trakt_list_download_body">A private list on Trakt: what you add to it, on the website or in any Trakt app, is downloaded here.</string>
+    <string name="trakt_list_exists">The Download list is already here.</string>
+    <string name="trakt_list_run">Run now</string>
+    <string name="trakt_list_preview_action">Preview</string>
+    <string name="trakt_list_edit">Edit list</string>
+    <string name="trakt_list_log">Log</string>
+    <string name="trakt_list_log_empty">Nothing yet.</string>
+    <string name="trakt_list_ran">%1$d in the list · %2$d added · %3$d removed · %4$d failed</string>
+    <string name="trakt_list_preview">%1$d in the list · %2$d would be added · %3$d removed · %4$d failed</string>
+    <string name="trakt_why_year">year not wanted</string>
+    <string name="trakt_why_rating">rated too low</string>
+    <string name="trakt_why_genre">genre not wanted</string>
+    <string name="trakt_why_language">language not wanted</string>
+    <string name="trakt_why_watched">already watched</string>
+    <string name="trakt_bad_address">The list address is not a Trakt list address.</string>
+    <string name="trakt_choose_list">Choose a list.</string>
+    <string name="trakt_list_name">Name</string>
+    <string name="trakt_list_on">On</string>
+    <string name="trakt_list_source">Where the titles come from</string>
+    <string name="trakt_list_choose">Choose the list</string>
+    <string name="trakt_list_none">No lists found on Trakt.</string>
+    <string name="trakt_list_address">List address (trakt.tv/users/NAME/lists/LIST)</string>
+    <string name="trakt_list_period">Period</string>
+    <string name="trakt_list_limit">How many titles (1 to 100)</string>
+    <string name="trakt_list_kind">Movies, shows or both</string>
+    <string name="trakt_list_filters">Filters</string>
+    <string name="trakt_list_from">From year</string>
+    <string name="trakt_list_to">To year</string>
+    <string name="trakt_list_rating">Lowest Trakt rating (0 to 100)</string>
+    <string name="trakt_list_genres">Only these genres (comma separated)</string>
+    <string name="trakt_list_genres_out">Never these genres</string>
+    <string name="trakt_list_languages">Original languages (en, ar, fr)</string>
+    <string name="trakt_list_skip_watched">Skip movies I already watched</string>
+    <string name="trakt_list_adding">Adding and schedule</string>
+    <string name="trakt_list_monitored">Monitor movies and look for them</string>
+    <string name="trakt_list_episodes">Episodes to monitor</string>
+    <string name="trakt_list_profile">Sorting profile</string>
+    <string name="trakt_list_profile_default">As in the settings</string>
+    <string name="trakt_list_interval">How often</string>
+    <string name="trakt_list_removed">When a title leaves the list</string>
+    <string name="trakt_list_first">First run</string>
+    <string name="trakt_list_delete">Delete this list</string>
+    <string-array name="trakt_sources">
+        <item>My watchlist</item>
+        <item>One of my lists</item>
+        <item>A list I liked</item>
+        <item>A list by its address</item>
+        <item>Recommended for me</item>
+        <item>Trending now</item>
+        <item>Popular</item>
+        <item>Most anticipated</item>
+        <item>Most watched</item>
+        <item>Box office (movies)</item>
+    </string-array>
+    <string-array name="trakt_kinds">
+        <item>Movies and shows</item>
+        <item>Movies only</item>
+        <item>Shows only</item>
+    </string-array>
+    <string-array name="trakt_periods">
+        <item>This week</item>
+        <item>This month</item>
+        <item>This year</item>
+        <item>All time</item>
+    </string-array>
+    <string-array name="trakt_intervals">
+        <item>Every 30 minutes</item>
+        <item>Every hour</item>
+        <item>Every 6 hours</item>
+        <item>Every day</item>
+        <item>Only when I press Run now</item>
+    </string-array>
+    <string-array name="trakt_on_remove">
+        <item>Do nothing</item>
+        <item>Stop monitoring it</item>
+        <item>Remove it (keep files)</item>
+        <item>Remove it and delete its files</item>
+    </string-array>
+    <string-array name="trakt_first_run">
+        <item>Add everything already in the list</item>
+        <item>Only titles added from now on</item>
+    </string-array>
+    <string-array name="trakt_monitor">
+        <item>All episodes</item>
+        <item>Future episodes</item>
+        <item>Missing episodes</item>
+        <item>Recent episodes</item>
+        <item>Latest season</item>
+        <item>First season</item>
+        <item>Pilot only</item>
+        <item>None</item>
+    </string-array>
 </resources>

@@ -1,8 +1,12 @@
+# Aurelio 1.1.62 | Android 9+ · ARM64
+
+- Trakt now has everything it has in Aurel Server: watched history both ways (with "Sync now"), live "watching now" for what players play from your library, a "watched after" percentage, and lists (watchlist, your lists, liked lists, trending, popular and more) with filters, schedule, preview and log.
+
 # Aurelio 1.1.61 | Android 9+ · ARM64
 
 - Trakt sign-in fixed. The redirect address is now aurelio://trakt (it was shared with Aurel Server): add it to your Trakt application, then connect again.
 - Fixed Trakt signing out by itself when two parts of the app renewed the sign-in at once.
-- "Create a Trakt application" opens Trakt's current page. The code entry, which Trakt no longer supports, is gone.
+- "Create a Trakt application" opens Trakt's current page.
 - Opening the app now always starts the server.
 - Movies and shows that Aurel Server keeps in other folders of its Jellyfin libraries now show up too (needs Aurel Server 5.6.51 or newer).
 - The app asks once to be left out of battery optimisation, so the server keeps running in the background.

@@ -376,6 +376,37 @@ class Config(ctx: Context) {
         get() = prefs.getInt("series_stall_hours", 6)
         set(v) = prefs.edit().putInt("series_stall_hours", v).apply()
 
+    var traktPush: Boolean
+        get() = prefs.getBoolean("trakt_push", true)
+        set(v) = prefs.edit().putBoolean("trakt_push", v).apply()
+
+    var traktPull: Boolean
+        get() = prefs.getBoolean("trakt_pull", true)
+        set(v) = prefs.edit().putBoolean("trakt_pull", v).apply()
+
+    /** Also scrobble what other players on this phone play. */
+    var traktExternal: Boolean
+        get() = prefs.getBoolean("trakt_external", true)
+        set(v) = prefs.edit().putBoolean("trakt_external", v).apply()
+
+    var traktSyncAt: Long
+        get() = prefs.getLong("trakt_sync_at", 0)
+        set(v) = prefs.edit().putLong("trakt_sync_at", v).apply()
+
+    var traktSyncResult: String
+        get() = prefs.getString("trakt_sync_result", "")!!
+        set(v) = prefs.edit().putString("trakt_sync_result", v).apply()
+
+    /** The Trakt lists that feed the trackers (a JSON array, see [TraktLists]). */
+    var traktLists: String
+        get() = prefs.getString("trakt_lists", "[]")!!
+        set(v) = prefs.edit().putString("trakt_lists", v).apply()
+
+    /** From how far into it, in percent, a title counts as watched. */
+    var watchedPct: Int
+        get() = prefs.getInt("watched_pct", 90).coerceIn(50, 100)
+        set(v) = prefs.edit().putInt("watched_pct", v).apply()
+
     var batteryAsked: Boolean
         get() = prefs.getBoolean("battery_asked", false)
         set(v) = prefs.edit().putBoolean("battery_asked", v).apply()

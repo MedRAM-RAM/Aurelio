@@ -765,11 +765,7 @@
     <string name="trakt_discover">استكشف</string>
     <string name="trakt_shelves">صفوف Trakt</string>
     <string name="trakt_shelves_body">تظهر في «استكشف» صفوف الأكثر رواجًا وقريبًا، وعند تسجيل الدخول «مقترح لك».</string>
-    <string name="trakt_download">قائمة التنزيل</string>
-    <string name="trakt_auto">نزّل ما أضيفه في Trakt</string>
-    <string name="trakt_auto_body">ينشئ قائمة Trakt خاصة اسمها Download. الفيلم الذي تضيفه إليها يُنزَّل، والمسلسل ينزل موسمه الأول. يلزم أن يعمل الخادم.</string>
     <string name="trakt_list_ready">قائمة Download جاهزة في Trakt</string>
-    <string name="trakt_watch">المشاهدة</string>
     <string name="trakt_scrobble">أرسل ما أشاهده إلى Trakt</string>
     <string name="trakt_scrobble_body">تُرسَل الأفلام والحلقات التي تُعرض في مشغّلات أخرى على هذا الهاتف، مثل Stremio أو Nuvio، إلى Trakt أثناء عمل Aurelio.</string>
     <string name="trakt_access">الوصول إلى الإشعارات</string>
@@ -1397,4 +1393,120 @@
         <item quantity="many">يصدر %1$d عنوانًا</item>
         <item quantity="other">يصدر %1$d عنوان</item>
     </plurals>
+    <string name="trakt_history">السجل</string>
+    <string name="trakt_lists">القوائم</string>
+    <string name="trakt_paste">تسجيل الدخول برمز بدلًا من ذلك</string>
+    <string name="trakt_paste_body">يعرض Trakt رمزًا في صفحته: الصقه هنا.</string>
+    <string name="trakt_code">الرمز</string>
+    <string name="trakt_sync_now">زامن الآن</string>
+    <string name="trakt_syncing">جارٍ العمل…</string>
+    <string name="trakt_not_synced">لم تتم المزامنة بعد.</string>
+    <string name="trakt_synced">أُرسل إلى Trakt: %1$d · عُلّم كمشاهَد هنا: %2$d</string>
+    <string name="trakt_sync_failed">فشل: %1$s</string>
+    <string name="trakt_shared">ما تتم مشاركته</string>
+    <string name="trakt_push">الإرسال إلى Trakt</string>
+    <string name="trakt_push_body">ما تنهي مشاهدته هنا يُضاف إلى سجلك في Trakt.</string>
+    <string name="trakt_pull">الجلب من Trakt</string>
+    <string name="trakt_pull_body">ما شاهدته في مكان آخر يُعلَّم كمشاهَد في المكتبة.</string>
+    <string name="trakt_external">المشغلات الأخرى على هذا الهاتف أيضًا</string>
+    <string name="trakt_external_body">أي مشغل فيديو أو إضافة، حتى لعناوين ليست في مكتبتك.</string>
+    <string name="trakt_watched_when">متى يُعدّ العنوان مشاهَدًا</string>
+    <string name="trakt_watched_pct">مشاهَد بعد</string>
+    <string name="trakt_watched_pct_body">كم يُشاهَد منه في المكتبة.</string>
+    <string name="trakt_lists_intro">العناوين في قوائم Trakt هذه تُراقَب تلقائيًا. لكل قائمة مرشحاتها.</string>
+    <string name="trakt_off">متوقفة</string>
+    <string name="trakt_list_add">أضف قائمة</string>
+    <string name="trakt_list_download">أنشئ قائمة Download</string>
+    <string name="trakt_list_download_body">قائمة خاصة على Trakt: ما تضيفه إليها من الموقع أو أي تطبيق Trakt يُنزَّل هنا.</string>
+    <string name="trakt_list_exists">قائمة Download موجودة هنا بالفعل.</string>
+    <string name="trakt_list_run">شغّل الآن</string>
+    <string name="trakt_list_preview_action">معاينة</string>
+    <string name="trakt_list_edit">تعديل القائمة</string>
+    <string name="trakt_list_log">السجل</string>
+    <string name="trakt_list_log_empty">لا شيء بعد.</string>
+    <string name="trakt_list_ran">في القائمة: %1$d · أُضيف: %2$d · أُزيل: %3$d · فشل: %4$d</string>
+    <string name="trakt_list_preview">في القائمة: %1$d · سيُضاف: %2$d · أُزيل: %3$d · فشل: %4$d</string>
+    <string name="trakt_why_year">السنة غير مطلوبة</string>
+    <string name="trakt_why_rating">التقييم منخفض</string>
+    <string name="trakt_why_genre">النوع غير مطلوب</string>
+    <string name="trakt_why_language">اللغة غير مطلوبة</string>
+    <string name="trakt_why_watched">شوهد من قبل</string>
+    <string name="trakt_bad_address">عنوان القائمة ليس عنوان قائمة Trakt.</string>
+    <string name="trakt_choose_list">اختر قائمة.</string>
+    <string name="trakt_list_name">الاسم</string>
+    <string name="trakt_list_on">مفعّلة</string>
+    <string name="trakt_list_source">مصدر العناوين</string>
+    <string name="trakt_list_choose">اختر القائمة</string>
+    <string name="trakt_list_none">لا توجد قوائم على Trakt.</string>
+    <string name="trakt_list_address">عنوان القائمة (trakt.tv/users/NAME/lists/LIST)</string>
+    <string name="trakt_list_period">الفترة</string>
+    <string name="trakt_list_limit">عدد العناوين (1 إلى 100)</string>
+    <string name="trakt_list_kind">أفلام أو مسلسلات أو كلاهما</string>
+    <string name="trakt_list_filters">المرشحات</string>
+    <string name="trakt_list_from">من سنة</string>
+    <string name="trakt_list_to">إلى سنة</string>
+    <string name="trakt_list_rating">أدنى تقييم Trakt (0 إلى 100)</string>
+    <string name="trakt_list_genres">هذه الأنواع فقط (مفصولة بفواصل)</string>
+    <string name="trakt_list_genres_out">استبعد هذه الأنواع</string>
+    <string name="trakt_list_languages">اللغات الأصلية (en, ar, fr)</string>
+    <string name="trakt_list_skip_watched">تجاهل الأفلام التي شاهدتها</string>
+    <string name="trakt_list_adding">الإضافة والجدولة</string>
+    <string name="trakt_list_monitored">راقب الأفلام وابحث عنها</string>
+    <string name="trakt_list_episodes">الحلقات المراقبة</string>
+    <string name="trakt_list_profile">ملف الفرز</string>
+    <string name="trakt_list_profile_default">حسب الإعدادات</string>
+    <string name="trakt_list_interval">كل متى</string>
+    <string name="trakt_list_removed">عند خروج عنوان من القائمة</string>
+    <string name="trakt_list_first">التشغيل الأول</string>
+    <string name="trakt_list_delete">احذف هذه القائمة</string>
+    <string-array name="trakt_sources">
+        <item>قائمة مشاهدتي</item>
+        <item>إحدى قوائمي</item>
+        <item>قائمة أعجبتني</item>
+        <item>قائمة بعنوانها</item>
+        <item>مقترحة لي</item>
+        <item>الرائج الآن</item>
+        <item>الشائع</item>
+        <item>الأكثر انتظارًا</item>
+        <item>الأكثر مشاهدة</item>
+        <item>شباك التذاكر (أفلام)</item>
+    </string-array>
+    <string-array name="trakt_kinds">
+        <item>أفلام ومسلسلات</item>
+        <item>أفلام فقط</item>
+        <item>مسلسلات فقط</item>
+    </string-array>
+    <string-array name="trakt_periods">
+        <item>هذا الأسبوع</item>
+        <item>هذا الشهر</item>
+        <item>هذه السنة</item>
+        <item>كل الأوقات</item>
+    </string-array>
+    <string-array name="trakt_intervals">
+        <item>كل 30 دقيقة</item>
+        <item>كل ساعة</item>
+        <item>كل 6 ساعات</item>
+        <item>كل يوم</item>
+        <item>عند الضغط على «شغّل الآن» فقط</item>
+    </string-array>
+    <string-array name="trakt_on_remove">
+        <item>لا شيء</item>
+        <item>أوقف مراقبته</item>
+        <item>أزله (مع إبقاء الملفات)</item>
+        <item>أزله واحذف ملفاته</item>
+    </string-array>
+    <string-array name="trakt_first_run">
+        <item>أضف كل ما في القائمة</item>
+        <item>ما يُضاف من الآن فقط</item>
+    </string-array>
+    <string-array name="trakt_monitor">
+        <item>كل الحلقات</item>
+        <item>الحلقات القادمة</item>
+        <item>الحلقات الناقصة</item>
+        <item>الحلقات الأخيرة</item>
+        <item>الموسم الأخير</item>
+        <item>الموسم الأول</item>
+        <item>الحلقة الأولى فقط</item>
+        <item>لا شيء</item>
+    </string-array>
 </resources>
