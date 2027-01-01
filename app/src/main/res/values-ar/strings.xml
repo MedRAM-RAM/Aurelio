@@ -760,9 +760,6 @@
     <string name="trakt_connected_short">تم ربط Trakt</string>
     <string name="trakt_connect">تسجيل الدخول</string>
     <string name="trakt_connect_first">سجّل الدخول إلى Trakt أولًا</string>
-    <string name="trakt_paste">أدخل رمزًا بدلًا من ذلك</string>
-    <string name="trakt_paste_body">يعرض Trakt رمزًا في صفحته: الصقه هنا.</string>
-    <string name="trakt_code">الرمز</string>
     <string name="trakt_disconnect">تسجيل الخروج</string>
     <string name="trakt_disconnect_body">ينسى Aurelio حساب Trakt هذا على هذا الهاتف.</string>
     <string name="trakt_discover">استكشف</string>

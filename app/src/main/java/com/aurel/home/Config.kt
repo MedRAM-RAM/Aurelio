@@ -376,6 +376,10 @@ class Config(ctx: Context) {
         get() = prefs.getInt("series_stall_hours", 6)
         set(v) = prefs.edit().putInt("series_stall_hours", v).apply()
 
+    var batteryAsked: Boolean
+        get() = prefs.getBoolean("battery_asked", false)
+        set(v) = prefs.edit().putBoolean("battery_asked", v).apply()
+
     /** Set while an app update installs, so the server comes back afterwards. */
     var resumeAfterUpdate: Boolean
         get() = prefs.getBoolean("resume_after_update", false)

@@ -1,5 +1,6 @@
 package com.aurel.home
 
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -9,15 +10,19 @@ import java.io.File
 object AurelServerCore {
     const val BASE = "AurelServerMedia"
 
-    /** Movies and shows folders found under [volumes], leaving out any that is part of Aurelio's [own] library. */
+    /** Where Aurel Server (5.6.51 and newer) lists the folders of its Jellyfin libraries. */
+    const val LIBRARIES = "$BASE/libraries.json"
+
+    /** Movies and shows folders found under [volumes] or listed there, leaving out any that is part of Aurelio's [own] library. */
     fun folders(volumes: List<File>, own: MediaDirs): List<Pair<File?, File?>> {
         val mine = listOf(own.movies, own.shows).map(::path)
         fun usable(f: File) = f.takeIf { it.isDirectory && mine.none { m -> within(path(f), m) || within(m, path(f)) } }
-        return volumes.map { it.absoluteFile.normalize() }.distinct().mapNotNull { v ->
-            val movies = usable(File(v, "$BASE/Movies"))
-            val shows = usable(File(v, "$BASE/TV"))
-            if (movies == null && shows == null) null else movies to shows
-        }
+        val roots = volumes.map { it.absoluteFile.normalize() }.distinct()
+        val lists = roots.mapNotNull { v -> runCatching { JSONObject(File(v, LIBRARIES).readText()) }.getOrNull() }
+        fun listed(key: String) = lists.flatMap { l -> l.optJSONArray(key)?.let { a -> (0 until a.length()).map { File(a.optString(it)) } }.orEmpty() }
+        fun all(sub: String, key: String) = (roots.map { File(it, "$BASE/$sub") } + listed(key).filter { it.isAbsolute })
+            .distinctBy(::path).mapNotNull(::usable)
+        return all("Movies", "movies").map { it to null } + all("TV", "shows").map { null to it }
     }
 
     private fun path(f: File) = f.absoluteFile.normalize().path.trimEnd('/')

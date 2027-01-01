@@ -19,7 +19,7 @@ class AurelServerTest {
         video(volume, "AurelServerMedia/TV/Caminandes (2013)/Season 01/Caminandes S01E01.mkv")
         video(volume, "AurelMedia/Movies/Sintel (2010)/Sintel own.mkv")
         val other = AurelServerCore.folders(listOf(volume, volume), own)
-        assertEquals(1, other.size)
+        assertEquals(2, other.size)
         val library = Library({ own }, others = { other })
         val items = library.items(0)
         assertEquals(listOf("Caminandes", "Sintel"), items.map { it.name }.sorted())
@@ -30,6 +30,21 @@ class AurelServerTest {
         assertTrue(runCatching { library.delete(show) }.exceptionOrNull() is Told)
         assertTrue(runCatching { library.delete(show, 1, 1) }.exceptionOrNull() is Told)
         assertTrue(File(volume, "AurelServerMedia/TV/Caminandes (2013)/Season 01/Caminandes S01E01.mkv").exists())
+    }
+
+    @Test fun foldersOfItsJellyfinLibrariesAreReadToo() {
+        val volume = tmp.newFolder("phone")
+        val own = MediaFoldersCore.layout(File(volume, "AurelMedia"))
+        video(volume, "AurelServerMedia/Movies/Sintel (2010)/Sintel.mkv")
+        video(volume, "Films/Spring (2019)/Spring.mkv")
+        video(volume, "Series/Caminandes (2013)/Season 01/Caminandes S01E01.mkv")
+        val films = File(volume, "Films"); val series = File(volume, "Series")
+        File(volume, AurelServerCore.LIBRARIES).writeText(
+            """{"movies":["${films.path}","${File(volume, "AurelServerMedia/Movies").path}","${own.movies.path}"],"shows":["${series.path}"]}""")
+        val other = AurelServerCore.folders(listOf(volume), own)
+        val items = Library({ own }, others = { other }).items(0)
+        assertEquals(listOf("Caminandes", "Sintel", "Spring"), items.map { it.name }.sorted())
+        assertTrue(runCatching { Library({ own }, others = { other }).delete(items.first { it.name == "Spring" }) }.exceptionOrNull() is Told)
     }
 
     @Test fun ownFolderIsNotListedTwice() {

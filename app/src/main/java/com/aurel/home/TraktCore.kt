@@ -8,8 +8,9 @@ import java.util.Base64
 
 /** Trakt's pure rules: sign-in addresses, reading its lists, which Download-list titles are new, and playback in other players. */
 object TraktCore {
-    const val REDIRECT = "aurel://trakt"
-    const val REDIRECT_OOB = "urn:ietf:wg:oauth:2.0:oob"
+    // Its own scheme: Aurel Server on the same phone answers aurel://trakt.
+    const val REDIRECT = "aurelio://trakt"
+    const val NEW_APP_PAGE = "https://app.trakt.tv/settings/apps/api/new"
     const val DOWNLOAD_LIST = "Download"
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -20,13 +21,6 @@ object TraktCore {
     fun authorizeUrl(clientId: String, redirect: String, state: String, verifier: String) =
         "https://auth.trakt.tv/oauth/authorize?response_type=code&client_id=${enc(clientId)}&redirect_uri=${enc(redirect)}" +
             "&state=${enc(state)}&code_challenge=${enc(challenge(verifier))}&code_challenge_method=S256"
-
-    /** The code from a pasted code or a whole address ("aurel://trakt?code=abc&state=x"). */
-    fun codeFrom(pasted: String): String {
-        val t = pasted.trim()
-        val i = t.indexOf("code=")
-        return if (i >= 0) t.substring(i + 5).substringBefore('&') else t
-    }
 
     // --- shelves in Discover ----------------------------------------------------------------------
 

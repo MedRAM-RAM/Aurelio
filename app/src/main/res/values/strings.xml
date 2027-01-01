@@ -727,9 +727,6 @@
     <string name="trakt_connected_short">Trakt connected</string>
     <string name="trakt_connect">Sign in</string>
     <string name="trakt_connect_first">Sign in to Trakt first</string>
-    <string name="trakt_paste">Enter a code instead</string>
-    <string name="trakt_paste_body">Trakt shows a code on its page: paste it here.</string>
-    <string name="trakt_code">Code</string>
     <string name="trakt_disconnect">Sign out</string>
     <string name="trakt_disconnect_body">Aurelio forgets this Trakt account on this phone.</string>
     <string name="trakt_discover">Discover</string>

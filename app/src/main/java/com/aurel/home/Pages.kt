@@ -230,6 +230,18 @@ open class MobileActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
 
+    /** Opening the app always starts the server; moving between its screens does not, so Stop holds while it is in front. */
+    override fun onStart() {
+        super.onStart()
+        if (front++ == 0 && !recreating && !ServerService.active) runCatching { ServerService.start(this) }
+    }
+
+    override fun onStop() {
+        front--
+        recreating = isChangingConfigurations
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         if (!AppLock.requireUnlock(this)) return
@@ -267,5 +279,9 @@ open class MobileActivity : Activity() {
     /** onResume, once the app is unlocked. */
     protected open fun onResumeUnlocked() {}
 
-    private companion object { const val FROM = "com.aurel.home.from" }
+    private companion object {
+        const val FROM = "com.aurel.home.from"
+        var front = 0
+        var recreating = false
+    }
 }
