@@ -17,9 +17,10 @@ class ServerTest {
     private class Shelf(val list: List<LibraryIndex.Item>, val infos: Map<String, TitleInfo>, val read: Boolean) : ServerDeck {
         var probed = 0
         var deleted = 0
+        var listed = 0
         override val name = "Phone"
         override val version = "1"
-        override fun items() = list
+        override fun items() = list.also { listed++ }
         override fun info(item: LibraryIndex.Item) = infos[item.id]
         override fun probe(file: File): Probe { probed++; return Probe(3_600_000, listOf(Track(0, "Video", "h264"))) }
         override fun known(file: File) = if (read) probe(file) else null
@@ -40,6 +41,38 @@ class ServerTest {
     private fun link(p: ServerAccounts.Person = accounts.ensureOwner("Owner")) = "/yts/k/${p.key}/v1"
     private fun LinkServer.node(p: ServerAccounts.Person, id: String = movie) =
         json(ask("${link(p)}/library")).objects("nodes").first { it.getString("id") == id }
+
+    /** Every ten seconds of a film the player says where it is: the library must not be read for that. */
+    @Test fun aFilmThatPlaysDoesNotReadTheLibraryAgain() {
+        film()
+        val deck = shelf()
+        val server = LinkServer(deck, accounts, null)
+        val me = link()
+        server.ask("$me/library")
+        val before = deck.listed
+        repeat(3) { assertEquals(204, server.ask("$me/state/$movie", "POST", """{"position":10}""").status) }
+        assertEquals(200, server.ask("$me/file/$movie").status)
+        assertEquals(200, server.ask("$me/node/$movie").status)
+        assertEquals(200, server.ask("$me/me").status)
+        assertEquals(before, deck.listed)
+        // What it does not know may be new.
+        assertEquals(404, server.ask("$me/file/${"9".repeat(32)}").status)
+        assertEquals(before + 1, deck.listed)
+    }
+
+    @Test fun aLongShowIsListedQuickly() {
+        val dir = "Shows/Long [imdbid-tt1000002]/Season 01"
+        for (e in 1..600) { file("$dir/Long S01E%03d.mkv".format(e), ByteArray(1)); if (e % 2 == 0) file("$dir/Long S01E%03d.ar.srt".format(e), ByteArray(1)) }
+        val server = LinkServer(shelf(), accounts, null)
+        val me = link()
+        val at = System.nanoTime()
+        val nodes = json(server.ask("$me/library")).objects("nodes").filter { it.getString("kind") == "episode" }
+        val ms = (System.nanoTime() - at) / 1_000_000
+        println("LIBRARY_MS $ms")
+        assertEquals(600, nodes.size)
+        assertEquals(300, nodes.count { it.getJSONObject("media").getJSONArray("subs").length() == 1 })
+        assertTrue("$ms ms", ms < 1_500)
+    }
 
     @Test fun onlyTheHomeNetworkIsAnswered() {
         assertEquals(403, server.ask("/yts/aurel/hello", from = "8.8.8.8").status)
