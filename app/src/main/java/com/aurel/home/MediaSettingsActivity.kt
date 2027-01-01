@@ -164,6 +164,7 @@ class MediaSettingsActivity : MobileActivity() {
         wait.switch(Icon.Wifi, R.string.set_wifi, R.string.set_wifi_body, cfg.downloadsWifiOnly) { cfg.downloadsWifiOnly = it }
         wait.pick(Icon.Battery, R.string.set_battery, R.string.set_battery_body, listOf(0 to getString(R.string.lib_off)) + listOf(15, 20, 30, 50).map { it to "$it%" }, cfg.downloadsMinBattery) { cfg.downloadsMinBattery = it }
         wait.switch(Icon.Thermometer, R.string.set_heat, R.string.set_heat_body, cfg.downloadsPauseHot) { cfg.downloadsPauseHot = it }
+        wait.switch(Icon.Play, R.string.set_yield, R.string.set_yield_body, cfg.downloadsYield) { cfg.downloadsYield = it }
 
         val torrents = design.group(content, getString(R.string.set_torrents))
         torrents.switch(Icon.Network, R.string.lib_trackers_auto, R.string.lib_trackers_auto_body, cfg.trackersAuto) { cfg.trackersAuto = it }

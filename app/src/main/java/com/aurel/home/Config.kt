@@ -317,6 +317,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("downloads_pause_hot", true)
         set(v) = prefs.edit().putBoolean("downloads_pause_hot", v).apply()
 
+    /** Downloads slow down while a TV or another device plays a video from this phone. */
+    var downloadsYield: Boolean
+        get() = prefs.getBoolean("downloads_yield", true)
+        set(v) = prefs.edit().putBoolean("downloads_yield", v).apply()
+
     /** Download new versions of Aurel in the background: "off", "wifi" (unmetered networks only) or "any". Installing still asks you. */
     var autoUpdate: String
         get() = prefs.getString("auto_update", "wifi")!!.takeIf { it in setOf("off", "wifi", "any") } ?: "wifi"

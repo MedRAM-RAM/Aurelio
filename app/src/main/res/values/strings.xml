@@ -846,6 +846,9 @@
     <string name="set_battery_body">Wait below this level unless charging</string>
     <string name="set_heat">Wait when the phone is hot</string>
     <string name="set_heat_body">Protects the battery</string>
+    <string name="set_yield">Slow down while someone watches</string>
+    <string name="set_yield_body">Leaves the Wi-Fi to the video a TV or another device plays from this phone</string>
+    <string name="dl_yielding">Slowed down while a video plays from this phone on another screen</string>
     <string name="set_torrents">Torrents</string>
     <string name="title_delete">Delete from the library</string>
     <string name="title_delete_ask">Delete %1$s?</string>

@@ -96,6 +96,7 @@ object FileServe {
             status = 206; extra["Content-Range"] = "bytes $start-$end/$size"
         }
         val count = if (size == 0L) 0 else end - start + 1
+        val watched = StreamCore.counts(r)
         return Response(status, ByteArray(0), type, headers + extra, stream = { out ->
             java.io.RandomAccessFile(f, "r").use { raf ->
                 raf.seek(start)
@@ -104,6 +105,7 @@ object FileServe {
                     val n = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
                     if (n < 0) break
                     out.write(buf, 0, n); left -= n
+                    if (watched) StreamCore.sent()
                 }
             }
         }, length = count)
