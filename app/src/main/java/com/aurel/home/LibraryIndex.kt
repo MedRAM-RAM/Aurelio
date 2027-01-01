@@ -167,9 +167,20 @@ object LibraryIndex {
         }
     }
 
-    fun subtitles(video: File): List<File> {
-        val base = video.name.substringBeforeLast('.')
-        return video.parentFile?.listFiles { f -> f.isFile && MediaNameCore.extension(f.name) in setOf("srt", "vtt", "ass", "ssa") && OrganizerCore.namedAfter(f.name, base) }?.sortedBy { it.name }.orEmpty()
+    fun subtitles(video: File): List<File> = Beside().subtitles(video)
+
+    /** The subtitles beside many videos, each folder read once: a season's folder holds as many files as it has episodes. */
+    class Beside {
+        private val folders = HashMap<File, List<File>>()
+
+        fun subtitles(video: File): List<File> {
+            val base = video.name.substringBeforeLast('.')
+            val dir = video.parentFile ?: return emptyList()
+            return folders.getOrPut(dir) { dir.listFiles { f -> MediaNameCore.extension(f.name) in KINDS && f.isFile }?.sortedBy { it.name }.orEmpty() }
+                .filter { OrganizerCore.namedAfter(it.name, base) }
+        }
+
+        private companion object { val KINDS = setOf("srt", "vtt", "ass", "ssa") }
     }
 
     /** "tt123", "tt123:1:2", "aurel:s:abc:1:2" → the file. */

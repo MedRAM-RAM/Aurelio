@@ -86,16 +86,21 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
         .put("Protocol", PROTOCOL)
 
     private fun answer(person: ServerAccounts.Person, r: Request, p: List<String>): Response? {
-        val tree = catalog()
         val get = r.method == "GET"
-        fun node(i: Int) = p.getOrNull(i)?.let { tree.byId[Catalog.clean(it)] }
+        // A film that plays asks for its file and says where it is again and again: what was read before answers that. Reading the
+        // library takes the storage the film is sent from. Only what is not known there, or has gone, is looked up anew.
+        fun node(i: Int) = p.getOrNull(i)?.let(Catalog::clean)?.let { id ->
+            catalogCache?.second?.byId?.get(id)?.takeIf { r.method != "DELETE" && it.file?.isFile != false } ?: catalog().byId[id]
+        }
         return when {
             get && p == listOf("me") -> Response.json(JSONObject().put("id", person.id).put("name", person.name).put("admin", person.admin)
                 .put("hasPassword", person.hasPassword).put("serverId", accounts.serverId).put("serverName", deck.name))
             get && p == listOf("library") -> {
+                val tree = catalog()
                 val watch = accounts.watch(person.id)
+                val beside = LibraryIndex.Beside()
                 val all = listOf(tree.movies, tree.shows) + tree.titles().flatMap(::withChildren)
-                Response.json(JSONObject().put("nodes", JSONArray(all.map { json(it, watch, false) })))
+                Response.json(JSONObject().put("nodes", JSONArray(all.map { json(it, watch, false, beside) })))
             }
             p.size == 2 && p[0] == "node" -> node(1)?.let { x ->
                 if (r.method == "DELETE") {
@@ -140,7 +145,7 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
     }
 
     /** One entry of the library. [open] reads the file's tracks now; a list only says what is already known. */
-    private fun json(x: Catalog.Node, watch: Map<String, ServerAccounts.Watch>, open: Boolean): JSONObject {
+    private fun json(x: Catalog.Node, watch: Map<String, ServerAccounts.Watch>, open: Boolean, beside: LibraryIndex.Beside = LibraryIndex.Beside()): JSONObject {
         val o = JSONObject().put("id", x.id).put("kind", KINDS.getValue(x.type)).put("name", x.name).put("added", x.added)
         x.parent?.let { o.put("parent", it.id) }
         x.series?.let { o.put("series", it.id) }
@@ -160,7 +165,7 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
         if (x.type == "Episode") info?.episodeTitles?.get("${x.season}:${x.episode}")?.let { o.put("name", it) }
         x.file?.let { file ->
             val media = (if (open) deck.probe(file) else deck.known(file))?.json() ?: JSONObject()
-            val subs = LibraryIndex.subtitles(file).map {
+            val subs = beside.subtitles(file).map {
                 JSONObject().put("format", MediaNameCore.extension(it.name))
                     .put("language", OrganizerCore.subtitleInfo(it.name, file.name.substringBeforeLast('.')).lang ?: JSONObject.NULL)
             }

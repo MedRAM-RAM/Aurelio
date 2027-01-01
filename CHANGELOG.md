@@ -1,3 +1,8 @@
+# Aurelio 1.1.55 | Android 9+ · ARM64
+
+- Fixed: playing a video on a TV kept stopping to load. Every ten seconds the whole library was read again from the storage the video is sent from; a long show made this take many seconds. It is no longer read while a video plays.
+- The library opens faster on the TV, above all with shows of many episodes.
+
 # Aurelio 1.1.54 | Android 9+ · ARM64
 
 - Downloads slow down while a TV or another device plays a video from this phone, so they no longer take the Wi-Fi the video needs. Full speed returns a minute after it ends.
