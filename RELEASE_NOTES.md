@@ -1,4 +1,4 @@
-## What's new in 1.1.56
+## What's new in 1.1.6
 
 - Home: a week strip under "Coming up". Days with a release have a dot; tap a day to see only what comes out then, tap it again for everything. The posters show the episode or kind and the day.
 - Home: a "Your library" card with your movies, shows, episodes, what is missing and what comes out this week. Tap it to open the Library.
@@ -6,3 +6,24 @@
 - Library: sort by best rated, reverse any order, and show only one genre (the chip on top clears it). Names sort without "The", "A" or "An".
 - Library: "Look for everything missing" in the menu searches for all missing movies and episodes at once.
 - Discover: a row of every genre at the top of Movies, Shows and Anime. One tap opens that genre in full.
+- Fixed: playing a video on a TV kept stopping to load. Every ten seconds the whole library was read again from the storage the video is sent from; a long show made this take many seconds. It is no longer read while a video plays.
+- The library opens faster on the TV, above all with shows of many episodes.
+- Downloads slow down while a TV or another device plays a video from this phone, so they no longer take the Wi-Fi the video needs. Full speed returns a minute after it ends.
+- The Downloads screen says when this happens. It can be switched off in Settings, Downloads: "Slow down while someone watches".
+- A season too large for the phone no longer downloads without asking. Too large means more than a third of the free space, or more than a day at your usual speed, which the app now measures. Until the speed is known, anything over 10 GB counts.
+- When no season release fits, or it is too large, its episodes are searched one by one. If these are too much as well, only the next 1 to 5 download, and another follows each one you watch. A notification says what was done and why.
+- How many are kept ready depends on free space, episode size and your speed.
+- The title's page shows how the show stands, with "Download the rest now" and "Continue from this episode". You can also choose "A few episodes at a time" for any season.
+- Picking a large season by hand first shows its size, the free space and the time it needs.
+- Delete watched: for these shows a watched episode is deleted after a day, or sooner when the next one needs the room. Favorites and episodes stopped part way stay. It can be switched off in Settings, Library.
+- Episodes can be marked as watched, and players opened from the app that report where they stopped (such as VLC and MX Player) do it by themselves.
+- Fixed: a release with only Japanese and English sound could pass as a French dub, because subtitle flags and audio offered as a separate download were read as its sound.
+- The sound is now checked in the video file itself (MKV and MP4): once the start of a download arrives, its audio tracks are read. This applies to titles whose sorting profile asks for a dub.
+- When the wanted sound is not there, a release the app chose is removed and another one is looked for. One you picked yourself stays, and you are told what it holds.
+- Releases that name the wanted sound now go before ones that only may have it.
+- French releases marked MULTi are recognised as having French sound.
+- Sorting profiles: your own wishes, such as a French dub with English subtitles, a highest resolution, a largest size or a minimum number of seeders. Choose one on a title's page; make and change them there or in Settings.
+- Download best takes the best release that fits the title's profile. When none does, the releases there are show at once, nearest first, each with what it lacks.
+- Notifications: a new section, opened by the bell on Home, keeps what happened: downloads, filing, problems, searches with no match and cleanups.
+- Choose which kinds of news your phone tells you, or turn phone notifications off and read them in the app.
+- Searching one movie or episode now answers right away instead of waiting its turn.
