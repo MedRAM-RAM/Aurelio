@@ -65,7 +65,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   only. Deleting unfollows the title or episode first. Keep `CleanupCoreTest` green.
 - Videos that lack a subtitle wait in `SubtitleQueue` (a new file, or the search across the whole library).
 - `Fresh` makes Discover's own shelves (address `aurel:`): new digital releases, new episodes, coming soon. `FollowUi` is the one way a title is added.
-- `LibraryCore` + `library/overview`: the Library is one list of what is here and what is followed, with its next day; views All, Coming soon (by day), Following, Missing, In library.
+- `LibraryCore` + `library/overview`: the Library is one list of what is here and what is followed, with its next day; views All, Coming soon (by day), Following, Missing, In library. Sort (added, next, name without its article, year, rating; `library_reverse` turns it round) and one genre are `LibraryCore.show`; `summary` and `days` give Home its "Your library" card and week strip (`MainActivity`). Discover has a row of every genre (`DiscoverCore.genreChoices`). Keep `LibraryCoreTest` and `DiscoverShelvesTest` green.
 - Fake torrents (`FakeCore`): programs, screen savers, scripts, decoy readme videos and sizes that cannot be are never listed or taken; when the files of a
   running torrent show it is one, `MediaEngine.unmask` removes it, blocks it and looks for the next. Keep `FakeCoreTest` green.
 - Which release is taken is one thing, `PickCore.Choice` (resolutions, codecs, release groups and sites in the user's order, wait,

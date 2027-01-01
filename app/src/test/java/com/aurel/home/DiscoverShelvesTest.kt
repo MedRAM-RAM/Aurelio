@@ -26,6 +26,12 @@ class DiscoverShelvesTest {
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }
 
+    @Test fun everyGenreCanBeBrowsed() {
+        val all = listOf(shelf("year", genres = listOf("2026"), required = true), shelf("top", genres = listOf("Western", "Drama", "Action", "1990s")))
+        assertEquals(listOf("Western", "Action", "Drama"), DiscoverCore.genreChoices(all, "movie", liked = listOf("Western")).map { it.genre })
+        assertTrue(DiscoverCore.genreChoices(all, "series").isEmpty())
+    }
+
     @Test fun aShelfSurvivesTheWayToItsPage() {
         val s = shelf("top", genres = listOf("Action", "Drama")).copy(genre = "Drama")
         assertEquals(s, DiscoverCore.shelf(JSONObject(s.json().toString()))); assertNull(DiscoverCore.shelf(s.copy(genre = null).json()).genre)

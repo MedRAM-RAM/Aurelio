@@ -71,6 +71,13 @@ object DiscoverCore {
         return rows + order.take(GENRE_SHELVES).map { source.copy(genre = it) }
     }
 
+    /** Every genre of [type] that can be browsed, as rows of the first catalog that has them: those the user [liked] first, then the usual ones. */
+    fun genreChoices(catalogs: List<Shelf>, type: String, liked: List<String> = emptyList()): List<Shelf> {
+        val source = catalogs.filter { it.type == type && it.url != Fresh.URL }.firstOrNull { c -> !c.genreRequired && c.genres.any { g -> g.none(Char::isDigit) } } ?: return emptyList()
+        val often = liked.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        return (often + GENRES + source.genres).distinct().filter { it in source.genres && it.none(Char::isDigit) }.map { source.copy(genre = it) }
+    }
+
     /** Titles for the top of the page: they need a picture behind them. */
     fun heroes(list: List<StremioCore.MetaPreview>, without: Set<String> = emptySet(), most: Int = 6) =
         list.filter { it.background != null && it.id !in without }.take(most)

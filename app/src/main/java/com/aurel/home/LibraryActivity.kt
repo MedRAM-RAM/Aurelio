@@ -21,6 +21,8 @@ class LibraryActivity : MobileActivity() {
     private var filter = 0
     private var look = LibraryCore.View.ALL
     private var query = ""
+    /** Only titles of this genre; null: all. */
+    private var genre: String? = null
     private var items: List<Entry>? = null
     /** The day the page was drawn on: "Tomorrow" is not true for long. */
     private var drawnOn = 0L
@@ -31,6 +33,7 @@ class LibraryActivity : MobileActivity() {
         cfg = Config(this)
         filter = (savedInstanceState?.getInt("filter") ?: 0).coerceIn(0, 2)
         look = LibraryCore.View.entries[savedInstanceState?.getInt("look") ?: 0]
+        genre = savedInstanceState?.getString("genre")
         val page = design.page(LibraryActivity::class.java, getString(R.string.nav_library), " ")
         subtitle = page.findViewWithTag("subtitle")
         design.topAction(Icon.Search, getString(R.string.lib_search)) { toggleSearch() }
@@ -53,7 +56,7 @@ class LibraryActivity : MobileActivity() {
         if (savedInstanceState == null) design.enter(page)
     }
 
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("filter", filter); out.putInt("look", look.ordinal) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("filter", filter); out.putInt("look", look.ordinal); out.putString("genre", genre) }
     override fun onResumeUnlocked() { load(); loadNotices() }
 
     private fun toggleSearch() {
@@ -74,7 +77,7 @@ class LibraryActivity : MobileActivity() {
         }
     }
 
-    private val sorts = listOf("added" to R.string.lib_sort_added, "next" to R.string.lib_sort_next, "name" to R.string.discover_sort_name, "year" to R.string.discover_sort_newest)
+    private val sorts = listOf("added" to R.string.lib_sort_added, "next" to R.string.lib_sort_next, "name" to R.string.discover_sort_name, "year" to R.string.discover_sort_newest, "rating" to R.string.lib_sort_rating)
 
     /** What is done less often than looking. */
     private fun menu() {
@@ -84,12 +87,33 @@ class LibraryActivity : MobileActivity() {
         row(Icon.Tune, R.string.discover_sort, getString(sorts[at].second)) {
             design.choose(getString(R.string.discover_sort), sorts.map { getString(it.second) to null }, at) { i -> cfg.librarySort = sorts[i].first; draw(true) }
         }
+        row(Icon.Refresh, R.string.lib_reverse, getString(if (cfg.libraryReverse) R.string.notices_on else R.string.notices_off)) { cfg.libraryReverse = !cfg.libraryReverse; draw(true) }
+        val kinds = items?.let { LibraryCore.genres(it, type) }.orEmpty()
+        if (kinds.isNotEmpty()) row(Icon.Layers, R.string.lib_genre, genre?.let(::genreName) ?: getString(R.string.lib_genre_any)) { pickGenre(kinds) }
+        if (items.orEmpty().any { it.lacks }) row(Icon.Search, R.string.lib_search_missing) { searchMissing() }
         row(Icon.Layers, if (cfg.libraryLines) R.string.lib_as_wall else R.string.lib_as_list, "") { cfg.libraryLines = !cfg.libraryLines; draw(true) }
         row(Icon.Folder, R.string.org_title) { startActivity(Intent(this, OrganizerActivity::class.java)) }
         row(Icon.Search, R.string.series_chip_wanted) { monitored(1) }
         row(Icon.Clock, R.string.series_chip_history) { monitored(2) }
         row(Icon.Plus, R.string.lib_follow_more) { monitored(3) }
         s.show()
+    }
+
+    private fun pickGenre(kinds: List<Pair<String, Int>>) {
+        val options = listOf(getString(R.string.lib_genre_any) to null) + kinds.map { (g, n) -> genreName(g) to n.toString() }
+        design.choose(getString(R.string.lib_genre), options, kinds.indexOfFirst { it.first == genre } + 1) { i -> genre = kinds.getOrNull(i - 1)?.first; draw(true) }
+    }
+
+    private val names by lazy { DiscoverUi(this, design) }
+    private fun genreName(g: String) = names.genreName(g)
+
+    /** Both trackers look for all that is missing at once. */
+    private fun searchMissing() = mediaCall("POST", "monitored/search", body = JSONObject()) { r ->
+        r.onSuccess { o ->
+            val n = o.optInt("queued")
+            design.snackbar(if (n == 0) getString(R.string.series_nothing_missing) else if (MediaHost.instance == null) getString(R.string.series_server_off) else resources.getQuantityString(R.plurals.searching_for, n, n), long = true)
+            load()
+        }.onFailure { design.snackbar(it.text(), long = true) }
     }
 
     // --- the page ---------------------------------------------------------------------------------
@@ -105,8 +129,9 @@ class LibraryActivity : MobileActivity() {
             return
         }
         if (MediaHost.instance == null && all.any { it.tracked }) content.addView(design.banner(Tone.Warning, Icon.Server, getString(R.string.series_server_off)).view, design.lp(top = Space.SM, bottom = Space.SM))
-        val shown = LibraryCore.show(all, type, look, query, cfg.librarySort)
+        val shown = LibraryCore.show(all, type, look, query, cfg.librarySort, cfg.libraryReverse, genre)
         when {
+            shown.isEmpty() && genre != null -> content.addView(design.state(Icon.Layers, getString(R.string.discover_filter_empty), getString(R.string.discover_filter_empty_body), getString(R.string.discover_reset)) { genre = null; draw(true) }, design.lp(top = Space.LG))
             shown.isEmpty() && query.isNotEmpty() -> content.addView(design.state(Icon.Search, getString(R.string.discover_nothing, query), getString(R.string.lib_search_none)), design.lp(top = Space.LG))
             shown.isEmpty() && look == LibraryCore.View.SOON -> content.addView(design.state(Icon.Calendar, getString(R.string.lib_soon_empty), getString(R.string.lib_soon_empty_body)), design.lp(top = Space.LG))
             shown.isEmpty() && look == LibraryCore.View.MISSING -> content.addView(design.state(Icon.Check, getString(R.string.series_nothing_missing), getString(R.string.series_wanted_empty_body)), design.lp(top = Space.LG))
@@ -127,7 +152,7 @@ class LibraryActivity : MobileActivity() {
         // A view with nothing in it is only there while it is the chosen one.
         chips.addView(design.strip(VIEWS.filter { (v, _) -> v == look || v == LibraryCore.View.ALL || v == LibraryCore.View.SOON || n.getValue(v) > 0 }.map { (v, label) ->
             design.chip("${getString(label)}  ${n.getValue(v)}", on = v == look) { if (v != look) { look = v; draw(true) } }
-        }))
+        } + listOfNotNull(genre?.let { g -> design.chip(genreName(g), Icon.Close, on = true) { genre = null; draw(true) } })))
     }
 
     private fun titles(list: List<Entry>, now: Long, dated: Boolean = false) =

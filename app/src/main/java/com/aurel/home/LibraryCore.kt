@@ -40,16 +40,58 @@ object LibraryCore {
     fun counts(all: List<Entry>, type: String?): Map<View, Int> =
         all.filter { type == null || it.type == type }.let { list -> View.entries.associateWith { v -> list.count { it.isIn(v) } } }
 
-    fun show(all: List<Entry>, type: String?, view: View, query: String, sort: String): List<Entry> {
+    /**
+     * The titles of one [view], of one [type] or (null) of both, with [query] in their name and [genre] among theirs, in the
+     * order of [sort] ("added", "next", "name", "year", "rating"); [reverse] turns that order round. Coming soon is always
+     * nearest first.
+     */
+    fun show(all: List<Entry>, type: String?, view: View, query: String, sort: String, reverse: Boolean = false, genre: String? = null): List<Entry> {
         val want = MediaNameCore.normalize(query.replace("ـ", ""))
-        val list = all.filter { (type == null || it.type == type) && it.isIn(view) && (query.isBlank() || want.isNotEmpty() && MediaNameCore.normalize(it.name).contains(want)) }
+        val list = all.filter {
+            (type == null || it.type == type) && it.isIn(view) && (genre == null || genre in it.genres) &&
+                (query.isBlank() || want.isNotEmpty() && MediaNameCore.normalize(it.name).contains(want))
+        }
         if (view == View.SOON) return list.sortedWith(compareBy<Entry> { it.day == 0L }.thenBy { it.day }.thenBy { it.name.lowercase() })
-        return when (sort) {
-            "name" -> list.sortedBy { it.name.lowercase() }
-            "year" -> list.sortedByDescending { it.year }
+        val sorted = when (sort) {
+            "name" -> list.sortedBy { sortName(it.name) }
+            "year" -> list.sortedWith(compareByDescending<Entry> { it.year }.thenBy { sortName(it.name) })
+            "rating" -> list.sortedWith(compareByDescending<Entry> { score(it) }.thenBy { sortName(it.name) })
             "next" -> list.sortedWith(compareBy<Entry> { !it.waiting || it.day == 0L }.thenBy { it.day }.thenByDescending { it.added })
             else -> list.sortedByDescending { it.added }
         }
+        if (!reverse) return sorted
+        // Titles that have no rating or no day stay at the end either way.
+        val (known, unknown) = sorted.partition { when (sort) { "rating" -> score(it) >= 0; "next" -> it.waiting && it.day > 0; "year" -> it.year > 0; else -> true } }
+        return known.reversed() + unknown
+    }
+
+    /** A rating as a number; -1 when there is none. */
+    fun score(e: Entry): Double = e.rating.replace(',', '.').toDoubleOrNull() ?: -1.0
+
+    /** A name as it is sorted: without "The", "A" or "An" in front, and without case. */
+    fun sortName(name: String): String = name.trim().lowercase().replace(Regex("^(the|an|a) +"), "")
+
+    /** The genres of the titles of [type] (null: all), most titles first. */
+    fun genres(all: List<Entry>, type: String?): List<Pair<String, Int>> =
+        all.filter { type == null || it.type == type }.flatMap { it.genres.distinct() }.groupingBy { it }.eachCount()
+            .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key to it.value }
+
+    /** How the library stands, at a glance. */
+    data class Summary(val movies: Int, val shows: Int, val episodes: Int, val missing: Int, val downloading: Int, val week: Int)
+
+    fun summary(all: List<Entry>, now: Long): Summary = Summary(
+        movies = all.count { it.movie && it.here }, shows = all.count { !it.movie && it.here },
+        episodes = all.filter { !it.movie }.sumOf { it.have },
+        missing = all.count { it.lacks },
+        downloading = all.sumOf { if (it.movie) (if (it.status == "downloading") 1 else 0) else it.downloading },
+        week = all.count { it.waiting && it.day > 0 && it.day / DAY - now / DAY in 0L..6L },
+    )
+
+    /** The next [days] days from [now], each with how many of [releases] (times) fall on it. */
+    fun days(releases: List<Long>, now: Long, days: Int = 7): List<Pair<Long, Int>> {
+        val today = now / DAY
+        val count = releases.filter { it > 0 }.groupingBy { it / DAY }.eachCount()
+        return (0 until days).map { (today + it) * DAY to (count[today + it] ?: 0) }
     }
 
     /** The parts of what is coming, by how far away it is. */
