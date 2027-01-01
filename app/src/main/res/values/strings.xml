@@ -1475,4 +1475,15 @@
         <item quantity="one">%1$d deletion</item>
         <item quantity="other">%1$d deletions</item>
     </plurals>
+    <string name="title_play_code">Play %1$s</string>
+    <string name="watched_count">Watched %1$d of %2$d</string>
+    <string name="season_watch_ask">Mark season %1$d as watched?</string>
+    <string name="season_unwatch_ask">Mark season %1$d as not watched?</string>
+    <string name="ep_here">Ready</string>
+    <string name="info_file">File</string>
+    <string name="info_subs">Subtitles</string>
+    <string name="info_goes">Deleted on</string>
+    <string name="info_status">Status</string>
+    <string name="info_genres">Genres</string>
+    <string name="info_release">Release</string>
 </resources>

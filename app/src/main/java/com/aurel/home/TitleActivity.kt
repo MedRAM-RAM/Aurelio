@@ -35,7 +35,8 @@ class TitleActivity : MobileActivity() {
     private var tracked: JSONObject? = null
     /** What the library has of it. */
     private var owned: JSONObject? = null
-    private var laterButton: UiButton? = null
+    /** When a watched movie here is deleted, in words. */
+    private var goes: String? = null
     /** Opened from "nothing matches": the releases there are show at once. */
     private var showNear = false
 
@@ -51,7 +52,8 @@ class TitleActivity : MobileActivity() {
         season = savedInstanceState?.getInt("season", -1) ?: -1
         playing = savedInstanceState?.getString("playing")?.let(::JSONObject)
         showNear = savedInstanceState == null && intent.getBooleanExtra("pick", false)
-        val page = design.page(null, name, back = true)
+        val page = design.page(null, name, back = true, hero = true)
+        design.topAction(Icon.More, getString(R.string.dl_more_one)) { more() }
         head = design.column(); page.addView(head)
         parts = design.column(); page.addView(parts)
         drawHead()
@@ -75,6 +77,11 @@ class TitleActivity : MobileActivity() {
     private fun refresh() {
         mediaCall("GET", "library/item", mapOf("type" to type, "id" to id, "name" to name, "year" to year.toString())) { r ->
             owned = r.getOrNull() ?: JSONObject()
+            if (!series && owned!!.optBoolean("present") && owned!!.optBoolean("watched")) mediaCall("GET", "library/watches") { w ->
+                val at = w.getOrNull()?.objects("here")?.firstOrNull { it.optString("id") == id }?.optLong("at") ?: 0L
+                val text = if (at <= 0) null else utcDay(at)
+                if (text != goes) { goes = text; drawParts() }
+            } else goes = null
             if (!known) { tracked = JSONObject(); return@mediaCall drawParts() }
             mediaCall("GET", "$api/item", mapOf("id" to id)) { t ->
                 tracked = t.getOrNull() ?: JSONObject(); drawParts()
@@ -91,45 +98,35 @@ class TitleActivity : MobileActivity() {
 
     private fun JSONObject.words(key: String) = optString(key).takeIf { it.isNotEmpty() && it != "null" }
 
+    /** The picture the page opens on, with the name at its foot. */
     private fun drawHead() {
         val m = meta ?: JSONObject()
-        head.removeAllViews()
-        m.optString("background").takeIf { it.startsWith("http") }?.let { bg ->
-            head.addView(design.poster(bg, 1, 1, design.contentWidth).apply { background = design.shape(p.surfaceHighest, Shape.XL) }, design.lp(h = design.dp(190), top = Space.SM, bottom = Space.LG))
-        }
-        val top = design.row()
-        top.addView(design.poster(poster.ifEmpty { null }, 92, 138), design.lp(design.dp(92), design.dp(138), end = Space.LG))
-        val words = design.column()
-        val rating = m.words("rating")
-        if (rating != null) words.addView(design.text("★ $rating", TypeStyle.TitleLarge).apply { contentDescription = getString(R.string.discover_rating) + " " + rating })
-        val line = listOfNotNull(getString(if (series) R.string.discover_show else R.string.discover_movie), year.takeIf { it > 0 }?.toString(), m.words("runtime")?.let { r -> Regex("(\\d+) ?min\\w*\\.?").matchEntire(r)?.let { getString(R.string.title_minutes, it.groupValues[1]) } ?: r })
-        words.addView(design.text(line.joinToString(" · "), TypeStyle.BodyMedium), design.lp(top = Space.XXS))
-        m.strings("genres").take(3).takeIf { it.isNotEmpty() }?.let { g -> val names = DiscoverUi(this, design); words.addView(design.text(g.joinToString(getString(R.string.list_comma)) { names.genreName(it) }, TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS)) }
-        for (d in dates(m)) words.addView(design.text(d, TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XXS))
-        top.addView(words, design.lp(0, -2, 1f))
-        head.addView(top)
-        // A few lines, so that what can be done with the title is on the first screen; a tap shows the rest.
-        m.words("description")?.let { words ->
-            val t = design.text(words, TypeStyle.BodyMedium, p.onSurfaceVariant).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = words }
-            t.setOnClickListener { t.maxLines = if (t.maxLines == 4) Int.MAX_VALUE else 4 }
-            head.addView(t, design.lp(top = Space.LG))
-        }
+        head.removeAllViews(); head.clipChildren = false
+        val tall = design.dp(340)
+        val wide = design.contentWidth + 2 * design.dp(Space.GUTTER)
+        val picture = android.widget.FrameLayout(this)
+        val image = m.optString("background").takeIf { it.startsWith("http") } ?: poster.takeIf { it.startsWith("http") }
+        picture.addView(if (image != null) design.poster(image, 1, 1, wide).apply { background = design.shape(p.surfaceHighest, 0) } else View(this).apply { setBackgroundColor(p.surfaceHighest) },
+            android.widget.FrameLayout.LayoutParams(-1, -1))
+        picture.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(p.alpha(p.background, 0.55f), p.alpha(p.background, 0.1f), p.alpha(p.background, 0.7f), p.background))
+        }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val words = design.column().apply { setPadding(design.dp(Space.GUTTER), 0, design.dp(Space.GUTTER), 0) }
+        words.addView(design.text(name, TypeStyle.HeadlineMedium).apply { isAccessibilityHeading = true })
+        val line = listOfNotNull(getString(if (series) R.string.discover_show else R.string.discover_movie), year.takeIf { it > 0 }?.toString(),
+            m.words("runtime")?.let { r -> Regex("(\\d+) ?min\\w*\\.?").matchEntire(r)?.let { getString(R.string.title_minutes, it.groupValues[1]) } ?: r },
+            m.words("rating")?.let { "★ $it" })
+        words.addView(design.text(line.joinToString(" · "), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XS))
+        picture.addView(words, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+        head.addView(picture, LinearLayout.LayoutParams(-1, tall).apply { marginStart = -design.dp(Space.GUTTER); marginEnd = -design.dp(Space.GUTTER) })
+
         people.removeAllViews()
         val who = listOf(R.string.title_directors to m.strings("directors").take(4).joinToString(", "), R.string.title_cast to m.strings("cast").take(8).joinToString(", "), R.string.title_country to m.words("country").orEmpty())
         for ((label, value) in who) if (value.isNotEmpty()) {
             people.addView(design.text(getString(label), TypeStyle.TitleSmall), design.lp(top = Space.LG))
             people.addView(design.text(value, TypeStyle.BodyMedium, p.onSurfaceVariant))
         }
-        if (!known) return
-        val later = design.button(getString(if (Config(this).watchLater.any { it.id == id }) R.string.title_later_remove else R.string.title_later_add), ButtonKind.Outlined, Icon.Bookmark) { toggleLater() }
-        laterButton = later
-        val trailer = m.optString("trailer").takeIf { it.startsWith("https://") }
-        val actions = design.row()
-        actions.addView(later, design.lp(0, -2, 1f, end = if (trailer != null) Space.SM else 0))
-        if (trailer != null) actions.addView(design.button(getString(R.string.title_trailer), ButtonKind.Outlined, Icon.Play) {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer))) }
-        }, design.lp(0, -2, 1f))
-        head.addView(actions, design.lp(top = Space.LG))
     }
 
     /** When it came or comes out: of a movie the day in cinemas and the one for the home, when they are known. */
@@ -145,7 +142,7 @@ class TitleActivity : MobileActivity() {
             meta?.words("rating")?.toDoubleOrNull(), meta?.words("background"), meta?.strings("genres").orEmpty()))
         cfg.watchLater = now
         val on = now.any { it.id == id }
-        laterButton?.text = getString(if (on) R.string.title_later_remove else R.string.title_later_add)
+        drawParts()
         design.snackbar(getString(if (on) R.string.title_later_added else R.string.title_later_removed))
     }
 
@@ -158,8 +155,14 @@ class TitleActivity : MobileActivity() {
         if (meta == null && metaError != null) parts.addView(design.banner(Tone.Warning, Icon.Info, getString(R.string.title_no_details), metaError, getString(R.string.common_try_again)) {
             metaError = null; drawParts(); loadMeta()
         }.view, design.lp(top = Space.LG))
+        drawMain(t)
+        drawActions(t)
+        meta?.words("description")?.let { words ->
+            val d = design.text(words, TypeStyle.BodyMedium, p.onSurfaceVariant).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = words }
+            d.setOnClickListener { d.maxLines = if (d.maxLines == 4) Int.MAX_VALUE else 4 }
+            parts.addView(d, design.lp(top = Space.LG))
+        }
         if (series) drawSeries(t) else drawMovie(t)
-        if (present) drawLibrary()
         if (!series && known) {
             parts.addView(saga)
             if (!askedSaga) { askedSaga = true; askSaga() }
@@ -218,87 +221,147 @@ class TitleActivity : MobileActivity() {
     private val alike by lazy { design.column() }
     private var askedAlike = false
 
+    private val files get() = owned?.objects("files").orEmpty().flatMap { f -> f.strings("keys").map { it to f } }.toMap()
+    private val videos get() = meta?.objects("videos") ?: files.keys.map { k -> JSONObject().put("season", k.substringBefore(':').toIntOrNull() ?: 0).put("episode", k.substringAfter(':').toIntOrNull() ?: 0) }
+    private fun isSeen(key: String) = key in owned?.strings("seen").orEmpty() || files[key]?.strings("watched")?.contains(key) == true
+    private fun isOut(t: JSONObject) = if (t.has("out")) t.optBoolean("out") else meta?.optBoolean("out", true) ?: true
+
+    /** The one thing to do first. */
+    private fun drawMain(t: JSONObject) {
+        fun main(label: String, icon: Icon, action: () -> Unit) = parts.addView(design.button(label, ButtonKind.Filled, icon, large = true, action = action), design.lp(top = Space.LG))
+        if (series) {
+            // The first episode here that was not watched, else the first one here.
+            val here = files.entries.map { it.key to it.value }.mapNotNull { (k, f) ->
+                val s = k.substringBefore(':').toIntOrNull() ?: return@mapNotNull null; val e = k.substringAfter(':').toIntOrNull() ?: return@mapNotNull null
+                Triple(s, e, f)
+            }.sortedWith(compareBy({ if (it.first == 0) 999 else it.first }, { it.second }))
+            val next = here.firstOrNull { !isSeen("${it.first}:${it.second}") } ?: here.firstOrNull()
+            if (next != null) main(getString(R.string.title_play_code, ltr(episodeCode(next.first, next.second))), Icon.Play) { play(next.third, "$name ${episodeCode(next.first, next.second)}") }
+            else if (known && !isTracked) main(getString(R.string.series_monitor), Icon.Bookmark) { follow() }
+            return
+        }
+        val file = owned!!.objects("files").firstOrNull()
+        if (file != null) main(getString(R.string.title_play), Icon.Play) { play(file) }
+        else if (known && isOut(t)) main(getString(R.string.title_download_best), Icon.Download) { best(null, null, false) }
+        else if (known && !isTracked) main(getString(R.string.title_follow_until), Icon.Plus) { follow() }
+    }
+
+    /** Following, watched, later and the trailer: a mark and a word each, without plates around them. */
+    private fun drawActions(t: JSONObject) {
+        val row = design.row()
+        fun act(icon: Icon, label: String, on: Boolean, action: () -> Unit) {
+            val colour = if (on) p.onSurface else p.onSurfaceVariant
+            row.addView(design.column().apply {
+                gravity = android.view.Gravity.CENTER; minimumHeight = design.dp(64)
+                background = design.ripple(null, design.shape(android.graphics.Color.WHITE, Shape.MD))
+                isClickable = true; isFocusable = true; design.role(this, "android.widget.Button"); design.pressScale(this)
+                contentDescription = label; isSelected = on
+                addView(design.icon(icon, colour, 24), design.lp(design.dp(24), design.dp(24)).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL })
+                addView(design.text(label, TypeStyle.LabelMedium, colour).apply { gravity = android.view.Gravity.CENTER; maxLines = 2; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, design.lp(top = Space.XS))
+                setOnClickListener { design.haptic(it, Haptic.Tick); action() }
+            }, design.lp(0, -2, 1f))
+        }
+        if (known) {
+            val following = isTracked && t.optBoolean("monitored")
+            act(if (following) Icon.Bookmarked else Icon.Bookmark, getString(if (following) R.string.series_monitored else R.string.movie_monitor), following) {
+                if (!isTracked) follow() else post("$api/set", body().put("monitored", !following))
+            }
+        }
+        if (series) {
+            val now = System.currentTimeMillis()
+            val aired = videos.filter { it.optInt("season") > 0 && (it.words("released")?.let { r -> SeriesCore.parseReleased(r) } ?: 0L) <= now }
+            val done = aired.count { isSeen("${it.optInt("season")}:${it.optInt("episode")}") }
+            if (aired.isNotEmpty()) act(if (done == aired.size) Icon.Check else Icon.Eye, getString(R.string.watched_count, done, aired.size), done == aired.size) { markSeason() }
+        } else if (known || present) {
+            val watched = owned!!.optBoolean("watched")
+            act(if (watched) Icon.Check else Icon.Eye, getString(if (watched) R.string.ep_watched else R.string.ep_watch), watched) { mark(null, null, !watched) }
+        }
+        if (known) {
+            val saved = Config(this).watchLater.any { it.id == id }
+            act(Icon.Clock, getString(if (saved) R.string.title_later_remove else R.string.title_later_add), saved) { toggleLater() }
+        }
+        meta?.optString("trailer")?.takeIf { it.startsWith("https://") }?.let { url ->
+            act(Icon.Play, getString(R.string.title_trailer), false) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+        }
+        if (row.childCount > 0) parts.addView(row, design.lp(top = Space.MD))
+    }
+
+    /** The shown season as watched, or, when all of it is, as not watched. */
+    private fun markSeason() {
+        val eps = videos.filter { it.optInt("season") == season }.map { it.optInt("episode") }
+        if (eps.isEmpty()) return
+        val on = eps.any { !isSeen("$season:$it") }
+        val s = season
+        design.confirm(getString(if (on) R.string.season_watch_ask else R.string.season_unwatch_ask, s), null, getString(if (on) R.string.ep_watch else R.string.ep_unwatch)) {
+            val bodies = eps.map { part(s, it).put("on", on).put("name", name) }
+            background({ for (b in bodies) MediaHost.call(this, "POST", "library/watched", emptyMap(), b) }) { r ->
+                r.onFailure { design.snackbar(it.text(), long = true) }; refresh()
+            }
+        }
+    }
+
+    /** A line of what is known: what it is on one side, what it says on the other. */
+    private fun info(box: LinearLayout, label: Int, value: String) {
+        box.addView(View(this).apply { setBackgroundColor(p.outlineVariant) }, design.lp(-1, maxOf(1, design.dp(1) / 2)))
+        val r = design.row().apply { minimumHeight = design.dp(48) }
+        r.addView(design.text(getString(label), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(-2, -2, end = Space.LG))
+        r.addView(design.text(value, TypeStyle.BodyMedium).apply { gravity = android.view.Gravity.END; textAlignment = View.TEXT_ALIGNMENT_VIEW_END }, design.lp(0, -2, 1f))
+        box.addView(r)
+    }
+
     private fun drawMovie(t: JSONObject) {
         val file = owned!!.objects("files").firstOrNull()
-        if (file != null) parts.addView(design.button(getString(R.string.title_play), ButtonKind.Filled, Icon.Play, large = true) { play(file) }, design.lp(top = Space.LG))
-        if (known || present) {
-            val w = design.group(parts)
-            (w.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.MD)
-            w.item(design.switchRow(Icon.Eye, getString(R.string.ep_watched), getString(R.string.watched_body), owned!!.optBoolean("watched")) { on -> mark(null, null, on) }.row.view)
-        }
-        if (!known) return
-        // Of a movie that is only in cinemas there are camera recordings and fakes: it can be followed, not downloaded.
-        val out = if (t.has("out")) t.optBoolean("out") else meta?.optBoolean("out", true) ?: true
-        if (!out && file == null) {
-            val o = if (t.has("home")) t else meta!!
+        if (known && !isOut(t) && file == null) {
+            val o = if (t.has("home")) t else meta ?: t
             parts.addView(design.banner(Tone.Primary, Icon.Calendar, outText(o.optLong("home"), o.optLong("cinema")), getString(if (isTracked) R.string.add_follow_wait else R.string.err_not_out)).view, design.lp(top = Space.LG))
-            if (!isTracked) parts.addView(design.button(getString(R.string.title_follow_until), ButtonKind.Filled, Icon.Plus, large = true) { follow() }, design.lp(top = Space.MD))
-            profileRow()
-            if (isTracked) monitorEnd(monitorGroup(t, null), t)
-            return
         }
-        if (file == null) parts.addView(design.button(getString(R.string.title_download_best), ButtonKind.Filled, Icon.Plus, large = true) { best(null, null, false) }, design.lp(top = Space.LG))
-        val row = design.row()
-        row.addView(design.button(getString(R.string.title_choose_stream), ButtonKind.Tonal, Icon.Tune) { pick(null, null, false) }, design.lp(0, -2, 1f))
-        if (!isTracked) row.addView(design.button(getString(R.string.movie_monitor), ButtonKind.Tonal, Icon.Bookmark) { follow() }, design.lp(0, -2, 1f, start = Space.SM))
-        parts.addView(row, design.lp(top = Space.SM))
-        if (!isTracked) {
-            if (file == null) parts.addView(design.text(getString(R.string.movie_monitor_body), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.SM))
-            profileRow()
-            return
+        val box = design.column()
+        parts.addView(box, design.lp(top = Space.LG))
+        if (file != null) {
+            info(box, R.string.info_file, ltr(listOfNotNull(file.optString("quality").ifEmpty { null }, sizeText(owned!!.optLong("size"))).joinToString(" · ")))
+            owned!!.objects("files").flatMap { it.strings("subs") }.distinct().takeIf { it.isNotEmpty() }?.let { info(box, R.string.info_subs, ltr(it.joinToString(", "))) }
+            goes?.let { info(box, R.string.info_goes, it) }
+        } else if (isTracked) {
+            val st = t.optString("status")
+            val why = if (st == "wanted") listOfNotNull(whyText(t), t.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ") else ""
+            info(box, R.string.info_status, listOf(statusText(st, movie = true), why).filter { it.isNotEmpty() }.joinToString(" · "))
         }
-        profileRow()
-        val st = t.optString("status")
-        val detail = when (st) {
-            "wanted" -> listOfNotNull(whyText(t), t.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ")
-            else -> null
+        meta?.let { m ->
+            val names = DiscoverUi(this, design)
+            m.strings("genres").take(3).takeIf { it.isNotEmpty() }?.let { g -> info(box, R.string.info_genres, g.joinToString(getString(R.string.list_comma)) { names.genreName(it) }) }
+            dates(m).takeIf { it.isNotEmpty() }?.let { info(box, R.string.info_release, it.joinToString("\n")) }
         }
-        val g = monitorGroup(t, null)
-        g.item(design.listRow(statusIcon(st) ?: Icon.Bookmark, statusText(st, movie = true), detail, Trailing.None).view)
-        if (st != "have" && st != "downloading") g.item(design.listRow(Icon.Search, getString(R.string.series_ep_search), getString(R.string.movie_search_body), Trailing.None) { searchNow(null, null) }.view)
-        monitorEnd(g, t)
     }
 
-    /** Which of the user's sorting profiles this title's releases are taken by. */
-    private fun profileRow() {
-        val cfg = Config(this); val now = cfg.profileOf(id)
-        val g = design.group(parts)
-        (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
-        g.item(design.listRow(Icon.Tune, now?.let { if (it.name == profileSummary(it).take(40)) null else getString(R.string.profile_title_named, it.name) } ?: getString(R.string.profile_title), now?.let { profileSummary(it) } ?: getString(R.string.profile_none)) {
-            design.chooseProfile(cfg, id) { drawParts() }
-        }.view)
-    }
-
-    /** The monitoring card, the season picker and the episodes of the chosen season. */
+    /** What is left of a followed show, the seasons as tabs and the episodes of the chosen one. */
     private fun drawSeries(t: JSONObject) {
-        if (owned!!.optBoolean("watched")) parts.addView(design.banner(Tone.Primary, Icon.Eye, getString(R.string.series_all_watched)).view, design.lp(top = Space.LG))
-        if (known) profileRow()
-        if (known && !isTracked) parts.addView(design.button(getString(R.string.series_monitor), ButtonKind.Filled, Icon.Bookmark, large = true) { follow() }, design.lp(top = Space.LG))
         if (isTracked) {
             val c = t.optJSONObject("counts") ?: JSONObject()
             val summary = if (c.optInt("missing") > 0) getString(R.string.series_summary, c.optInt("have"), c.optInt("total"), c.optInt("missing")) else getString(R.string.series_summary_all, c.optInt("have"), c.optInt("total"))
             val next = c.optLong("next").takeIf { it > 0 }?.let { getString(R.string.lib_part_next, listOfNotNull(partText(c.text("nextPart"), it), c.text("nextTitle")).joinToString(" · ")) }
-            val g = monitorGroup(t, listOfNotNull(summary, next).joinToString("\n"))
-            g.item(design.listRow(Icon.Search, getString(R.string.series_search_missing), getString(R.string.series_search_missing_body), Trailing.None) { searchNow(null, null) }.view)
-            monitorEnd(g, t)
+            parts.addView(design.text(listOfNotNull(summary, next).joinToString("\n"), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.MD))
             t.optJSONObject("ahead")?.let(::drawAhead)
         }
-        val files = owned!!.objects("files").flatMap { f -> f.strings("keys").map { it to f } }.toMap()
-        // Without the addons' list, the episodes are the ones in the library.
-        val videos = meta?.objects("videos") ?: files.keys.map { k -> JSONObject().put("season", k.substringBefore(':').toIntOrNull() ?: 0).put("episode", k.substringAfter(':').toIntOrNull() ?: 0) }
+        val videos = videos
         val seasons = videos.map { it.optInt("season") }.distinct().sorted().let { all -> all.filter { it > 0 } + all.filter { it == 0 } }
         if (seasons.isEmpty()) return
         if (season !in seasons) season = seasons.first()
-        if (seasons.size > 1) {
-            val chips = seasons.map { n ->
-                val total = videos.count { it.optInt("season") == n }; val have = files.keys.count { it.startsWith("$n:") }
-                design.chip(if (n > 0 && have > 0) getString(R.string.title_season_have, n, have, maxOf(total, have)) else seasonName(n), if (have >= total && total > 0) Icon.Check else null, on = n == season) { if (n != season) { season = n; drawParts() } }
+        val tabs = seasons.map { n ->
+            val on = n == season
+            design.column().apply {
+                isClickable = true; isFocusable = true; isSelected = on; design.role(this, "android.widget.Button")
+                background = design.ripple(null, design.shape(android.graphics.Color.WHITE, Shape.SM))
+                addView(design.text(seasonName(n), TypeStyle.LabelLarge, if (on) p.onSurface else p.onSurfaceVariant).apply {
+                    gravity = android.view.Gravity.CENTER; minHeight = design.dp(46); minWidth = design.dp(48); setPadding(design.dp(Space.SM), 0, design.dp(Space.SM), 0)
+                })
+                addView(View(this@TitleActivity).apply { setBackgroundColor(if (on) p.primary else android.graphics.Color.TRANSPARENT) }, LinearLayout.LayoutParams(-1, design.dp(2)))
+                setOnClickListener { if (!on) { season = n; drawParts() } }
             }
-            val strip = design.strip(chips) as android.widget.HorizontalScrollView
-            parts.addView(strip); (strip.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
-            // The chosen one in sight.
-            strip.post { chips[seasons.indexOf(season)].let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
         }
+        val strip = design.strip(tabs) as android.widget.HorizontalScrollView
+        parts.addView(strip); (strip.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+        strip.post { tabs[seasons.indexOf(season)].let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
+        parts.addView(View(this).apply { setBackgroundColor(p.outlineVariant) }, design.lp(-1, maxOf(1, design.dp(1) / 2)))
         drawSeason(videos.filter { it.optInt("season") == season }.sortedBy { it.optInt("episode") }, files)
     }
 
@@ -319,55 +382,91 @@ class TitleActivity : MobileActivity() {
 
     private fun drawSeason(eps: List<JSONObject>, files: Map<String, JSONObject>) {
         val states = tracked!!.objects("episodes").associateBy { "${it.optInt("season")}:${it.optInt("episode")}" }
-        val group = design.group(parts, seasonName(season))
-        if (known) group.item(design.listRow(Icon.Layers, getString(R.string.title_season_pack), getString(R.string.title_season_pack_body)) { choice(season, null, true) }.view)
-        if (isTracked && eps.isNotEmpty()) {
-            val all = eps.all { states["$season:${it.optInt("episode")}"]?.optBoolean("monitored") == true }
-            group.item(design.switchRow(Icon.Bookmark, getString(R.string.series_season_monitor), null, all) { on -> post("series/monitor", body().put("season", season).put("on", on)) }.row.view)
-            group.item(design.listRow(Icon.Search, getString(R.string.series_season_search), null, Trailing.None) { searchNow(season, null) }.view)
-        }
-        if (files.keys.any { it.startsWith("$season:") }) group.item(design.listRow(Icon.Trash, getString(R.string.title_season_delete), null, Trailing.None) { delete(season, null) }.view)
-        val list = design.group(parts)
-        (list.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
-        val marked = owned!!.strings("seen").toSet()
         for (e in eps) {
             val n = e.optInt("episode"); val state = states["$season:$n"]; val file = files["$season:$n"]
             val st = state?.optString("status") ?: if (file != null) "have" else null
             val title = e.words("title") ?: file?.optString("name") ?: getString(R.string.title_episode, n)
-            val seen = "$season:$n" in marked || file != null && "$season:$n" in file.strings("watched")
+            val seen = isSeen("$season:$n")
             val later = state?.optBoolean("later") == true
             val followed = state?.optBoolean("monitored") == true
-            val why = if (seen) getString(R.string.ep_watched) else if (st == "wanted") state?.takeIf { later || it.text("last") != null }?.let(::whyText) else null
-            val now = if (later) getString(R.string.ahead_later_short) else if (isTracked && st != null && file == null && !seen) statusText(st) else null
+            val why = if (st == "wanted" && !seen) state?.takeIf { later || it.text("last") != null }?.let(::whyText) else null
+            val now = if (seen) getString(R.string.ep_watched) else if (later) getString(R.string.ahead_later_short) else if (file != null) getString(R.string.ep_here) else if (isTracked && st != null) statusText(st) else null
             val detail = listOfNotNull(e.words("released")?.let { SeriesCore.parseReleased(it) }?.let(::utcDay), now, why, file?.optString("quality")?.ifEmpty { null }).joinToString(" · ")
-            val row = design.listRow(if (later) Icon.Clock else if (seen) Icon.Eye else statusIcon(st), "$n · $title", detail.ifEmpty { null }, Trailing.None) { episodeSheet(season, n, st, followed, seen, file) }
-            if (known) row.end.addView(design.iconButton(Icon.Bookmark, getString(if (followed) R.string.ep_unfollow_n else R.string.ep_follow_n, n), tonal = followed, color = if (followed) null else p.outline) { followEpisode(season, n, !followed) })
-            if (file != null) row.end.addView(design.iconButton(Icon.Play, getString(R.string.title_play_episode, n)) { play(file, "$name ${episodeCode(season, n)}") })
-            list.item(row.view)
+            val row = design.row().apply {
+                minimumHeight = design.dp(64)
+                background = design.ripple(null, design.shape(android.graphics.Color.WHITE, Shape.MD))
+                isClickable = true; isFocusable = true; design.role(this, "android.widget.Button")
+                setOnClickListener { episodeSheet(season, n, st, followed, seen, file) }
+            }
+            // Its number, or a check once it was watched.
+            val lead = android.widget.FrameLayout(this)
+            lead.addView(if (seen) design.icon(Icon.Check, p.onSurfaceVariant, 18) else design.text(n.toString(), TypeStyle.BodyMedium, p.onSurfaceVariant),
+                android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
+            row.addView(lead, design.lp(design.dp(28), design.dp(28), end = Space.MD))
+            val words = design.column()
+            words.addView(design.text(title, TypeStyle.BodyLarge, if (seen) p.onSurfaceVariant else p.onSurface))
+            if (detail.isNotEmpty()) words.addView(design.text(detail, TypeStyle.BodySmall, p.onSurfaceVariant))
+            row.addView(words, design.lp(0, -2, 1f))
+            if (known) row.addView(design.iconButton(if (followed) Icon.Bookmarked else Icon.Bookmark, getString(if (followed) R.string.ep_unfollow_n else R.string.ep_follow_n, n),
+                color = if (followed) p.onSurface else p.outline) { followEpisode(season, n, !followed) })
+            parts.addView(row)
         }
-        if (eps.isEmpty()) list.item(design.listRow(null, getString(R.string.title_no_episodes), null, Trailing.None).view)
+        if (eps.isEmpty()) parts.addView(design.text(getString(R.string.title_no_episodes), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.MD))
+    }
+
+    /** Everything else that can be done with the title. */
+    private fun more() {
+        val t = tracked ?: return
+        val o = owned ?: return
+        val s = design.sheet(name)
+        fun group(title: Int?) = design.group(s.body, title?.let(::getString))
+        fun MobileUi.GroupLayout.row(icon: Icon, label: String, note: String? = null, value: String? = null, action: () -> Unit) =
+            item(design.listRow(icon, label, note, Trailing.None, value) { s.close(); action() }.view)
+        if (known) {
+            val g = group(R.string.series_monitoring)
+            if (isTracked) {
+                g.row(Icon.Search, getString(if (series) R.string.series_search_missing else R.string.series_ep_search)) { searchNow(null, null) }
+                g.row(Icon.Tune, getString(R.string.series_quality), value = getString(if (t.optBoolean("own")) R.string.series_quality_own else R.string.series_quality_follow)) {
+                    startActivity(MediaSettingsActivity.titleIntent(this, type, id, name))
+                }
+            }
+            if (!series) {
+                g.row(Icon.Download, getString(R.string.title_choose_stream)) { pick(null, null, false) }
+                if (present) g.row(Icon.Download, getString(R.string.title_download_best)) { best(null, null, false) }
+            }
+            val cfg = Config(this); val now = cfg.profileOf(id)
+            g.row(Icon.Layers, getString(R.string.profile_title), now?.let { profileSummary(it) }) { design.chooseProfile(cfg, id) { drawParts() } }
+            if (isTracked) g.row(Icon.Close, getString(R.string.series_stop)) {
+                design.confirm(getString(R.string.series_stop_title, name), getString(R.string.series_stop_body), getString(R.string.series_stop), destructive = true) {
+                    mediaCall("POST", "$api/remove", body = body()) { r -> r.onSuccess { refresh() }.onFailure { design.snackbar(it.text()) } }
+                }
+            }
+        }
+        val shown = season
+        if (series && known && videos.any { it.optInt("season") == shown }) {
+            val g = design.group(s.body, seasonName(shown))
+            g.row(Icon.Layers, getString(R.string.title_season_pack), getString(R.string.title_season_pack_body)) { choice(shown, null, true) }
+            if (isTracked) {
+                val states = t.objects("episodes").filter { it.optInt("season") == shown }
+                val all = states.isNotEmpty() && states.all { it.optBoolean("monitored") }
+                g.item(design.switchRow(Icon.Bookmark, getString(R.string.series_season_monitor), null, all) { on -> s.close(); post("series/monitor", body().put("season", shown).put("on", on)) }.row.view)
+                g.row(Icon.Search, getString(R.string.series_season_search)) { searchNow(shown, null) }
+            }
+            if (files.keys.any { it.startsWith("$shown:") }) g.row(Icon.Trash, getString(R.string.title_season_delete)) { delete(shown, null) }
+        }
+        if (present) {
+            val g = group(R.string.title_in_library)
+            g.row(Icon.Globe, getString(R.string.title_find_subs)) { subtitles(null, null) }
+            g.row(Icon.Edit, getString(R.string.title_fix), o.optString("folder")) { fixMatch() }
+            if (o.optBoolean("elsewhere")) g.row(Icon.Copy, getString(R.string.move_title), getString(R.string.move_one_body)) { MoveUi(this, design) { refresh() }.show(type to o.optString("id")) }
+            g.row(Icon.Trash, getString(R.string.title_delete), value = sizeText(o.optLong("size"))) { delete(null, null) }
+        }
+        s.done(); s.show()
     }
 
     // --- monitoring -------------------------------------------------------------------------------
 
     private fun body() = JSONObject().put("id", id)
-
-    private fun monitorGroup(t: JSONObject, summary: String?): MobileUi.GroupLayout {
-        val g = design.group(parts, getString(R.string.series_monitoring), summary)
-        g.item(design.switchRow(Icon.Bookmark, getString(R.string.series_monitored), null, t.optBoolean("monitored")) { on -> post("$api/set", body().put("monitored", on)) }.row.view)
-        return g
-    }
-
-    private fun monitorEnd(g: MobileUi.GroupLayout, t: JSONObject) {
-        g.item(design.listRow(Icon.Tune, getString(R.string.series_quality), null, value = getString(if (t.optBoolean("own")) R.string.series_quality_own else R.string.series_quality_follow)) {
-            startActivity(MediaSettingsActivity.titleIntent(this, type, id, name))
-        }.view)
-        g.item(design.listRow(Icon.Close, getString(R.string.series_stop), null, Trailing.None) {
-            design.confirm(getString(R.string.series_stop_title, name), getString(R.string.series_stop_body), getString(R.string.series_stop), destructive = true) {
-                mediaCall("POST", "$api/remove", body = body()) { r -> r.onSuccess { refresh() }.onFailure { design.snackbar(it.text()) } }
-            }
-        }.view)
-    }
 
     private fun post(path: String, body: JSONObject) = mediaCall("POST", path, body = body) { r ->
         r.onSuccess { if (it.has("tracked")) { tracked = it; drawParts() } else refresh() }.onFailure { design.snackbar(it.text(), long = true) }
@@ -429,21 +528,6 @@ class TitleActivity : MobileActivity() {
     }
 
     private companion object { const val PLAY = 41 }
-
-    private fun drawLibrary() {
-        val o = owned!!; val files = o.objects("files")
-        val first = files.firstOrNull()
-        val subs = files.flatMap { it.strings("subs") }.distinct()
-        val detail = listOfNotNull(sizeText(o.optLong("size")), if (series) resources.getQuantityString(R.plurals.file_count, files.size, files.size) else first?.optString("quality")?.ifEmpty { null },
-            subs.takeIf { it.isNotEmpty() }?.let { getString(R.string.title_subs, it.joinToString(", ")) }).joinToString(" · ")
-        val g = design.group(parts, getString(R.string.title_in_library), detail)
-        g.item(design.listRow(Icon.Globe, getString(R.string.title_find_subs), null, Trailing.None) { subtitles(null, null) }.view)
-        g.item(design.listRow(Icon.Edit, getString(R.string.title_fix), o.optString("folder")) { fixMatch() }.view)
-        if (o.optBoolean("elsewhere")) g.item(design.listRow(Icon.Copy, getString(R.string.move_title), getString(R.string.move_one_body), Trailing.None) {
-            MoveUi(this, design) { refresh() }.show(type to o.optString("id"))
-        }.view)
-        g.item(design.listRow(Icon.Trash, getString(R.string.title_delete), null, Trailing.None) { delete(null, null) }.view)
-    }
 
     private fun subtitles(season: Int?, episode: Int?) {
         design.snackbar(getString(R.string.title_subs_looking))

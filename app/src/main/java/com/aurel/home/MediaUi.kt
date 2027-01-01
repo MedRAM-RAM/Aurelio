@@ -139,15 +139,16 @@ fun MobileUi.posterCard(it: GridItem, w: Int, load: Boolean = true): View = colu
         }, FrameLayout.LayoutParams(w, h))
         else addView(poster(it.poster.takeIf { load }, 1, 1, w), FrameLayout.LayoutParams(w, h))
         foreground = ripple(null, shape(android.graphics.Color.WHITE, Shape.MD)); isDuplicateParentStateEnabled = true
-        // Followed and in the library at the end corner, watched at the other: none hides another.
-        val marks = column().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
-        fun mark(i: Icon, bg: Int, fg: Int) = marks.addView(iconBadge(i, bg, fg, 26, Shape.SM), LinearLayout.LayoutParams(dp(26), dp(26)).apply { bottomMargin = dp(4) })
-        it.badge?.let { b -> mark(b, p.primary, p.onPrimary) }
-        if (it.followed && it.badge != Icon.Bookmark) mark(Icon.Bookmark, p.tertiary, p.background)
-        tag = marks
-        addView(marks, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
-        if (it.seen > 0) addView(iconBadge(Icon.Eye, if (it.seen == 2) p.primary else 0xB3000000.toInt(), if (it.seen == 2) p.onPrimary else android.graphics.Color.WHITE, 26, Shape.SM),
-            FrameLayout.LayoutParams(dp(26), dp(26), android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(6); marginStart = dp(6) })
+        // Drawn straight on the picture: followed at the top end, in the library at the top start, watched dims it.
+        fun mark(i: Icon, corner: Int) = addView(icon(i, android.graphics.Color.WHITE, 20).apply { elevation = dpf(1f) },
+            FrameLayout.LayoutParams(dp(20), dp(20), corner).apply { setMargins(dp(6), dp(6), dp(6), dp(6)); marginStart = dp(6); marginEnd = dp(6) })
+        if (it.seen == 2) addView(View(activity).apply { background = shape(0x8C000000.toInt(), Shape.MD) }, FrameLayout.LayoutParams(w, h))
+        if (it.followed || it.badge != null || it.seen > 0) addView(View(activity).apply {
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x99000000.toInt(), 0, 0, 0x99000000.toInt()))
+        }, FrameLayout.LayoutParams(w, h))
+        if (it.followed) mark(Icon.Bookmarked, android.view.Gravity.TOP or android.view.Gravity.END)
+        it.badge?.takeIf { b -> b != Icon.Bookmark }?.let { mark(Icon.Folder, android.view.Gravity.TOP or android.view.Gravity.START) }
+        if (it.seen > 0) mark(if (it.seen == 2) Icon.Check else Icon.Eye, android.view.Gravity.BOTTOM or android.view.Gravity.START)
         if (it.add != null && w >= dp(90)) addView(plusOn(it), FrameLayout.LayoutParams(dp(48), dp(48), android.view.Gravity.BOTTOM or android.view.Gravity.END))
     }, LinearLayout.LayoutParams(w, h))
     fun line(value: String, style: TypeStyle, color: Int, most: Int) = text(value, style, color).apply { maxLines = most; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }

@@ -1,7 +1,7 @@
-## What's new in 1.1.64
+## What's new in 1.1.65
 
-- Titles you watched are no longer downloaded again: the whole Trakt history is now read (only its first 100 entries were), and watched movies and episodes stop being followed. Follow one again to get it anyway.
-- Watched and followed titles are marked on posters, on title pages and on episodes. Mark any movie or episode as watched, and follow or unfollow single episodes, also ones not in your library.
-- New "Watched and deleted" screen (Library menu and cleanup settings): what you watched, how long each file is still kept and why, and what was deleted.
-- Move movies and shows from other folders, such as Aurel Server's, into Aurelio's main folder, one or all at once.
-- The notifications button now stays at the top corner on every main screen, with a clearer new-notice dot.
+- A new title page: the artwork at the top, one main button, follow, watched and watch later in one quiet row, and seasons as tabs. Everything else is under the ⋮ button.
+- Episodes are a clean list with one follow mark each; tap an episode for its options.
+- The notifications button now sits in the top bar with the other buttons and scrolls away with it.
+- Fewer buttons on Overview and Library: the service log and the calendar moved into their ⋮ menus.
+- Poster marks are drawn straight on the picture: bookmark for followed, check on a dimmed poster for watched.

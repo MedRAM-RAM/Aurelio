@@ -23,7 +23,7 @@ enum class Icon {
     Layers, Phone, Contrast, Clock, Dock, Keypad, Info, Warning, Alert, Server, Plug, Stop, Play,
     Eye, Bell, Nodes, Swatch, Mic, MicOff, VolumeUp, VolumeDown, VolumeMute, Pause, Next, Previous,
     Screenshot, Paste, Undo, Redo, Light, Mouse, Keyboard, Music, Heart, Search, Minus,
-    Video, Image, Mail, Chat, Calendar, Bookmark, Flag, Pin, Edit, Link, Code, Gamepad, Headphones, Sun, Moon, Cart, Gift, Star, Grip, Compass, Coffee;
+    Video, Image, Mail, Chat, Calendar, Bookmark, Flag, Pin, Edit, Link, Code, Gamepad, Headphones, Sun, Moon, Cart, Gift, Star, Grip, Compass, Coffee, More, Bookmarked;
 
     private val parts: Pair<Path, Path?> by lazy { build(this) }
     val stroke: Path get() = parts.first
@@ -240,6 +240,8 @@ enum class Icon {
                 Chat -> { rr(3f, 4f, 21f, 16f, 3f); line(8f, 16f, 8f, 20.5f, 12.5f, 16f) }
                 Calendar -> { rr(3f, 5f, 21f, 21f, 2.5f); line(3f, 10f, 21f, 10f); line(8f, 3f, 8f, 7f); line(16f, 3f, 16f, 7f); dot(8f, 14f); dot(12f, 14f); dot(16f, 14f); dot(8f, 17.5f); dot(12f, 17.5f) }
                 Bookmark -> { line(6f, 3.5f, 18f, 3.5f, 18f, 21f, 12f, 16.5f, 6f, 21f); p.close() }
+                Bookmarked -> { line(6f, 3.5f, 18f, 3.5f, 18f, 21f, 12f, 16.5f, 6f, 21f); p.close(); f = Path(p) }
+                More -> { for (y in listOf(5.5f, 12f, 18.5f)) circle(12f, y, 1.2f); f = Path(p) }
                 Flag -> { line(5f, 21f, 5f, 3f); line(5f, 4f, 19f, 4f, 15.5f, 8.5f, 19f, 13f, 5f, 13f) }
                 Pin -> {
                     p.moveTo(12f, 21f); p.cubicTo(6.5f, 14.5f, 5f, 11.5f, 5f, 9f); p.arcTo(oval(5f, 2f, 19f, 16f), 180f, 180f)

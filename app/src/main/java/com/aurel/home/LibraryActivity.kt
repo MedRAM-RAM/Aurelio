@@ -37,8 +37,7 @@ class LibraryActivity : MobileActivity() {
         val page = design.page(LibraryActivity::class.java, getString(R.string.nav_library), " ")
         subtitle = page.findViewWithTag("subtitle")
         design.topAction(Icon.Search, getString(R.string.lib_search)) { toggleSearch() }
-        design.topAction(Icon.Calendar, getString(R.string.series_chip_calendar)) { monitored(0) }
-        design.topAction(Icon.Tune, getString(R.string.dl_more_one)) { menu() }
+        design.topAction(Icon.More, getString(R.string.dl_more_one)) { menu() }
         notices = design.column(); page.addView(notices)
         page.addView(design.segmented(listOf(R.string.discover_all, R.string.discover_movies, R.string.discover_shows).map(::getString), filter) { filter = it; draw(true) }.view, design.lp(bottom = Space.SM))
         tools = design.column().apply { visibility = View.GONE }
@@ -95,6 +94,7 @@ class LibraryActivity : MobileActivity() {
         row(Icon.Folder, R.string.org_title) { startActivity(Intent(this, OrganizerActivity::class.java)) }
         row(Icon.Copy, R.string.move_title) { MoveUi(this, design) { load() }.show() }
         row(Icon.Eye, R.string.watches_title) { startActivity(Intent(this, WatchesActivity::class.java)) }
+        row(Icon.Calendar, R.string.series_chip_calendar) { monitored(0) }
         row(Icon.Search, R.string.series_chip_wanted) { monitored(1) }
         row(Icon.Clock, R.string.series_chip_history) { monitored(2) }
         row(Icon.Plus, R.string.lib_follow_more) { monitored(3) }

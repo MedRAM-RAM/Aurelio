@@ -69,7 +69,9 @@ class MainActivity : MobileActivity() {
         val name = runCatching { android.provider.Settings.Global.getString(contentResolver, android.provider.Settings.Global.DEVICE_NAME) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
         val page = design.page(MainActivity::class.java, getString(sentence()), name)
-        design.topAction(Icon.Logs, getString(R.string.home_service_logs)) { showLogs() }
+        design.topAction(Icon.More, getString(R.string.dl_more_one)) {
+            design.choose(getString(R.string.dl_more_one), listOf(getString(R.string.home_service_logs) to null), -1) { showLogs() }
+        }
 
         page.addView(buildDial())
 
