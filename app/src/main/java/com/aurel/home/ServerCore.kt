@@ -89,6 +89,9 @@ class ServerAccounts(private val store: JsonFile) {
         return all.keys().asSequence().associateWith { read(all.getJSONObject(it)) }
     }
 
+    /** What each person watched. */
+    fun allWatch(): List<Map<String, Watch>> = store.peek().optJSONObject("watch")?.let { all -> all.keys().asSequence().toList().map(::watch) }.orEmpty()
+
     private fun read(o: JSONObject) = Watch(o.optLong("pos"), o.optBoolean("played"), o.optBoolean("fav"), o.optInt("count"), o.optLong("last"))
 
     fun mark(user: String, items: Collection<String>, change: (Watch) -> Watch) = store.edit { r ->

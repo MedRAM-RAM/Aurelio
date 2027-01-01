@@ -25,7 +25,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   the suggestions or problems the user writes, both to the stats worker in Aurel-Dashboard (`app: "aurelio"`). Beyond that only contact services the
   user installed, the addons the app comes with and those the user added.
   Three opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`), the weekly tracker list from GitHub
-  (`TrackersCore.LIST_URL`), and the release dates of movies (`ReleaseDates`: api.radarr.video, the public list Radarr reads; no Radarr, account or key).
+  (`TrackersCore.LIST_URL`), and the release dates of movies (`ReleaseDates`) with the movie series they belong to (`Collections`), both from api.radarr.video, the public list Radarr reads (no Radarr, account or key).
 
 ## Library server
 - `LinkServer` (+ `CatalogCore`, `ServerCore`) speaks YtsTor's own protocol under `/yts`, direct play only. It does not
@@ -58,6 +58,12 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   history, import) and `LibraryActivity`; the API is `series/*` in `MediaEngine.handle`.
 - Nothing of a movie is downloaded before it can be had at home, by hand neither: `ReleaseCore.isOut` decides from the digital, disc and cinema dates,
   `MediaEngine.requireOut` guards `discover/quick` and `discover/download`, `MovieTracker` looks for it from that day on. Keep `ReleaseCoreTest` green.
+- A movie series is a followed list like any other, with the address `collection:` (`CollectionCore`, `Collections`); Trakt's shelves and its
+  Download list are in `TraktFeeds`, and the watchlist shelf is read whole (up to 100).
+- "Delete what was watched" (`CleanupCore`, `Cleanup`; off until chosen): a file goes only when somebody finished that file the set days ago and
+  nobody is part way through it or has it, its season or show as a favorite; never an Aurel Server file. Watching is known from Aurel Player
+  only. Deleting unfollows the title or episode first. Keep `CleanupCoreTest` green.
+- Videos that lack a subtitle wait in `SubtitleQueue` (a new file, or the search across the whole library).
 - `Fresh` makes Discover's own shelves (address `aurel:`): new digital releases, new episodes, coming soon. `FollowUi` is the one way a title is added.
 - `LibraryCore` + `library/overview`: the Library is one list of what is here and what is followed, with its next day; views All, Coming soon (by day), Following, Missing, In library.
 - Fake torrents (`FakeCore`): programs, screen savers, scripts, decoy readme videos and sizes that cannot be are never listed or taken; when the files of a

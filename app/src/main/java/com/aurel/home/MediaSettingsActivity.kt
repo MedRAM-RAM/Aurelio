@@ -178,6 +178,15 @@ class MediaSettingsActivity : MobileActivity() {
 
     private fun drawSubtitles() {
         val chosen = cfg.subtitleLangs.split(',').filter { it.isNotEmpty() }
+        if (chosen.isNotEmpty()) {
+            val scan = design.group(content)
+            scan.item(design.listRow(Icon.Search, getString(R.string.subs_scan), getString(R.string.subs_scan_body), Trailing.None) {
+                background({ MediaHost.engine(this).scanSubtitles() }) { r ->
+                    r.onSuccess { design.snackbar(if (it == 0) getString(R.string.subs_scan_none) else resources.getQuantityString(R.plurals.subs_scan_found, it, it), long = true) }
+                        .onFailure { design.snackbar(it.text(), long = true) }
+                }
+            }.view)
+        }
         val g = design.group(content, getString(R.string.lib_subtitles), getString(R.string.lib_subtitles_sheet))
         val here = resources.configuration.locales[0]
         fun name(two: String) = Locale.forLanguageTag(two).getDisplayLanguage(here).replaceFirstChar { it.titlecase(here) }
@@ -185,6 +194,8 @@ class MediaSettingsActivity : MobileActivity() {
         for ((code, label) in all) g.item(design.switchRow(null, label, null, code in chosen) { on ->
             val now = cfg.subtitleLangs.split(',').filter { it.isNotEmpty() && it != code }
             cfg.subtitleLangs = (if (on) now + code else now).joinToString(",")
+            // The search across the library, above, is there while a language is chosen.
+            if (cfg.subtitleLangs.isEmpty() || (on && now.isEmpty())) draw()
         }.row.view)
     }
 
@@ -198,9 +209,32 @@ class MediaSettingsActivity : MobileActivity() {
         g.switch(Icon.Search, R.string.lib_lookup, R.string.lib_lookup_body, cfg.organizeLookup) { cfg.organizeLookup = it }
         g.item(design.listRow(Icon.Key, getString(R.string.lib_tmdb), getString(R.string.lib_tmdb_body), value = getString(if (cfg.tmdbKey.isBlank()) R.string.lib_off else R.string.lib_tmdb_on)) { tmdbSheet() }.view)
         g.switch(Icon.Calendar, R.string.dates_title, R.string.dates_body, cfg.releaseDates) { cfg.releaseDates = it }
+        val watched = design.group(content, getString(R.string.clean_title), getString(R.string.clean_body))
+        watched.cleanAfter(Icon.Video, R.string.discover_movies, cfg.cleanMovieDays) { cfg.cleanMovieDays = it }
+        watched.cleanAfter(Icon.Layers, R.string.clean_episodes, cfg.cleanEpisodeDays) { cfg.cleanEpisodeDays = it }
         val f = design.group(content, getString(R.string.lib_folders), getString(R.string.lib_folders_body))
         for (k in MediaFolders.Kind.values())
             f.item(design.listRow(if (k == MediaFolders.Kind.DL_MOVIES || k == MediaFolders.Kind.DL_SHOWS) Icon.Download else Icon.Folder, folderTitle(k), folders.current(k).path) { chooseFolder(k) }.view)
+    }
+
+    /** How long a watched file is kept. Turning it on says first what would go at once. */
+    private fun MobileUi.GroupLayout.cleanAfter(icon: Icon, title: Int, now: Int, set: (Int) -> Unit) {
+        fun label(days: Int) = if (days == 0) getString(R.string.clean_keep) else resources.getQuantityString(R.plurals.clean_after, days, days)
+        val options = listOf(0, 1, 3, 7, 14, 30, 90)
+        item(design.listRow(icon, getString(title), value = label(now)) {
+            design.choose(getString(title), options.map { label(it) to null }, options.indexOf(now)) { i -> confirmClean(title, options[i], set) }
+        }.view)
+    }
+
+    private fun confirmClean(title: Int, days: Int, set: (Int) -> Unit) {
+        val movies = title == R.string.discover_movies
+        fun save() { set(days); draw(); if (days > 0) background({ MediaHost.engine(this).cleanWatched() }) {} }
+        if (days == 0) return save()
+        background({ MediaHost.engine(this).cleanup.plan(if (movies) days else 0, if (movies) 0 else days).let { due -> due.size to due.distinctBy { it.file }.sumOf { it.file.length() } } }) { r ->
+            val (count, bytes) = r.getOrElse { design.snackbar(it.text(), long = true); return@background }
+            if (count == 0) return@background save()
+            design.confirm(getString(R.string.clean_confirm), resources.getQuantityString(R.plurals.clean_confirm_body, count, count, ltr(DownloadsCore.sizeText(bytes))), getString(R.string.clean_delete), destructive = true) { save() }
+        }
     }
 
     // A folder picked before file access was granted, applied once it is.

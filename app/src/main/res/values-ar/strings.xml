@@ -160,7 +160,6 @@
     <string name="title_choose_stream">اختيار نسخة</string>
     <string name="title_season">الموسم %1$d</string>
     <string name="title_season_label">الموسم</string>
-    <string name="title_pick_season">الموسم</string>
     <string name="title_season_pack">الموسم كاملاً</string>
     <string name="title_season_pack_body">الموسم كاملاً في تنزيل واحد</string>
     <string name="title_season_pack_for">الموسم %1$d</string>
@@ -342,7 +341,6 @@
     <string name="discover_empty_catalog">لا شيء في هذه القائمة</string>
     <string name="lib_counts_short">الأفلام: %1$d · المسلسلات: %2$d</string>
     <string name="lib_empty">مكتبتك فارغة</string>
-    <string name="lib_empty_body">الأفلام والمسلسلات التي تضيفها تظهر هنا.</string>
     <string name="lib_go_discover">ابحث في اكتشف</string>
     <string name="lib_downloading_n">%1$d قيد التنزيل</string>
     <string name="lib_show">عرض</string>
@@ -472,7 +470,6 @@
     <string name="dl_overview_card">%1$d قيد التنزيل · %2$s</string>
 
     <!-- Monitored series -->
-    <string name="series_tab">المتابَعة</string>
     <string name="series_monitor">متابعة هذا المسلسل</string>
     <string name="series_monitored">متابَع</string>
     <string name="series_monitor_title">متابعة %1$s</string>
@@ -491,7 +488,6 @@
     <string name="series_monitoring">المتابعة</string>
     <string name="series_summary">%1$d من %2$d حلقة · %3$d ناقصة</string>
     <string name="series_summary_all">%1$d من %2$d حلقة</string>
-    <string name="series_next_air">الحلقة القادمة: %1$s</string>
     <string name="series_search_missing">البحث عن الحلقات الناقصة</string>
     <string name="series_search_missing_body">يبحث الآن، ثم يواصل البحث تلقائياً</string>
     <string name="series_nothing_missing">لا توجد حلقات ناقصة</string>
@@ -518,7 +514,6 @@
     <string name="series_last_error">فشل آخر بحث</string>
     <string name="series_last_grabbed">عُثر على إصدار</string>
     <string name="series_last_busy">قيد التحميل أصلًا</string>
-    <string name="series_empty">لا شيء متابَع</string>
     <string name="series_empty_body">اضغط + على فيلم أو مسلسل في «اكتشف»، فيبحث Aurelio عنه وينزّله تلقائيًا.</string>
     <string name="series_server_off">تعمل المتابعة والخادم يعمل. شغّله من النظرة العامة.</string>
     <string name="series_chip_calendar">التقويم</string>
@@ -526,8 +521,6 @@
     <string name="series_chip_history">السجل</string>
     <string name="series_chip_import">استيراد</string>
     <string name="series_title">المتابَعة</string>
-    <string name="series_counts">%1$d متابَع · %2$d ناقصة</string>
-    <string name="series_card_have">%1$d/%2$d</string>
     <string name="series_cal_empty">لا إصدارات حديثة أو قريبة</string>
     <string name="series_cal_empty_body">تظهر هنا الأفلام والحلقات المتابَعة: أسبوع مضى وشهران قادمان.</string>
     <string name="series_today">اليوم</string>
@@ -589,6 +582,61 @@
     <string name="discover_later">لاحقًا</string>
     <string name="discover_anime">أنمي</string>
     <string name="cat_anime_trending">الرائج الآن</string>
+    <string name="saga_title">سلسلة الأفلام</string>
+    <string name="saga_followed">متابَعة</string>
+    <string name="saga_follow">متابعة السلسلة كلها</string>
+    <string name="saga_follow_body">تُنزَّل الأفلام التي تنقصك، وكل فيلم جديد عند صدوره.</string>
+    <string name="saga_followed_body">تُنزَّل الأفلام الناقصة ويُضاف كل جديد تلقائيًا. للإيقاف أزلها من القوائم المتابَعة في الاستيراد.</string>
+    <string name="cat_watchlist">قائمة مشاهدتك</string>
+    <string name="clean_title">حذف ما شوهد</string>
+    <string name="clean_body">يُحذف الملف نهائيًا بعد هذه المدة من إنهاء مشاهدته في Aurel Player. تبقى المفضّلة، وما توقّف أحد في منتصفه، وملفات Aurel Server.</string>
+    <string name="clean_episodes">الحلقات</string>
+    <string name="clean_keep">لا يُحذف</string>
+    <string name="clean_confirm">حذف ما شوهد؟</string>
+    <string name="clean_delete">احذف</string>
+    <string name="subs_scan">البحث عن الترجمات الناقصة</string>
+    <string name="subs_scan_body">في المكتبة كلها، باللغات المختارة.</string>
+    <string name="subs_scan_none">لا يوجد فيديو تنقصه ترجمة</string>
+    <plurals name="saga_movies">
+        <item quantity="zero">%1$d فيلم</item>
+        <item quantity="one">%1$d فيلم</item>
+        <item quantity="two">%1$d فيلمان</item>
+        <item quantity="few">%1$d أفلام</item>
+        <item quantity="many">%1$d فيلمًا</item>
+        <item quantity="other">%1$d فيلم</item>
+    </plurals>
+    <plurals name="clean_after">
+        <item quantity="zero">بعد %1$d يوم</item>
+        <item quantity="one">بعد يوم واحد</item>
+        <item quantity="two">بعد يومين</item>
+        <item quantity="few">بعد %1$d أيام</item>
+        <item quantity="many">بعد %1$d يومًا</item>
+        <item quantity="other">بعد %1$d يوم</item>
+    </plurals>
+    <plurals name="clean_confirm_body">
+        <item quantity="zero">سيُحذف الآن %1$d ملف (%2$s)، وكذلك ما يستوفي المدة لاحقًا. لا يمكن التراجع.</item>
+        <item quantity="one">سيُحذف الآن %1$d ملف (%2$s)، وكذلك ما يستوفي المدة لاحقًا. لا يمكن التراجع.</item>
+        <item quantity="two">سيُحذف الآن %1$d ملف (%2$s)، وكذلك ما يستوفي المدة لاحقًا. لا يمكن التراجع.</item>
+        <item quantity="few">سيُحذف الآن %1$d ملفات (%2$s)، وكذلك ما يستوفي المدة لاحقًا. لا يمكن التراجع.</item>
+        <item quantity="many">سيُحذف الآن %1$d ملفًا (%2$s)، وكذلك ما يستوفي المدة لاحقًا. لا يمكن التراجع.</item>
+        <item quantity="other">سيُحذف الآن %1$d ملف (%2$s)، وكذلك ما يستوفي المدة لاحقًا. لا يمكن التراجع.</item>
+    </plurals>
+    <plurals name="notice_cleaned">
+        <item quantity="zero">حُذف %1$d ملف بعد مشاهدته</item>
+        <item quantity="one">حُذف %1$d ملف بعد مشاهدته</item>
+        <item quantity="two">حُذف %1$d ملف بعد مشاهدته</item>
+        <item quantity="few">حُذف %1$d ملفات بعد مشاهدته</item>
+        <item quantity="many">حُذف %1$d ملفًا بعد مشاهدته</item>
+        <item quantity="other">حُذف %1$d ملف بعد مشاهدته</item>
+    </plurals>
+    <plurals name="subs_scan_found">
+        <item quantity="zero">البحث عن ترجمات %1$d فيديو خلال الساعات القادمة</item>
+        <item quantity="one">البحث عن ترجمات %1$d فيديو خلال الساعات القادمة</item>
+        <item quantity="two">البحث عن ترجمات %1$d فيديو خلال الساعات القادمة</item>
+        <item quantity="few">البحث عن ترجمات %1$d فيديو خلال الساعات القادمة</item>
+        <item quantity="many">البحث عن ترجمات %1$d فيديو خلال الساعات القادمة</item>
+        <item quantity="other">البحث عن ترجمات %1$d فيديو خلال الساعات القادمة</item>
+    </plurals>
     <string name="cat_airing">يُعرض الآن</string>
     <string name="cat_rated">الأعلى تقييمًا</string>
     <string name="anime_sources_body">مسلسلات الأنمي تؤخذ من هذه الفرق والمواقع. الدقة والترميز والحجم كما في المسلسلات.</string>
@@ -1216,7 +1264,6 @@
     <string name="add_what">إضافة %1$s</string>
     <string name="add_follow">متابعة</string>
     <string name="add_follow_now">يُنزَّل فور توفّر نسخة جيدة، ثم تُرقّى لاحقًا</string>
-    <string name="add_follow_until">يُنزَّل تلقائيًا يوم صدوره: %1$s</string>
     <string name="add_follow_wait">يُنزَّل تلقائيًا حين يصدر رقميًا</string>
     <string name="add_seasons">اختيار المواسم</string>
     <string name="add_seasons_body">المواسم التي تختارها فقط</string>

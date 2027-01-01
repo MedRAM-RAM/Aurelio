@@ -413,17 +413,23 @@ class Organizer(
 
     // --- subtitles from addons ------------------------------------------------------------
 
+    /** The wanted languages that have no subtitle file beside [video]. */
+    fun missingSubtitles(video: File): Set<String> {
+        val wanted = cfg.subtitleLangs.split(',', ' ').mapNotNull { OrganizerCore.languageCode(it) }.distinct()
+        if (wanted.isEmpty() || !video.isFile) return emptySet()
+        val base = video.name.substringBeforeLast('.')
+        val have = video.parentFile!!.list().orEmpty().filter { MediaNameCore.isSubtitle(it) && OrganizerCore.namedAfter(it, base) }
+            .mapNotNull { OrganizerCore.subtitleInfo(it, base).lang }.toSet()
+        return (wanted - have).toSet()
+    }
+
     /**
      * Fetches the wanted languages that [dest] lacks, from subtitle addons; returns the ones still missing.
      * Throws when no addon could be reached.
      */
     fun fetchSubtitles(dest: File, type: String, videoId: String): Set<String> {
-        val wanted = cfg.subtitleLangs.split(',', ' ').mapNotNull { OrganizerCore.languageCode(it) }.distinct()
-        if (wanted.isEmpty() || !dest.isFile) return emptySet()
         val base = dest.name.substringBeforeLast('.')
-        val have = dest.parentFile!!.list().orEmpty().filter { MediaNameCore.isSubtitle(it) && OrganizerCore.namedAfter(it, base) }
-            .mapNotNull { OrganizerCore.subtitleInfo(it, base).lang }.toSet()
-        val missing = (wanted - have).toMutableSet()
+        val missing = missingSubtitles(dest).toMutableSet()
         if (missing.isEmpty()) return missing
         val found = stremio.subtitles(type, videoId, mapOf("filename" to dest.name, "videoSize" to dest.length().toString()))
         for (lang in missing.toList()) for (sub in found.filter { OrganizerCore.languageCode(it.lang) == lang || it.lang == lang }.take(3)) {

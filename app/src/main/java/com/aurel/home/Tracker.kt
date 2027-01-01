@@ -204,6 +204,9 @@ abstract class Tracker(
 
     // --- followed lists ------------------------------------------------------------------------------
 
+    /** Whether the list [catalog] of [url] is followed here. */
+    fun follows(url: String, catalog: String): Boolean = store.peek().objects("lists").any { sameList(it, url, catalog) }
+
     private fun sameList(l: JSONObject, url: String, catalog: String) = l.optString("url") == url && l.optString("catalog") == catalog
 
     private fun syncLists(now: Long) {
@@ -227,6 +230,9 @@ abstract class Tracker(
         if (keep.size != list.length()) root.put("removed", JSONArray((root.strings("removed") - id + id).takeLast(500)))
         root.put(listKey, JSONArray(keep)); keep.size != list.length()
     }
+
+    /** A title that is not followed, which a followed list must not bring back either. */
+    fun keepOut(id: String) = edit { root -> root.put("removed", JSONArray((root.strings("removed") - id + id).takeLast(500))) }
 
     fun set(id: String, b: JSONObject): Boolean = edit { root ->
         val t = root.find(id) ?: return@edit false

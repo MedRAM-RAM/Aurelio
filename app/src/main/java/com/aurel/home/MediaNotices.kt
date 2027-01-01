@@ -53,6 +53,8 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         post(ID_FILED, strings.resources.getQuantityString(R.plurals.notice_filed, names.size, names.size), names.take(6).joinToString("\n"), LibraryActivity::class.java)
     }
 
+    fun cleaned(names: List<String>) = post(ID_CLEANED, strings.resources.getQuantityString(R.plurals.notice_cleaned, names.size, names.size), names.take(6).joinToString("\n"), LibraryActivity::class.java)
+
     fun review(count: Int) = post(ID_REVIEW, strings.getString(R.string.notice_review), strings.resources.getQuantityString(R.plurals.notice_review_body, count, count), OrganizerActivity::class.java)
 
     fun lowSpace(folder: String, free: String) = post(ID_SPACE, strings.getString(R.string.notice_space), strings.getString(R.string.notice_space_body, folder, free), DownloadsActivity::class.java)
@@ -67,6 +69,7 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         private const val ID_REVIEW = 7102
         private const val ID_SPACE = 7103
         private const val ID_ERROR = 7104
+        private const val ID_CLEANED = 7105
         private const val ID_DONE = 7200
         private const val ID_FAILED = 12000
     }
