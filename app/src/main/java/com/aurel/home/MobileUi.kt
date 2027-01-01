@@ -286,21 +286,16 @@ class MobileUi(val activity: Activity) {
     private var bell: View? = null
     private var bellDot: View? = null
 
-    /** The bell of the five main screens: it stays at the top end corner while the page scrolls under it. */
-    private fun bell(): FrameLayout = FrameLayout(activity).apply {
-        background = ripple(InsetDrawable(shape(p.surfaceContainer, Shape.MD), dp(3)), InsetDrawable(shape(Color.WHITE, Shape.MD), dp(3)), p.onSurface)
-        pressScale(this)
-        addView(IconView(activity, Icon.Bell, p.onSurface), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-        // On the bell's shoulder, with a rim of the plate's colour so that it stands apart from the lines.
+    /** The bell of the five main screens: the last button of the title's row, and it leaves with it. */
+    private fun bellButton(): FrameLayout = iconButton(Icon.Bell, activity.getString(R.string.notices_title), color = p.onSurface) {
+        activity.startActivity(android.content.Intent(activity, NotificationsActivity::class.java))
+    }.apply {
         val dot = View(activity).apply {
-            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(p.tertiary); setStroke(dp(2), p.surfaceContainer) }
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(p.tertiary); setStroke(dp(2), p.background) }
             visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         bellDot = dot
         addView(dot, FrameLayout.LayoutParams(dp(12), dp(12), Gravity.TOP or Gravity.END).apply { topMargin = dp(9); marginEnd = dp(10) })
-        contentDescription = activity.getString(R.string.notices_title); tooltipText = contentDescription
-        isClickable = true; isFocusable = true; role(this, "android.widget.Button")
-        setOnClickListener { haptic(this, Haptic.Tick); activity.startActivity(android.content.Intent(activity, NotificationsActivity::class.java)) }
         bell = this
     }
 
@@ -337,7 +332,7 @@ class MobileUi(val activity: Activity) {
      * when [selected] is one of them. A page with [back] has its way back and its actions in a row that stays; the
      * title comes into it in small letters once the large one is gone.
      */
-    fun page(selected: Class<out Activity>? = null, title: String? = null, subtitle: String? = null, back: Boolean = false, maxWidth: Int = 720): LinearLayout {
+    fun page(selected: Class<out Activity>? = null, title: String? = null, subtitle: String? = null, back: Boolean = false, maxWidth: Int = 720, hero: Boolean = false): LinearLayout {
         applyWindow()
         val host = activity as? MobileActivity
         val opens = host != null && host.mainTab == null
@@ -371,15 +366,21 @@ class MobileUi(val activity: Activity) {
             }
             bar.addView(small, lp(0, -2, 1f, start = 4))
             topActions = row().also { bar.addView(it) }
-            main.addView(bar, lp(-1, -2))
+            if (!hero) main.addView(bar, lp(-1, -2))
         }
-        if (title != null) {
+        if (hero) {
+            content.clipChildren = false; content.clipToPadding = false
+            // Over the picture the bar is bare; it fills in, with the title, as the picture leaves.
+            scroll.onScroll { y ->
+                val on = ((y - dpf(180f)) / dpf(60f)).coerceIn(0f, 1f)
+                small?.alpha = on; bar?.setBackgroundColor(p.alpha(p.background, on))
+            }
+        } else if (title != null) {
             val head = row().apply { setPaddingRelative(dp(Space.SM), dp(if (back) 0 else Space.MD), 0, 0); minimumHeight = dp(48) }
             val big = text(title, TypeStyle.HeadlineMedium).apply { isAccessibilityHeading = true }.also { headline = it }
             head.addView(big, lp(0, -2, 1f))
             if (!back) topActions = row().also { head.addView(it) }
-            // The corner belongs to the bell.
-            if (selected?.let(Tab::of) != null) head.setPaddingRelative(dp(Space.SM), dp(Space.MD), dp(56), 0)
+            if (selected?.let(Tab::of) != null) head.addView(bellButton())
             content.addView(head, lp())
             hint = text(subtitle.orEmpty(), TypeStyle.BodyMedium, p.onSurfaceVariant).apply { tag = "subtitle"; if (subtitle == null) visibility = View.GONE }
             content.addView(hint, lp(top = Space.XXS, bottom = Space.MD, start = Space.SM, end = Space.SM))
@@ -392,8 +393,9 @@ class MobileUi(val activity: Activity) {
         scroll.edges(above, under)
         main.addView(FrameLayout(activity).apply {
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
-            addView(above, FrameLayout.LayoutParams(-1, dp(24), Gravity.TOP))
+            if (!hero) addView(above, FrameLayout.LayoutParams(-1, dp(24), Gravity.TOP))
             under?.let { addView(it, FrameLayout.LayoutParams(-1, dp(24), Gravity.BOTTOM)) }
+            if (hero) bar?.let { addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.TOP)) }
         }, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val shell: LinearLayout
@@ -405,19 +407,15 @@ class MobileUi(val activity: Activity) {
             else { shell.addView(main, LinearLayout.LayoutParams(-1, 0, 1f)); shell.addView(n, LinearLayout.LayoutParams(-1, -2)) }
         } else shell = main
         frame.addView(shell, FrameLayout.LayoutParams(-1, -1))
-        val corner = if (tab == null) null else bell().also { frame.addView(it, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END)) }
 
         val top = content.paddingTop; val end = content.paddingBottom
         frame.setOnApplyWindowInsetsListener { _, insets ->
             val b = bars(insets)
             bottomInset = b.bottom
-            corner?.let { c ->
-                (c.layoutParams as FrameLayout.LayoutParams).let { it.topMargin = b.top + top + dp(Space.MD); it.marginEnd = dp(Space.GUTTER) + if (rtl) b.left else b.right; c.layoutParams = it }
-            }
             bar?.setPadding(dp(4), b.top + dp(4), dp(8), 0)
             if (bar == null && above.layoutParams.height != b.top + dp(16)) { above.layoutParams.height = b.top + dp(16); above.requestLayout() }
             // Without a row that stays, the content goes up behind the status bar and fades there.
-            content.setPadding(dp(Space.GUTTER), top + if (bar == null) b.top else 0, dp(Space.GUTTER), end + if (nav == null || rail) b.bottom else 0)
+            content.setPadding(dp(Space.GUTTER), if (hero) 0 else top + if (bar == null) b.top else 0, dp(Space.GUTTER), end + if (nav == null || rail) b.bottom else 0)
             val n = nav
             if (n != null && !rail) {
                 n.setPadding(dp(8), 0, dp(8), b.bottom)
