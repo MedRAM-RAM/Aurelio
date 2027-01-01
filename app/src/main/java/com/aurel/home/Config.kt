@@ -201,10 +201,17 @@ class Config(ctx: Context) {
         get() = prefs.getString("subtitle_langs", "")!!
         set(v) = prefs.edit().putString("subtitle_langs", v).apply()
 
-    /** Which releases are taken for [type] ("movie" or "series"), in the user's order. */
-    fun choice(type: String): PickCore.Choice = PickCore.parse(prefs.getString(pickKey(type), null), type == "movie") ?: oldChoice(type)
+    /** Which releases are taken for [type] ("movie", "series" or [StremioCore.ANIME]: anime shows), in the user's order. */
+    fun choice(type: String): PickCore.Choice = PickCore.parse(prefs.getString(pickKey(type), null), type == "movie")
+        // Until the user arranges it, anime is taken as shows are, from those who release anime.
+        ?: if (type == StremioCore.ANIME) choice("series").copy(groups = AnimeCore.DEFAULT_GROUPS, sites = AnimeCore.DEFAULT_SITES) else oldChoice(type)
     fun setChoice(type: String, c: PickCore.Choice) = prefs.edit().putString(pickKey(type), c.json().toString()).apply()
-    private fun pickKey(type: String) = if (type == "series") "pick_series" else "pick_movie"
+    private fun pickKey(type: String) = when (type) { "series" -> "pick_series"; StremioCore.ANIME -> "pick_anime"; else -> "pick_movie" }
+
+    /** Release groups that showed up in searches for anime: the settings offer them beside the known ones. */
+    var animeGroups: List<String>
+        get() = prefs.getString("anime_groups", "")!!.split(',').filter { it.isNotBlank() }
+        set(v) = prefs.edit().putString("anime_groups", v.joinToString(",")).apply()
 
     /** What 1.1.2 and older kept: one set of limits for both, but the size. */
     private fun oldChoice(type: String): PickCore.Choice {
@@ -214,7 +221,7 @@ class Config(ctx: Context) {
     }
 
     /** Everything the settings say about the releases of [type]. */
-    fun rules(type: String) = SeriesCore.Rules(choice(type), seriesMinSeeders, false, seriesPacks, seriesPackMinSeeders,
+    fun rules(type: String, anime: Boolean = false) = SeriesCore.Rules(choice(if (anime && type == "series") StremioCore.ANIME else type), seriesMinSeeders, false, seriesPacks, seriesPackMinSeeders,
         StremioCore.Taste(StremioCore.Taste.parse(releaseBlocked), StremioCore.Taste.parse(releasePreferred), releaseNoHdr, releaseOriginal))
 
     /** Words that rule a release out, and words that put it first, comma-separated (see [StremioCore.Taste]). */
@@ -328,7 +335,7 @@ class Config(ctx: Context) {
     val oldMediaFolder: String? get() = prefs.getString("storage.Media", null)
 
     private companion object {
-        val PICK_KEYS = listOf("pick_movie", "pick_series")
+        val PICK_KEYS = listOf("pick_movie", "pick_series", "pick_anime")
         val OLD_PICK_KEYS = setOf("stream_max_res", "stream_max_gb", "episode_max_gb", "release_codec", "series_upgrade", "series_cutoff")
     }
 }

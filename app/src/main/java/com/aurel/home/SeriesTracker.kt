@@ -109,6 +109,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             meta.year?.let { s.put("year", it) }
             meta.poster?.let { s.put("poster", it) }
             meta.background?.let { s.put("background", it) }
+            s.put("anime", meta.anime)
             s.put("status", meta.status.orEmpty()).put("runtime", meta.runtime.orEmpty()).put("rating", meta.rating.orEmpty()).put("genres", JSONArray(meta.genres.take(3)))
         }
     }
@@ -324,7 +325,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         for (s in titles()) {
             out.put(JSONObject().put("id", s.optString("id")).put("name", s.optString("name")).put("year", s.optInt("year", 0)).put("poster", s.optString("poster"))
                 .put("monitored", s.optBoolean("monitored", true)).put("monitor", s.optString("monitor")).put("added", s.optLong("added")).put("ended", s.optString("status").equals("ended", true))
-                .put("runtime", s.optString("runtime")).put("rating", s.optString("rating")).put("genres", s.optJSONArray("genres") ?: JSONArray()).put("counts", counts(s, haveMap(s), coverage(s.optString("id")), now)))
+                .put("runtime", s.optString("runtime")).put("rating", s.optString("rating")).put("genres", s.optJSONArray("genres") ?: JSONArray()).put("anime", s.optBoolean("anime")).put("counts", counts(s, haveMap(s), coverage(s.optString("id")), now)))
         }
         return JSONObject().put("items", out)
     }

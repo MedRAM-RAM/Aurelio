@@ -117,8 +117,13 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     private fun identity(req: JSONObject) = Identity(
         req.optString("type"), req.optString("name"), req.optInt("year", 0).takeIf { it > 0 }, req.optString("imdb").takeIf { OrganizerCore.IMDB.matches(it) },
-        req.optInt("season", -1).takeIf { it >= 0 }, req.optInt("episode", -1).takeIf { it >= 0 }?.let { listOf(it) }.orEmpty(),
+        req.optInt("season", -1).takeIf { it >= 0 }, req.optInt("episode", -1).takeIf { it >= 0 }?.let { listOf(it) }.orEmpty(), span(req),
     )
+
+    private fun span(req: JSONObject) = if (!req.has("before")) null else AnimeCore.Span(req.optInt("before"), req.optInt("count"), req.optBoolean("absolute"))
+
+    /** Whether [id] is an anime show, by what the addons say of it; anime movies follow the movie settings. */
+    internal fun isAnime(type: String, id: String): Boolean = type == "series" && runCatching { stremio.meta(type, id.substringBefore(':'))?.anime }.getOrNull() == true
 
     /** libtorrent checks every piece as it arrives, so finished is ready. */
     private fun ready(t: Torrent) = t.complete
@@ -225,7 +230,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             val t = torrentFor(req, all) ?: continue
             if (!t.hasMetadata || t.files.isEmpty() || t.files.any { it.index < 0 }) continue
             val season = req.optInt("season", -1).takeIf { it >= 0 }
-            val any = SeriesCore.episodesIn(t.files.map { Triple(it.index, it.path, it.size) }, season)
+            val files = t.files.map { Triple(it.index, it.path, it.size) }
+            // An anime season's torrent may count its episodes from the show's first one: its numbers tell.
+            val span = span(req)?.let { s ->
+                s.copy(absolute = AnimeCore.absolute(files.filter { MediaNameCore.isVideo(it.second) }.flatMap { MediaNameCore.parse(it.second.substringAfterLast('/')).absolute }, s))
+            }
+            val any = SeriesCore.episodesIn(files, season, span)
             val held = any.filterKeys { season == null || it.substringBefore(':') == "$season" }
             val mine = if (req.optBoolean("auto") && season != null) {
                 val wanted = series.wantedOf(req.optString("imdb"), season, req.optString("id")) { r -> (torrentFor(r, all)?.progress ?: 0.0) < SLOW_PROGRESS }
@@ -238,7 +248,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
                 organizer.log.add("Not the season it says: ${req.optString("release")}")
                 withdraw(req, all); continue
             }
-            updateRequests { list -> list.filter { it.optString("id") == req.optString("id") }.forEach { it.put("eps", JSONArray(mine.keys.toList())).put("idx", JSONArray(mine.values.toList())) } }
+            updateRequests { list -> list.filter { it.optString("id") == req.optString("id") }.forEach { it.put("eps", JSONArray(mine.keys.toList())).put("idx", JSONArray(mine.values.toList()))
+                if (span?.absolute == true) it.put("absolute", true) } }
             select(t)
         }
     }
@@ -383,7 +394,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             // Files left over from a request that was filed only in part still belong to it.
             val own = indexes(req).toSet()
             val files = t?.files?.filter { it.selected && (own.isEmpty() || it.index < 0 || it.index in own || !MediaNameCore.isVideo(it.path)) }?.map { host(it.path) } ?: req.optJSONArray("waiting")?.let { a -> (0 until a.length()).map(a::getString).filter { File(it).isFile } }.orEmpty()
-            for (f in files) tracked[f] = Organizer.Tracked(identity(req), req.getString("id"), req.optBoolean("auto"))
+            val identity = identity(req).copy(single = files.count { MediaNameCore.isVideo(it) } == 1)
+            for (f in files) tracked[f] = Organizer.Tracked(identity, req.getString("id"), req.optBoolean("auto"))
         }
         val takenAway = HashSet<String>()
         // Without the engine's answer an untracked file cannot be known to be safe to move.
@@ -570,6 +582,11 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             .put("addon", stream.addon).put("state", "downloading").put("added", now).put("updated", now)
             .put("score", stream.quality.score).put("auto", body.optBoolean("auto")).put("progressAt", now)
         if (fileIdx != null) req.put("fileIdx", fileIdx)
+        val season = body.optInt("season", -1)
+        if (season > 0 && isAnime(type, body.optString("id")))
+            runCatching { stremio.meta(type, body.optString("id").substringBefore(':')) }.getOrNull()
+                ?.let { m -> AnimeCore.span(m.videos.map { it.season to it.episode }, season) }
+                ?.let { req.put("before", it.before).put("count", it.count) }
         if (body.optBoolean("quick")) req.put("quick", true)
         body.optJSONArray("tried")?.let { req.put("tried", it) }
         updateRequests { it += req }
@@ -604,7 +621,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (found.addons == 0) throw ApiError(404, tr(R.string.title_no_addons))
         if (found.streams.isEmpty() && found.failed.size == found.addons) throw ApiError(502, tr(R.string.err_addons_offline))
         // Asked for by hand: a pack needs no more seeders than anything else.
-        val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
+        val rules = cfg.rules(type, isAnime(type, id)).let { it.copy(packMinSeeders = it.minSeeders) }
         val best = SeriesCore.acceptable(found.streams, rules, tracker(type).blocked(id) + b.strings("tried"), pack = if (pack) SeriesCore.Season(b.optInt("season", 1), series.episodes(id, b.optInt("season", 1))) else null).firstOrNull { it.seeders != 0 }
             ?: throw ApiError(404, if (found.streams.isEmpty()) tr(R.string.title_no_streams) else if (pack) tr(R.string.err_no_pack) else tr(R.string.err_nothing_fits, found.streams.size))
         return startDownload(b.put("quick", !b.optBoolean("auto")), best, pack)

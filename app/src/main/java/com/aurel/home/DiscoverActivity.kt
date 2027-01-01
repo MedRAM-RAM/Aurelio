@@ -29,9 +29,9 @@ class DiscoverActivity : MobileActivity() {
     private lateinit var modes: MobileUi.Segmented
     private lateinit var body: LinearLayout
 
-    /** 0 movies, 1 shows, 2 saved for later. */
-    private var mode = 0
-    private val type get() = if (mode == 1) "series" else "movie"
+    /** [MOVIES], [SHOWS], [ANIME] or [LATER]: saved for later. */
+    private var mode = MOVIES
+    private val type get() = when (mode) { SHOWS -> "series"; ANIME -> StremioCore.ANIME; else -> "movie" }
     private var query = ""
     /** Counts what was asked for: an answer to an older question is dropped. */
     private var token = 0
@@ -51,7 +51,7 @@ class DiscoverActivity : MobileActivity() {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         titles = DiscoverUi(this, design).also { it.savedChanged = ::redraw }
-        mode = savedInstanceState?.getInt("mode") ?: 0
+        mode = savedInstanceState?.getInt("mode") ?: MOVIES
         val page = design.page(DiscoverActivity::class.java, getString(R.string.discover_say))
         design.topAction(Icon.Sparkle, getString(R.string.discover_surprise)) { surprise() }
         design.topAction(Icon.Tune, getString(R.string.discover_options)) { titles.options(::redraw) }
@@ -62,9 +62,9 @@ class DiscoverActivity : MobileActivity() {
         working = FlowBar(this, p).apply { fraction = null; visibility = View.INVISIBLE }
         page.addView(working, design.lp(top = Space.XS, bottom = Space.XS))
         recent = design.column(); page.addView(recent)
-        modes = design.segmented(listOf(R.string.discover_movies, R.string.discover_shows, R.string.discover_later).map(::getString), mode) { i ->
+        modes = design.segmented(listOf(R.string.discover_movies, R.string.discover_shows, R.string.discover_anime, R.string.discover_later).map(::getString), mode) { i ->
             mode = i; filters = DiscoverCore.Filters()
-            search.edit.hint = getString(if (i == 2) R.string.discover_saved_search else R.string.discover_search_hint)
+            search.edit.hint = getString(if (i == LATER) R.string.discover_saved_search else R.string.discover_search_hint)
             draw()
         }
         page.addView(modes.view, design.lp(bottom = Space.SM))
@@ -99,7 +99,7 @@ class DiscoverActivity : MobileActivity() {
         return true
     }
 
-    private val atHome get() = mode != 2 && query.isEmpty()
+    private val atHome get() = mode != LATER && query.isEmpty()
 
     // --- search -----------------------------------------------------------------------------------
 
@@ -108,18 +108,18 @@ class DiscoverActivity : MobileActivity() {
         drawRecent()
         ui.removeCallbacksAndMessages(null)
         when {
-            mode == 2 -> { query = text; draw() }
+            mode == LATER -> { query = text; draw() }
             text.length < 2 -> { working.visibility = View.INVISIBLE; if (query.isNotEmpty()) { query = ""; token++; draw() } }
             else -> ui.postDelayed(::look, 450)
         }
     }
 
-    private fun remember() { if (mode != 2 && search.value.isNotEmpty()) cfg.searchHistory = DiscoverCore.remember(cfg.searchHistory, search.value); drawRecent() }
+    private fun remember() { if (mode != LATER && search.value.isNotEmpty()) cfg.searchHistory = DiscoverCore.remember(cfg.searchHistory, search.value); drawRecent() }
 
     /** Asks for movies and shows at once; until the answer is there the page stays as it is. */
     private fun look() {
         val q = search.value
-        if (mode == 2 || q.isEmpty()) return
+        if (mode == LATER || q.isEmpty()) return
         if (query.isEmpty()) filters = DiscoverCore.Filters()
         query = q
         val mine = ++token
@@ -144,7 +144,7 @@ class DiscoverActivity : MobileActivity() {
         body.addView(titles.filters(filters) { filters = it; drawFound() })
         val shown = DiscoverCore.refine(found, filters)
         if (shown.isEmpty()) return nothingLeft { drawFound() }
-        val parts = listOf("movie" to R.string.discover_movies, "series" to R.string.discover_shows).let { if (mode == 1) it.reversed() else it }
+        val parts = listOf("movie" to R.string.discover_movies, "series" to R.string.discover_shows).let { if (mode == SHOWS || mode == ANIME) it.reversed() else it }
         for ((t, name) in parts) {
             val list = shown.filter { it.type == t }
             if (list.isEmpty()) continue
@@ -157,7 +157,7 @@ class DiscoverActivity : MobileActivity() {
     private fun drawRecent() {
         recent.removeAllViews()
         val history = cfg.searchHistory
-        if (mode == 2 || history.isEmpty() || !search.edit.hasFocus() || search.value.isNotEmpty()) return
+        if (mode == LATER || history.isEmpty() || !search.edit.hasFocus() || search.value.isNotEmpty()) return
         val chips = history.map { q -> design.chip(q, Icon.Clock) { search.set(q); ui.removeCallbacksAndMessages(null); search.hideKeyboard(); look() } } +
             design.chip(getString(R.string.discover_clear_history), Icon.Close) { cfg.searchHistory = emptyList(); drawRecent() }
         recent.addView(design.strip(chips))
@@ -169,16 +169,16 @@ class DiscoverActivity : MobileActivity() {
     private fun clear() { body.removeAllViews(); slots.clear() }
 
     private fun draw() {
-        if (mode != 2 && query.isNotEmpty()) { if (found.isNotEmpty()) drawFound() else look(); return }
+        if (mode != LATER && query.isNotEmpty()) { if (found.isNotEmpty()) drawFound() else look(); return }
         token++
         working.visibility = View.INVISIBLE
-        if (mode == 2) drawSaved() else drawHome()
+        if (mode == LATER) drawSaved() else drawHome()
     }
 
     /** The same again, where the user is. */
     private fun redraw() {
         savedCount = cfg.watchLater.size
-        if (!atHome && mode != 2) { if (found.isNotEmpty()) drawFound(); return }
+        if (!atHome && mode != LATER) { if (found.isNotEmpty()) drawFound(); return }
         val scroll = design.scroll ?: return
         val y = scroll.scrollY
         draw()
@@ -237,7 +237,7 @@ class DiscoverActivity : MobileActivity() {
             }
         }
         val later = saved.filter { it.type == type && it.id !in titles.have }
-        if (later.isNotEmpty()) slot { box -> shelf(box, getString(R.string.discover_later), later) { modes.select(2, notify = true) } }
+        if (later.isNotEmpty()) slot { box -> shelf(box, getString(R.string.discover_later), later) { modes.select(LATER, notify = true) } }
         slot { box -> because(box, mine) }
         for (s in rows.drop(1)) slot { box ->
             val head = design.shelfHeader(titles.shelfName(s)) { startActivity(CatalogActivity.intent(this, s)) }
@@ -328,11 +328,15 @@ class DiscoverActivity : MobileActivity() {
 
     /** One title for someone who can't decide. */
     private fun surprise() {
-        val pool = (if (mode == 2) cfg.watchLater else loaded.values.flatten().filter { it.type == type }).distinctBy { it.id }
+        val pool = (when (mode) {
+            LATER -> cfg.watchLater
+            ANIME -> loaded.filterKeys { "|${StremioCore.ANIME}|" in it }.values.flatten()
+            else -> loaded.values.flatten().filter { it.type == type }
+        }).distinctBy { it.id }
         val m = DiscoverCore.surprise(pool, titles.have, kotlin.random.Random.Default) ?: return design.snackbar(getString(R.string.discover_surprise_none))
         design.haptic(body, Haptic.Confirm)
         titles.open(m)
     }
 
-    private companion object { const val HERO = 212; val PICK = kotlin.random.Random.nextInt(1000) }
+    private companion object { const val MOVIES = 0; const val SHOWS = 1; const val ANIME = 2; const val LATER = 3; const val HERO = 212; val PICK = kotlin.random.Random.nextInt(1000) }
 }

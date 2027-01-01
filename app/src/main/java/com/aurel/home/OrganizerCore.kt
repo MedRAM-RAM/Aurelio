@@ -23,6 +23,10 @@ object OrganizerCore {
         val imdb: String? = null,
         val season: Int? = null,
         val episodes: List<Int> = emptyList(),
+        /** Of an anime season: where it lies when episodes are counted from the show's first one. */
+        val span: AnimeCore.Span? = null,
+        /** The request has one video file: it is the episode asked for, however the file numbers it. */
+        val single: Boolean = false,
     ) {
         val series get() = type == "series"
     }
@@ -133,6 +137,16 @@ object OrganizerCore {
         val req = c.request ?: c.lookup
         if (req != null) {
             if (!req.series) return req.copy(season = null, episodes = emptyList())
+            if (parsed.absolute.isNotEmpty()) {
+                // "Show - 1085" for season 21, episode 194.
+                if (req.single && req.season != null && req.episodes.isNotEmpty()) return req
+                val span = req.span
+                if (span != null && req.season != null) {
+                    val local = parsed.absolute.mapNotNull { AnimeCore.local(it, span) }
+                    // A number of another season waits for the user.
+                    return req.copy(season = req.season.takeIf { local.isNotEmpty() }, episodes = local)
+                }
+            }
             val season = parsed.season ?: req.season ?: (if (parsed.isEpisode) 1 else null)
             val episodes = parsed.episodes.ifEmpty { if (req.episodes.isNotEmpty() && (season == req.season)) req.episodes else if (req.season != null) parsed.absolute else emptyList() }
             return req.copy(season = season, episodes = episodes)

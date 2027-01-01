@@ -61,8 +61,13 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             get && seg == listOf("browse") -> {
                 val url = r.query["url"].orEmpty(); val id = r.query["id"].orEmpty()
                 if (url == Fresh.URL) stremio.ensureDefaults()
-                val list = engine.browse(url, kind(r.query["type"]), id, r.query["skip"]?.toIntOrNull() ?: 0, r.query["genre"])
+                val skip = r.query["skip"]?.toIntOrNull() ?: 0
+                val anime = r.query["type"] == StremioCore.ANIME
+                // Of an anime list several entries are one show: the screen is told where the addon's next page starts.
+                val page = if (anime) stremio.page(url, StremioCore.ANIME, id, skip, r.query["genre"]) else null
+                val list = page?.first ?: engine.browse(url, kind(r.query["type"]), id, skip, r.query["genre"])
                 val o = JSONObject().put("results", JSONArray(list.map { it.json() }))
+                if (page != null) o.put("next", skip + page.second).put("more", page.second > 0)
                 if (url == Fresh.URL) o.put("more", false)
                 if (url == MediaEngine.TRAKT) o.put("more", list.isNotEmpty() && TraktCore.shelves.firstOrNull { it.id == id }?.paged == true)
                 Response.json(o)
@@ -98,16 +103,23 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         val type = kind(r.query["type"]); val id = r.query["id"].orEmpty()
         val packs = r.query["packs"] == "1"
         val videoId = if (type == "series") StremioCore.videoId(id, r.query["season"]?.toIntOrNull() ?: 1, if (packs) 1 else r.query["episode"]?.toIntOrNull() ?: 1) else id
-        val rules = cfg.rules(type).let { it.copy(packMinSeeders = it.minSeeders) }
+        val anime = engine.isAnime(type, id)
+        val rules = cfg.rules(type, anime).let { it.copy(packMinSeeders = it.minSeeders) }
         val found = stremio.streams(type, videoId)
         val season = r.query["season"]?.toIntOrNull() ?: 1
         val whole = if (packs) SeriesCore.Season(season, engine.series.episodes(id, season)) else null
         val (fakes, real) = found.streams.partition { it.fake }
         val ranked = StremioCore.rank(real, rules.prefs(whole)).filter { !packs || it.seasonPack }
         fun usable(s: StremioCore.Stream) = s.torrent || s.url != null
+        // The anime settings offer every group that has shown up.
+        if (anime) {
+            val known = AnimeCore.GROUPS.keys.toList()
+            val seen = cfg.animeGroups
+            AnimeCore.remember(seen, ranked.mapNotNull { ReleaseViewCore.group(it, known) }).let { if (it != seen) cfg.animeGroups = it }
+        }
         val why = ranked.associateWith { SeriesCore.refusal(it, rules, pack = whole) }
         return Response.json(JSONObject()
-            .put("streams", JSONArray(ranked.take(80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
+            .put("streams", JSONArray(ranked.take(if (r.query["all"] == "1") 300 else 80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
             .put("fakes", fakes.size).put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)
             .put("best", ranked.indexOfFirst { it.seeders != 0 && usable(it) && why[it] == null }))
     }

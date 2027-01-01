@@ -45,7 +45,7 @@ class CatalogActivity : MobileActivity() {
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shelf", shelf.json().toString()) }
     override fun onResumeUnlocked() = titles.refresh { if (items.isNotEmpty()) drawAll() }
 
-    private fun subtitle() = getString(if (shelf.type == "series") R.string.discover_shows else R.string.discover_movies) + " · " + shelf.addon
+    private fun subtitle() = getString(when (shelf.type) { "series" -> R.string.discover_shows; StremioCore.ANIME -> R.string.discover_anime; else -> R.string.discover_movies }) + " · " + shelf.addon
 
     private fun drawGenres() {
         genres.removeAllViews()
@@ -108,9 +108,10 @@ class CatalogActivity : MobileActivity() {
             }
             r.onSuccess { o ->
                 val page = titles.titles(o); val before = items.size
-                skip += page.size
+                skip = o.optInt("next", skip + page.size)
                 val added = DiscoverCore.appendPage(items, page)
-                more = added && (if (o.has("more")) o.optBoolean("more") else page.size >= 20)
+                // A page of an anime list can hold only seasons of shows that are here already.
+                more = (added || o.has("next")) && (if (o.has("more")) o.optBoolean("more") else page.size >= 20)
                 if (first || filters.sort != DiscoverCore.Sort.DEFAULT || !more && shown().isEmpty()) { drawAll(); if (first) design.enter(wall.view) }
                 else { wall.add(DiscoverCore.refine(items.subList(before, items.size), filters, titles.hidden).map { titles.item(it) }); body.post(::near) }
             }

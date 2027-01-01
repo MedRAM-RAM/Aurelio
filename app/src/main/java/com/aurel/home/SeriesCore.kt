@@ -134,14 +134,16 @@ object SeriesCore {
     private const val OVER_MS = 21 * DAY
 
     /** The episodes in a torrent's [files] (its paths with their numbers): "s:e" to the file's number. The largest file of an episode counts. */
-    fun episodesIn(files: List<Triple<Int, String, Long>>, season: Int?): Map<String, Int> {
+    fun episodesIn(files: List<Triple<Int, String, Long>>, season: Int?, span: AnimeCore.Span? = null): Map<String, Int> {
         val out = HashMap<String, Pair<Int, Long>>()
         for ((index, path, size) in files) {
             if (!MediaNameCore.isVideo(path) || path.contains("sample", ignoreCase = true)) continue
             val parts = path.split('/').filter { it.isNotEmpty() }
             val name = MediaNameCore.parse(parts.last(), parts.getOrNull(parts.size - 2), parts.getOrNull(parts.size - 3))
             for (e in name.episodes.ifEmpty { name.absolute }) {
-                val key = key(name.season ?: season ?: continue, e)
+                // A number counted from the show's first episode is put back into its season; a folder's own season numbering doesn't count.
+                val key = if (span != null && season != null && name.absolute.isNotEmpty()) key(season, AnimeCore.local(e, span) ?: continue)
+                    else key(name.season ?: season ?: continue, e)
                 if (size > (out[key]?.second ?: -1)) out[key] = index to size
             }
         }
