@@ -1,3 +1,11 @@
+# Aurelio 1.1.66 | Android 9+ · ARM64
+
+- Subtitles: choose how many to keep per language (1 to 5), and let the app check their timing. It keeps the ones that agree with each other or with the video's own subtitle, and fixes a constant delay. This works with every subtitle addon.
+- Subtitles: a switch for finding them by itself.
+- Addons, Playback: skip intros, recaps and credits in Aurel Player. Times come from IntroDB; named chapters in the file work too.
+- Addons, Playback: small pictures while seeking, made while nobody is watching.
+- Aurel Player needs version 3.0.34 to use the skip times, chapters and pictures.
+
 # Aurelio 1.1.65 | Android 9+ · ARM64
 
 - A new title page: the artwork at the top, one main button, follow, watched and watch later in one quiet row, and seasons as tabs. Everything else is under the ⋮ button.

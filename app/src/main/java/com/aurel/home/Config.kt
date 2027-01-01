@@ -225,6 +225,31 @@ class Config(ctx: Context) {
         get() = prefs.getString("subtitle_langs", "")!!
         set(v) = prefs.edit().putString("subtitle_langs", v).apply()
 
+    /** New files are given subtitles by themselves; searching by hand works either way. */
+    var subtitleAuto: Boolean
+        get() = prefs.getBoolean("subtitle_auto", true)
+        set(v) = prefs.edit().putBoolean("subtitle_auto", v).apply()
+
+    /** How many subtitles are kept for each language. */
+    var subtitleCount: Int
+        get() = prefs.getInt("subtitle_count", 3).coerceIn(1, 5)
+        set(v) = prefs.edit().putInt("subtitle_count", v).apply()
+
+    /** The best timed ones are chosen and a constant delay is corrected ([SubtitleTimingCore]). */
+    var subtitleTiming: Boolean
+        get() = prefs.getBoolean("subtitle_timing", true)
+        set(v) = prefs.edit().putBoolean("subtitle_timing", v).apply()
+
+    /** Where intros and credits are, asked of IntroDB by IMDb id, for players to skip them. */
+    var skipSegments: Boolean
+        get() = prefs.getBoolean("skip_segments", true)
+        set(v) = prefs.edit().putBoolean("skip_segments", v).apply()
+
+    /** Small pictures of each video, made while nobody watches, shown by players while seeking. */
+    var seekPictures: Boolean
+        get() = prefs.getBoolean("seek_pictures", true)
+        set(v) = prefs.edit().putBoolean("seek_pictures", v).apply()
+
     /** Which releases are taken for [type] ("movie", "series" or [StremioCore.ANIME]: anime shows), in the user's order. */
     fun choice(type: String): PickCore.Choice {
         val own = PickCore.parse(prefs.getString(pickKey(type), null), type == "movie")

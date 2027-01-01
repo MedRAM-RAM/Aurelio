@@ -24,6 +24,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - One report of anonymous usage numbers (`Usage`, switch in Settings; `FeedbackCore.usage` is all it sends: no titles, files, addresses or keys) and
   the suggestions or problems the user writes, both to the stats worker in Aurel-Dashboard (`app: "aurelio"`). Beyond that only contact services the
   user installed, the addons the app comes with and those the user added.
+  Skip times of episodes come from api.introdb.app (the IMDb id, season and episode; switch in Addons, Playback).
   Three opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`), the weekly tracker list from GitHub
   (`TrackersCore.LIST_URL`), and the release dates of movies (`ReleaseDates`) with the movie series they belong to (`Collections`), both from api.radarr.video, the public list Radarr reads (no Radarr, account or key).
 
@@ -36,6 +37,9 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   and `addonPort`. A player may ask to be let in (`v1/pair`, `PairDesk`); only the owner's tap on this phone allows it.
 - The protocol's client is `Yts.kt` in AurelPlayer: change the two together and raise `LinkServer.PROTOCOL` when a call changes. Protocol 2 has pairing (`PairCore`): a player asks with `POST /yts/v1/pair`, the owner allows its six digits, and `GET /yts/v1/pair/<secret>` then gives the link's key. Nobody is let in without that tap.
   A list never opens files (`ServerDeck.known`); `ServerHost.warm` reads new ones in the background (`server/probes.json`).
+- A node a player opens also carries `chapters` (MKV), `segments` (`PlaybackCore`) and `trickplay` (`SeekPictures`, made only while
+  nobody watches; sheets under `v1/trickplay/<id>/<n>`). Aurel Player's `Yts.kt` reads them: change the two together.
+- Subtitles kept per language are chosen by `SubtitleTimingCore` (Aurel Server's `SubtitleTiming`).
 - Subtitles leave through `FileServe.subtitle` (`SubtitleText`: always UTF-8, srt to vtt when asked).
 - Only loopback and home network addresses are answered. Keys, tokens and passwords never go to a log. Keep `ServerTest` green
   and AurelPlayer's `YtsTest`.

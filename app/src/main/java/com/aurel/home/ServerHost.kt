@@ -82,6 +82,28 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         Scrobbler.report(title.id, TraktCore.Playing(title.item.name, title.item.year ?: 0, title.season ?: -1, title.episode ?: -1), imdb, percent, stopped)
     }
 
+    override fun chapters(file: File): List<TrackCore.Chapter> = runCatching {
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            TrackCore.chapters(file.length()) { at, length -> ByteArray(length).also { raf.seek(at); raf.readFully(it) } }
+        }
+    }.getOrDefault(emptyList())
+
+    override fun segments(imdb: String, season: Int, episode: Int): org.json.JSONArray? {
+        if (!cfg.skipSegments || !OrganizerCore.IMDB.matches(imdb)) return null
+        val saved = File(ctx.filesDir, "server/segments/$imdb-$season-$episode.json")
+        // New episodes get their times in the days after: an old answer is asked again, and serves when that fails.
+        if (!saved.isFile || System.currentTimeMillis() - saved.lastModified() > SeriesCore.DAY) runCatching {
+            val raw = Stremio.get("$SEGMENTS?imdb_id=$imdb&season=$season&episode=$episode", 4_000, 64 shl 10)
+            saved.parentFile?.mkdirs()
+            saved.writeText(PlaybackCore.segments(JSONObject(String(raw))).toString())
+        }
+        return runCatching { org.json.JSONArray(saved.readText()) }.getOrNull()?.takeIf { it.length() > 0 }
+    }
+
+    override fun trickplay(file: File): JSONObject? = if (cfg.seekPictures) SeekPictures.info(ctx, file) else null
+
+    override fun tile(file: File, n: Int): File? = SeekPictures.tile(ctx, file, n)
+
     override fun items(): List<LibraryIndex.Item> {
         val now = System.currentTimeMillis()
         listed?.takeIf { now - it.first < 30_000 }?.let { return it.second }
@@ -231,6 +253,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     override fun wake() { asked.clear(); engine.online() }
 
     companion object {
+        private const val SEGMENTS = "https://api.introdb.app/segments"
         private const val INFO_MS = 24 * 3_600_000L
 
         fun accounts(ctx: Context) = ServerAccounts(JsonFile.of(File(ctx.filesDir, "server.json"))) { Config(ctx).watchedPct }
