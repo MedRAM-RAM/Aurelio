@@ -1,3 +1,7 @@
+# Aurelio 1.1.37 | Android 9+ · ARM64
+
+- New Aurelio icon: a turquoise house with a lens, also in the notification bar and in Android's themed icons.
+
 # Aurelio 1.1.36 | Android 9+ · ARM64
 
 - The app is now called Aurelio, with a new app id (`com.medram.aurelio`) and the same signing key as Aurel Server.
