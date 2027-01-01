@@ -142,7 +142,8 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
                 report += "× ${a.optString("title")}"
                 if (preview) continue
                 runCatching {
-                    if (onRemove == "delete_files" && engine.library.find(type, imdb) != null) engine.deleteFromLibrary(type, imdb, null, null)
+                    // On its own it deletes only Aurelio's own files, never the other server's.
+                    if (onRemove == "delete_files") engine.library.find(type, imdb)?.let { engine.library.requireOwn(it); engine.deleteFromLibrary(type, imdb, null, null) }
                     if (onRemove == "unmonitor") engine.tracker(type).set(imdb, JSONObject().put("monitored", false)) else engine.tracker(type).remove(imdb)
                     added.remove(imdb); seen.remove(imdb); removed++
                 }.onFailure { report += "! ${a.optString("title")}: ${engine.say(it)}"; failed++ }

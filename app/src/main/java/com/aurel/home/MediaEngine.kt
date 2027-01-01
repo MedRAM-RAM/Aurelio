@@ -783,7 +783,6 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     /** Deletes from the library, and stops monitoring what was deleted so it does not come back. */
     internal fun deleteFromLibrary(type: String, id: String, season: Int?, episode: Int?): Long {
         val item = library.find(type, id) ?: throw ApiError(404, tr(R.string.err_not_in_library))
-        library.requireOwn(item, season, episode)
         if (season == null) tracker(type).set(id, JSONObject().put("monitored", false)) else series.monitor(id, season, episode, false)
         val freed = library.delete(item, season, episode)
         organizer.log.add("Deleted ${item.name}${season?.let { s -> " " + (episode?.let { "S%02dE%02d".format(s, it) } ?: "season $s") }.orEmpty()} (${DownloadsCore.sizeText(freed)})")
