@@ -54,6 +54,15 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
         if (dates != null) t.put("cinema", dates.cinema ?: 0L).put("digital", dates.digital ?: 0L).put("physical", dates.physical ?: 0L).put("dated", true)
     }
 
+    override fun settle() {
+        val watched = engine.seen.keys()
+        fun seen(t: JSONObject) = TraktSyncCore.movieKey(t.optString("id")) in watched
+        if (titles().none { Seen.unsettled(it, "monitored", true, seen(it)) }) return
+        edit { root ->
+            for (t in root.titleList().objects()) if (Seen.settle(t, "monitored", true, seen(t)) && t.optBoolean("monitored", true)) t.put("next", 0)
+        }
+    }
+
     override fun search(now: Long) {
         class Due(val t: JSONObject, val have: Have, val at: Long)
         val due = titles().filter { it.optBoolean("force") || (cfg.seriesAuto && it.optBoolean("monitored", true)) }.mapNotNull { t ->
@@ -138,6 +147,7 @@ class MovieTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organizer
                 // Asked for by hand: also one that is not monitored.
                 t.put("next", 0).put("up", 0).put("since", t.optLong("since").takeIf { it > 0 } ?: now)
                 if (id != null || !cfg.seriesAuto) t.put("force", true)
+                if (id != null && engine.seen.movie(id)) t.put("again", true).remove("sw")
                 if (id != null && !b.optBoolean("patient")) t.put("rush", true)
             }
         }

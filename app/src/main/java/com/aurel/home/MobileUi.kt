@@ -283,6 +283,33 @@ class MobileUi(val activity: Activity) {
     /** Under the title of a main screen, for what there is to say about an update. */
     var underTitle: LinearLayout? = null
         private set
+    private var bell: View? = null
+    private var bellDot: View? = null
+
+    /** The bell of the five main screens: it stays at the top end corner while the page scrolls under it. */
+    private fun bell(): FrameLayout = FrameLayout(activity).apply {
+        background = ripple(InsetDrawable(shape(p.surfaceContainer, Shape.MD), dp(3)), InsetDrawable(shape(Color.WHITE, Shape.MD), dp(3)), p.onSurface)
+        pressScale(this)
+        addView(IconView(activity, Icon.Bell, p.onSurface), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        // On the bell's shoulder, with a rim of the plate's colour so that it stands apart from the lines.
+        val dot = View(activity).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(p.tertiary); setStroke(dp(2), p.surfaceContainer) }
+            visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        bellDot = dot
+        addView(dot, FrameLayout.LayoutParams(dp(12), dp(12), Gravity.TOP or Gravity.END).apply { topMargin = dp(9); marginEnd = dp(10) })
+        contentDescription = activity.getString(R.string.notices_title); tooltipText = contentDescription
+        isClickable = true; isFocusable = true; role(this, "android.widget.Button")
+        setOnClickListener { haptic(this, Haptic.Tick); activity.startActivity(android.content.Intent(activity, NotificationsActivity::class.java)) }
+        bell = this
+    }
+
+    /** Whether something happened that was not seen. */
+    fun showUnread(on: Boolean) {
+        val dot = bellDot ?: return
+        dot.setVisibleIfChanged(on)
+        bell?.contentDescription = activity.getString(R.string.notices_title) + if (on) activity.getString(R.string.list_comma) + activity.getString(R.string.notices_new) else ""
+    }
     private var nav: NavBar? = null
     private var rail = false
     private var bottomInset = 0
@@ -351,6 +378,8 @@ class MobileUi(val activity: Activity) {
             val big = text(title, TypeStyle.HeadlineMedium).apply { isAccessibilityHeading = true }.also { headline = it }
             head.addView(big, lp(0, -2, 1f))
             if (!back) topActions = row().also { head.addView(it) }
+            // The corner belongs to the bell.
+            if (selected?.let(Tab::of) != null) head.setPaddingRelative(dp(Space.SM), dp(Space.MD), dp(56), 0)
             content.addView(head, lp())
             hint = text(subtitle.orEmpty(), TypeStyle.BodyMedium, p.onSurfaceVariant).apply { tag = "subtitle"; if (subtitle == null) visibility = View.GONE }
             content.addView(hint, lp(top = Space.XXS, bottom = Space.MD, start = Space.SM, end = Space.SM))
@@ -376,11 +405,15 @@ class MobileUi(val activity: Activity) {
             else { shell.addView(main, LinearLayout.LayoutParams(-1, 0, 1f)); shell.addView(n, LinearLayout.LayoutParams(-1, -2)) }
         } else shell = main
         frame.addView(shell, FrameLayout.LayoutParams(-1, -1))
+        val corner = if (tab == null) null else bell().also { frame.addView(it, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END)) }
 
         val top = content.paddingTop; val end = content.paddingBottom
         frame.setOnApplyWindowInsetsListener { _, insets ->
             val b = bars(insets)
             bottomInset = b.bottom
+            corner?.let { c ->
+                (c.layoutParams as FrameLayout.LayoutParams).let { it.topMargin = b.top + top + dp(Space.MD); it.marginEnd = dp(Space.GUTTER) + if (rtl) b.left else b.right; c.layoutParams = it }
+            }
             bar?.setPadding(dp(4), b.top + dp(4), dp(8), 0)
             if (bar == null && above.layoutParams.height != b.top + dp(16)) { above.layoutParams.height = b.top + dp(16); above.requestLayout() }
             // Without a row that stays, the content goes up behind the status bar and fades there.

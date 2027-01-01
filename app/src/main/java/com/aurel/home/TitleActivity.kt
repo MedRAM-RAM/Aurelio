@@ -221,6 +221,11 @@ class TitleActivity : MobileActivity() {
     private fun drawMovie(t: JSONObject) {
         val file = owned!!.objects("files").firstOrNull()
         if (file != null) parts.addView(design.button(getString(R.string.title_play), ButtonKind.Filled, Icon.Play, large = true) { play(file) }, design.lp(top = Space.LG))
+        if (known || present) {
+            val w = design.group(parts)
+            (w.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.MD)
+            w.item(design.switchRow(Icon.Eye, getString(R.string.ep_watched), getString(R.string.watched_body), owned!!.optBoolean("watched")) { on -> mark(null, null, on) }.row.view)
+        }
         if (!known) return
         // Of a movie that is only in cinemas there are camera recordings and fakes: it can be followed, not downloaded.
         val out = if (t.has("out")) t.optBoolean("out") else meta?.optBoolean("out", true) ?: true
@@ -266,6 +271,7 @@ class TitleActivity : MobileActivity() {
 
     /** The monitoring card, the season picker and the episodes of the chosen season. */
     private fun drawSeries(t: JSONObject) {
+        if (owned!!.optBoolean("watched")) parts.addView(design.banner(Tone.Primary, Icon.Eye, getString(R.string.series_all_watched)).view, design.lp(top = Space.LG))
         if (known) profileRow()
         if (known && !isTracked) parts.addView(design.button(getString(R.string.series_monitor), ButtonKind.Filled, Icon.Bookmark, large = true) { follow() }, design.lp(top = Space.LG))
         if (isTracked) {
@@ -323,15 +329,19 @@ class TitleActivity : MobileActivity() {
         if (files.keys.any { it.startsWith("$season:") }) group.item(design.listRow(Icon.Trash, getString(R.string.title_season_delete), null, Trailing.None) { delete(season, null) }.view)
         val list = design.group(parts)
         (list.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
+        val marked = owned!!.strings("seen").toSet()
         for (e in eps) {
             val n = e.optInt("episode"); val state = states["$season:$n"]; val file = files["$season:$n"]
             val st = state?.optString("status") ?: if (file != null) "have" else null
             val title = e.words("title") ?: file?.optString("name") ?: getString(R.string.title_episode, n)
-            val seen = file != null && "$season:$n" in file.strings("watched")
+            val seen = "$season:$n" in marked || file != null && "$season:$n" in file.strings("watched")
             val later = state?.optBoolean("later") == true
+            val followed = state?.optBoolean("monitored") == true
             val why = if (seen) getString(R.string.ep_watched) else if (st == "wanted") state?.takeIf { later || it.text("last") != null }?.let(::whyText) else null
-            val detail = listOfNotNull(e.words("released")?.let { SeriesCore.parseReleased(it) }?.let(::utcDay), why, file?.optString("quality")?.ifEmpty { null }).joinToString(" · ")
-            val row = design.listRow(if (later) Icon.Clock else statusIcon(st), "$n · $title", detail.ifEmpty { null }, Trailing.None, value = if (later) getString(R.string.ahead_later_short) else if (isTracked && st != null && file == null) statusText(st) else null) { episodeSheet(season, n, st, state?.optBoolean("monitored") == true, file) }
+            val now = if (later) getString(R.string.ahead_later_short) else if (isTracked && st != null && file == null && !seen) statusText(st) else null
+            val detail = listOfNotNull(e.words("released")?.let { SeriesCore.parseReleased(it) }?.let(::utcDay), now, why, file?.optString("quality")?.ifEmpty { null }).joinToString(" · ")
+            val row = design.listRow(if (later) Icon.Clock else if (seen) Icon.Eye else statusIcon(st), "$n · $title", detail.ifEmpty { null }, Trailing.None) { episodeSheet(season, n, st, followed, seen, file) }
+            if (known) row.end.addView(design.iconButton(Icon.Bookmark, getString(if (followed) R.string.ep_unfollow_n else R.string.ep_follow_n, n), tonal = followed, color = if (followed) null else p.outline) { followEpisode(season, n, !followed) })
             if (file != null) row.end.addView(design.iconButton(Icon.Play, getString(R.string.title_play_episode, n)) { play(file, "$name ${episodeCode(season, n)}") })
             list.item(row.view)
         }
@@ -361,6 +371,21 @@ class TitleActivity : MobileActivity() {
 
     private fun post(path: String, body: JSONObject) = mediaCall("POST", path, body = body) { r ->
         r.onSuccess { if (it.has("tracked")) { tracked = it; drawParts() } else refresh() }.onFailure { design.snackbar(it.text(), long = true) }
+    }
+
+    /** Marks a movie or an episode as watched or not, whether it is here or not. */
+    private fun mark(season: Int?, episode: Int?, on: Boolean) = mediaCall("POST", "library/watched", body = part(season, episode).put("on", on).put("name", name)) { r ->
+        r.onSuccess { refresh() }.onFailure { design.snackbar(it.text(), long = true); refresh() }
+    }
+
+    /** One episode followed or no longer; a show that is not followed at all is added with nothing else of it. */
+    private fun followEpisode(season: Int, episode: Int, on: Boolean) {
+        val one = body().put("season", season).put("episode", episode).put("on", on)
+        if (isTracked) { post("series/monitor", one); return }
+        design.snackbar(getString(R.string.title_looking))
+        mediaCall("POST", "series/add", body = body().put("name", name).put("year", year).put("poster", poster).put("monitor", SeriesCore.Monitor.NONE.key)) { r ->
+            r.onSuccess { post("series/monitor", one) }.onFailure { design.snackbar(it.text(), long = true) }
+        }
     }
 
     private fun searchNow(season: Int?, episode: Int?) {
@@ -414,6 +439,9 @@ class TitleActivity : MobileActivity() {
         val g = design.group(parts, getString(R.string.title_in_library), detail)
         g.item(design.listRow(Icon.Globe, getString(R.string.title_find_subs), null, Trailing.None) { subtitles(null, null) }.view)
         g.item(design.listRow(Icon.Edit, getString(R.string.title_fix), o.optString("folder")) { fixMatch() }.view)
+        if (o.optBoolean("elsewhere")) g.item(design.listRow(Icon.Copy, getString(R.string.move_title), getString(R.string.move_one_body), Trailing.None) {
+            MoveUi(this, design) { refresh() }.show(type to o.optString("id"))
+        }.view)
         g.item(design.listRow(Icon.Trash, getString(R.string.title_delete), null, Trailing.None) { delete(null, null) }.view)
     }
 
@@ -453,20 +481,18 @@ class TitleActivity : MobileActivity() {
     // --- downloading by hand ------------------------------------------------------------------------
 
     /** What to do with one episode: play it, download it now, or let the tracker handle it. */
-    private fun episodeSheet(season: Int, episode: Int, st: String?, monitored: Boolean, file: JSONObject?) {
+    private fun episodeSheet(season: Int, episode: Int, st: String?, monitored: Boolean, seen: Boolean, file: JSONObject?) {
         val options = mutableListOf<Pair<String, String?>>(); val actions = mutableListOf<() -> Unit>()
         fun add(label: Int, detail: Int? = null, action: () -> Unit) { options += getString(label) to detail?.let(::getString); actions += action }
         if (file != null) add(R.string.title_play) { play(file, "$name ${episodeCode(season, episode)}") }
-        if (file != null) ("$season:$episode" in file.strings("watched")).let { seen -> add(if (seen) R.string.ep_unwatch else R.string.ep_watch) {
-            mediaCall("POST", "library/watched", body = part(season, episode).put("on", !seen)) { r -> r.onSuccess { refresh() }.onFailure { design.snackbar(it.text()) } }
-        } }
+        if (known || file != null) add(if (seen) R.string.ep_unwatch else R.string.ep_watch) { mark(season, episode, !seen) }
         if (file == null && tracked?.optJSONObject("ahead") != null && st == "wanted") add(R.string.ahead_from, R.string.ahead_from_body) { post("series/ahead", body().put("season", season).put("episode", episode)) }
         if (known) {
             if (isTracked && (st == "wanted" || st == "unmonitored" || st == "upgradable")) add(R.string.series_ep_search) { searchNow(season, episode) }
             if (file == null) add(R.string.title_download_best, R.string.title_best_body) { best(season, episode, false) }
             add(R.string.title_choose_stream) { pick(season, episode, false) }
         }
-        if (isTracked) add(if (monitored) R.string.series_ep_unmonitor else R.string.series_ep_monitor) { post("series/monitor", body().put("season", season).put("episode", episode).put("on", !monitored)) }
+        if (known) add(if (monitored) R.string.series_ep_unmonitor else R.string.series_ep_monitor) { followEpisode(season, episode, !monitored) }
         if (file != null) { add(R.string.title_find_subs) { subtitles(season, episode) }; add(R.string.title_delete) { delete(season, episode) } }
         if (options.isNotEmpty()) design.choose(getString(R.string.title_episode_for, season, episode), options, -1, file?.let { "${it.optString("name")} · ${sizeText(it.optLong("size"))}" }) { i -> actions[i]() }
     }

@@ -151,4 +151,25 @@ object TraktCore {
     }
 
     fun percent(positionMs: Long, durationMs: Long) = if (durationMs <= 0) 0.0 else (positionMs * 100.0 / durationMs).coerceIn(0.0, 100.0)
+
+    /** How many pages of one answer are read at the most. */
+    private const val MOST_PAGES = 400
+
+    /**
+     * Every page of a Trakt answer that is a list: Trakt gives it in parts, the first 100 when none is asked for.
+     * It stops at an empty page, or at one that only repeats the page before.
+     */
+    fun pages(path: String, limit: Int, get: (String) -> String): JSONArray {
+        val out = JSONArray()
+        var before: String? = null
+        for (page in 1..MOST_PAGES) {
+            val text = get("$path${if ('?' in path) '&' else '?'}page=$page&limit=$limit")
+            if (text == before) break
+            val a = JSONArray(text)
+            if (a.length() == 0) break
+            for (i in 0 until a.length()) out.put(a.get(i))
+            before = text
+        }
+        return out
+    }
 }

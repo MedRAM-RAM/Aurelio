@@ -59,4 +59,21 @@ class AurelServerTest {
         val own = MediaFoldersCore.layout(File(volume, "AurelMedia"), movies = File(base, "Movies"), shows = File(base, "TV"))
         assertEquals(emptyList<Any>(), AurelServerCore.folders(listOf(volume), own))
     }
+
+    @Test fun movesAnotherServersTitlesIntoItsOwnFolder() {
+        val volume = tmp.newFolder("card")
+        val own = MediaFoldersCore.layout(File(volume, "AurelMedia"))
+        video(volume, "AurelServerMedia/Movies/Sintel (2010)/Sintel.mkv")
+        video(volume, "AurelServerMedia/Movies/Sintel (2010)/Sintel.en.srt")
+        video(volume, "AurelServerMedia/TV/Caminandes (2013)/Season 01/Caminandes S01E02.mkv")
+        video(own.shows, "Caminandes (2013)/Season 01/Caminandes S01E01.mkv")
+        val other = AurelServerCore.folders(listOf(volume), own)
+        val library = Library({ own }, others = { other })
+        for (item in library.items(0).filter(library::elsewhere)) assertEquals(0, library.moveToOwn(item))
+        val items = library.items(0)
+        assertTrue(items.none(library::elsewhere))
+        assertEquals(2, items.first { it.type == "series" }.videos.size)
+        assertTrue(File(own.movies, "Sintel (2010)/Sintel.en.srt").isFile)
+        assertTrue(!File(volume, "AurelServerMedia/Movies/Sintel (2010)").exists())
+    }
 }

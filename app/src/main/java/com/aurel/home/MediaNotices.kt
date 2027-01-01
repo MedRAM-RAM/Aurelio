@@ -62,6 +62,8 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         post(NoticeCore.Kind.FILED, ID_FILED, strings.resources.getQuantityString(R.plurals.notice_filed, names.size, names.size), names.take(6).joinToString("\n"))
     }
 
+    fun moved(names: List<String>) = post(NoticeCore.Kind.FILED, ID_FILED, strings.resources.getQuantityString(R.plurals.notice_moved, names.size, names.size), names.take(6).joinToString("\n"))
+
     fun cleaned(names: List<String>) = post(NoticeCore.Kind.CLEANED, ID_CLEANED, strings.resources.getQuantityString(R.plurals.notice_cleaned, names.size, names.size), names.take(6).joinToString("\n"))
 
     fun review(count: Int) = post(NoticeCore.Kind.REVIEW, ID_REVIEW, strings.getString(R.string.notice_review), strings.resources.getQuantityString(R.plurals.notice_review_body, count, count))

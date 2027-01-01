@@ -127,6 +127,7 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
         <activity android:name=".NotificationsActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:label="@string/notices_title" android:parentActivityName=".MainActivity" />
+        <activity android:name=".WatchesActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:label="@string/watches_title" android:parentActivityName=".LibraryActivity" />
         <activity android:name=".TraktActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:label="@string/trakt_title" android:parentActivityName=".SettingsActivity" />
         <activity android:name=".TraktCallbackActivity" android:exported="true" android:launchMode="singleTask" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>

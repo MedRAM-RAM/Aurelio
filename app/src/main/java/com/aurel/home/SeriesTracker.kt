@@ -74,6 +74,28 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         kick = true
     }
 
+    // --- what was watched ----------------------------------------------------------------------------
+
+    private fun watchedKey(t: JSONObject, e: JSONObject) = TraktSyncCore.episodeKey(t.optString("id"), e.optInt("s"), e.optInt("e"))
+
+    override fun settle() {
+        val watched = engine.seen.keys()
+        if (titles().none { t -> t.episodes().any { Seen.unsettled(it, "m", false, watchedKey(t, it) in watched) } }) return
+        edit { root ->
+            for (t in root.titleList().objects()) {
+                var back = false
+                for (e in t.episodes()) if (Seen.settle(e, "m", false, watchedKey(t, e) in watched) && e.optBoolean("m")) back = true
+                // Wanted again: the next pass reads the episodes and counts from now.
+                if (back) t.put("checkedAt", 0)
+            }
+        }
+    }
+
+    /** The aired episodes of each followed show, specials left out: what there is to watch of it. */
+    fun airedEpisodes(now: Long = System.currentTimeMillis()): Map<String, Set<String>> = titles().associate { t ->
+        t.optString("id") to t.episodes().filter { it.optInt("s") > 0 && SeriesCore.aired(it.episode(), now) }.map { it.key() }.toSet()
+    }
+
     // --- the episode list ---------------------------------------------------------------------------
 
     /** Reads the episode list again and confirms the aired ones that are missing. */
@@ -83,6 +105,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         if (title(id) == null) return
         val have = haveMap(id, meta.name, meta.year)
         val cov = coverage(id)
+        val watched = engine.seen.keys()
         edit { root ->
             val s = root.find(id) ?: return@edit
             val mode = SeriesCore.Monitor.of(s.optString("monitor"))
@@ -94,6 +117,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
                 val o = oldByKey[e.key] ?: JSONObject().put("m", if (first) e.key in initial else (SeriesCore.monitorsNew(mode) && e.season > 0))
                     .also { if (!first && it.optBoolean("m")) log("New episode: ${meta.name} S%02dE%02d".format(e.season, e.episode)) }
                 o.put("s", e.season).put("e", e.episode).put("t", e.title).put("r", e.released ?: 0L)
+                Seen.settle(o, "m", false, TraktSyncCore.episodeKey(id, e.season, e.episode) in watched)
                 val wants = (o.optBoolean("m") || o.optBoolean("force")) && SeriesCore.aired(e, now) && e.key !in have && !cov.covers(e.season, e.episode)
                 if (wants) {
                     if (o.optLong("since") == 0L) {
@@ -232,7 +256,9 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
         val now = System.currentTimeMillis(); val have = haveMap(id, name, year); val cov = coverage(id)
         val eps = title(id)?.episodes()?.map { it.episode() }?.takeIf { it.isNotEmpty() }
             ?: SeriesCore.fillDates(stremio.meta("series", id)?.videos.orEmpty().map { SeriesCore.Episode(it.season, it.episode, it.title, SeriesCore.parseReleased(it.released)) })
-        return eps.filter { it.season == season && SeriesCore.aired(it, now) && it.key !in have && !cov.covers(season, it.episode) }.map { it.episode }.distinct().sorted()
+        val all = eps.filter { it.season == season && SeriesCore.aired(it, now) && it.key !in have && !cov.covers(season, it.episode) }.map { it.episode }.distinct().sorted()
+        // What was watched is not fetched with the rest; a season watched to the end is asked for to be watched again.
+        return all.filterNot { engine.seen.episode(id, season, it) }.ifEmpty { all }
     }
 
     /**
@@ -255,7 +281,10 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             val s = root.find(id) ?: return@edit
             s.put("monitored", true)
             for (e in s.episodes()) if (e.optInt("s") == season) {
-                if (e.optInt("e") in missing) { e.put("m", true).put("next", 0); if (e.optLong("since") == 0L) e.put("since", now) }
+                if (e.optInt("e") in missing) {
+                    e.put("m", true).put("next", 0).remove("sw"); if (e.optLong("since") == 0L) e.put("since", now)
+                    if (engine.seen.episode(id, season, e.optInt("e"))) e.put("again", true)
+                }
                 // The season is still running: what is to come belongs to it.
                 else if (!SeriesCore.aired(e.episode(), now)) e.put("m", true)
             }
@@ -421,7 +450,9 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             if (season != null && e.optInt("s") != season) continue
             if (episode != null && e.optInt("e") != episode) continue
             if (season == null && e.optInt("s") == 0) continue
-            e.put("m", on)
+            e.put("m", on).remove("sw")
+            // Asked for although it was watched: it stays wanted.
+            if (on && engine.seen.episode(id, e.optInt("s"), e.optInt("e"))) e.put("again", true) else if (!on) e.remove("again")
             if (!on) e.drop("since", "last", "force", "why", "holdAt", "holdUntil", "holdFor", "rush")
             else if (SeriesCore.aired(e.episode(), now) && e.optLong("since") == 0L) e.put("since", now).put("next", now).put("tries", 0)
         }
@@ -440,6 +471,9 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             if (season == null && e.optInt("s") == 0) continue
             if (!SeriesCore.aired(e.episode(), now) || e.key() in have || cov.covers(e.optInt("s"), e.optInt("e"))) continue
             if (episode == null && later(s, e)) continue
+            // Of a season or a show only what is followed, as Sonarr searches: one episode by name also when it is not.
+            if (episode == null && !e.optBoolean("m") && !e.optBoolean("force")) continue
+            if (episode != null && engine.seen.episode(id, e.optInt("s"), e.optInt("e"))) e.put("again", true).remove("sw")
             if (!e.optBoolean("m") || !cfg.seriesAuto) e.put("force", true)
             if (rush) e.put("rush", true)
             e.put("since", e.optLong("since").takeIf { it > 0 } ?: now).put("next", 0)

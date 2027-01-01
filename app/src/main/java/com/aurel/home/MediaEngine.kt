@@ -27,6 +27,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         stremio.identify(name, year, type)?.let { Triple(it.id, it.name, it.year) }?.takeIf { OrganizerCore.IMDB.matches(it.first) }
     }, others = { own -> AurelServerCore.folders(Storage.volumes(ctx).map { it.root }, own) })
     val organizer = Organizer(paths, cfg, stremio, ::mediaDirs)
+    /** What was watched, also of titles that are not here. */
+    val seen = Seen(JsonFile.of(File(paths.root, "seen.json")))
+    private val deleted = JsonFile.of(File(paths.root, "deleted.json"))
     /** Monitored series and movies: they find and download what is missing on their own. */
     val series = SeriesTracker(this, cfg, stremio, organizer, paths)
     val movies = MovieTracker(this, cfg, stremio, organizer, paths)
@@ -193,18 +196,70 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     internal fun saysAhead(id: String, name: String, season: Int, why: AheadCore.Why, bytes: Long, ready: Int?, missing: Int) = notices.ahead(id, name, season, why, bytes, if (speed > 0) bytes / speed else -1, ready, missing)
     internal fun saysAheadNext(id: String, name: String, next: List<String>, full: Boolean) = notices.aheadNext(id, name, next, full)
 
-    /** The "s:e" keys of [item]'s files that somebody watched to the end. */
-    internal fun watchedOf(item: LibraryIndex.Item): Set<String> = ServerHost.accounts(ctx).allWatch().let { all -> item.videos.keys.filter { k -> Catalog.id("episode:${item.id}:$k").let { id -> all.any { it[id]?.played == true } } }.toSet() }
+    /** The "s:e" keys of [item] that somebody watched to the end: its files here, or by Trakt. */
+    internal fun watchedOf(item: LibraryIndex.Item): Set<String> = ServerHost.accounts(ctx).allWatch().let { all ->
+        item.videos.keys.filter { k -> Catalog.id("episode:${item.id}:$k").let { id -> all.any { it[id]?.played == true } } }.toSet()
+    } + item.imdb?.let(seen::episodesOf).orEmpty()
+
+    /** Whether somebody finished the film [item], for one without an IMDb number. */
+    internal fun movieWatched(item: LibraryIndex.Item): Boolean = Catalog.id("movie:${item.id}").let { id -> ServerHost.accounts(ctx).allWatch().any { it[id]?.played == true } }
+
+    /** What players finished of the library, kept by IMDb number: it is still known when the files are gone. */
+    internal fun harvest() {
+        val watch = ServerHost.accounts(ctx).allWatch()
+        val keys = HashMap<String, Long>(); val names = HashMap<String, String>()
+        for (item in library.items()) {
+            val imdb = item.imdb ?: continue
+            for (k in item.videos.keys) {
+                val movie = item.type == "movie"
+                val id = Catalog.id(if (movie) "movie:${item.id}" else "episode:${item.id}:$k")
+                val at = watch.mapNotNull { it[id] }.filter { it.played }.maxOfOrNull { it.last } ?: continue
+                val key = if (movie) TraktSyncCore.movieKey(imdb) else TraktSyncCore.episodeKey(imdb, k.substringBefore(':').toIntOrNull() ?: continue, k.substringAfter(':').toIntOrNull() ?: continue)
+                keys[key] = at; names[imdb] = item.name
+            }
+        }
+        seen.mark(keys, names, harvest = true)
+    }
+
+    /** Followed titles are brought in line with what was watched. */
+    internal fun settleSeen() { series.settle(); movies.settle() }
+
+    /** What was watched, looked up once for a whole list: 2: all of it that has aired, 1: some of it, 0: none. */
+    internal inner class SeenNow {
+        val keys = seen.keys()
+        private val shows = Seen.episodes(keys)
+        private val aired by lazy { series.airedEpisodes() }
+
+        fun state(type: String, imdb: String): Int {
+            if (type == "movie") return if (TraktSyncCore.movieKey(imdb) in keys) 2 else 0
+            val mine = shows[imdb]?.filter { !it.startsWith("0:") }.orEmpty()
+            if (mine.isEmpty()) return 0
+            val all = aired[imdb]?.takeIf { it.isNotEmpty() }?.let { mine.toSet().containsAll(it) } ?: seen.aired(imdb).let { it > 0 && mine.size >= it }
+            return if (all) 2 else 1
+        }
+    }
 
     /** A player opened from the app says where it stopped, or the user says that it was watched ([on]; false takes that back). */
-    internal fun watched(type: String, id: String, season: Int?, episode: Int?, position: Long, duration: Long, on: Boolean?) {
-        val item = library.find(type, id) ?: return
-        val accounts = ServerHost.accounts(ctx); val person = accounts.ensureOwner(android.os.Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
-        val key = Catalog.id(if (type == "movie") "movie:${item.id}" else "episode:${item.id}:$season:$episode")
-        if (on == null) accounts.progress(person.id, key, position * 10_000, duration * 10_000, true)
-        else accounts.mark(person.id, listOf(key)) { if (on) it.copy(played = true, playCount = it.playCount + 1, positionTicks = 0, last = System.currentTimeMillis()) else it.copy(played = false, playCount = 0, positionTicks = 0) }
+    internal fun watched(type: String, id: String, season: Int?, episode: Int?, position: Long, duration: Long, on: Boolean?, name: String = "") {
+        val item = library.find(type, id)
+        val imdb = item?.imdb ?: id.takeIf { OrganizerCore.IMDB.matches(it) }
+        val key = imdb?.let { if (type == "movie") TraktSyncCore.movieKey(it) else if (season != null && episode != null) TraktSyncCore.episodeKey(it, season, episode) else null }
+        if (item != null && (item.type == "movie" || season != null && episode != null)) {
+            val accounts = ServerHost.accounts(ctx); val person = accounts.ensureOwner(android.os.Build.MODEL.orEmpty().take(30).ifBlank { "Owner" })
+            val file = Catalog.id(if (type == "movie") "movie:${item.id}" else "episode:${item.id}:$season:$episode")
+            if (on == null) accounts.progress(person.id, file, position * 10_000, duration * 10_000, true)
+            else accounts.mark(person.id, listOf(file)) { if (on) it.copy(played = true, playCount = it.playCount + 1, positionTicks = 0, last = System.currentTimeMillis()) else it.copy(played = false, playCount = 0, positionTicks = 0) }
+        }
+        if (key != null && on == false) seen.unmark(listOf(key))
+        else if (key != null && on == true) seen.mark(mapOf(key to System.currentTimeMillis()), mapOf(imdb to (item?.name ?: name)))
+        else if (on == null) harvest()
+        settleSeen()
         if (type == "series") series.wake()
     }
+
+    /** Trakt was asked since the app started, or is not asked at all. */
+    internal fun watchedKnown(): Boolean = traktTried || !cfg.traktPull || !Trakt(cfg).connected
+    @Volatile private var traktTried = false
 
     private val filing = Executors.newSingleThreadExecutor()
     @Volatile private var organizing = false
@@ -226,8 +281,11 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             return now
         }
         lastTrakt = every(lastTrakt, 5 * 60_000L, "Trakt") {
+            // What was watched comes first: the lists and the trackers go by it.
+            try {
+                if ((cfg.traktPush || cfg.traktPull) && Trakt(cfg).connected) traktSync.run() else harvest()
+            } finally { traktTried = true }
             traktLists.tick()
-            if ((cfg.traktPush || cfg.traktPull) && Trakt(cfg).connected) traktSync.run()
         }
         lastSubtitles = every(lastSubtitles, 10 * 60_000L, "Subtitles") { subtitles.run() }
         lastCleanup = every(lastCleanup, 6 * SeriesCore.HOUR, "Delete watched") { cleanWatched() }
@@ -781,12 +839,56 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     // --- library ---------------------------------------------------------------------------------
 
     /** Deletes from the library, and stops monitoring what was deleted so it does not come back. */
-    internal fun deleteFromLibrary(type: String, id: String, season: Int?, episode: Int?): Long {
+    internal fun deleteFromLibrary(type: String, id: String, season: Int?, episode: Int?, why: String = "you"): Long {
         val item = library.find(type, id) ?: throw ApiError(404, tr(R.string.err_not_in_library))
+        harvest()
         if (season == null) tracker(type).set(id, JSONObject().put("monitored", false)) else series.monitor(id, season, episode, false)
         val freed = library.delete(item, season, episode)
+        logDeleted(item, season, episode, freed, why)
         organizer.log.add("Deleted ${item.name}${season?.let { s -> " " + (episode?.let { "S%02dE%02d".format(s, it) } ?: "season $s") }.orEmpty()} (${DownloadsCore.sizeText(freed)})")
         return freed
+    }
+
+    internal fun logDeleted(item: LibraryIndex.Item, season: Int?, episode: Int?, bytes: Long, why: String) = deleted.edit { r ->
+        val one = JSONObject().put("type", item.type).put("id", item.imdb ?: item.id).put("name", item.name).put("year", item.year ?: 0)
+            .put("season", season ?: JSONObject.NULL).put("episode", episode ?: JSONObject.NULL).put("bytes", bytes).put("at", System.currentTimeMillis()).put("why", why)
+        r.put(JsonFile.ITEMS, JSONArray((r.objects(JsonFile.ITEMS) + one).takeLast(500)))
+    }
+
+    /** What was deleted, newest first. */
+    internal fun deletedLog(): List<JSONObject> = deleted.peek().objects(JsonFile.ITEMS).asReversed()
+
+    // --- from the other folders into Aurelio's own ----------------------------------------------------
+
+    @Volatile internal var moving = Moving()
+        private set
+    class Moving(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val failed: Int = 0, val name: String = "", val error: String = "")
+
+    /** The titles with files in another server's folders. */
+    internal fun elsewhere(): List<LibraryIndex.Item> = library.items().filter(library::elsewhere)
+
+    /** Moves [picks] (type to id; empty: all) into Aurelio's folders, one after another, on the organizer's thread. */
+    @Synchronized internal fun moveToMain(picks: List<Pair<String, String>>): Int {
+        if (moving.running) throw ApiError(409, tr(R.string.move_running))
+        val items = elsewhere().filter { i -> picks.isEmpty() || picks.any { (type, id) -> i.type == type && (i.id == id || i.imdb == id) } }
+        if (items.isEmpty()) return 0
+        moving = Moving(running = true, total = items.size)
+        filing.execute {
+            var done = 0; var failed = 0; var error = ""
+            val moved = mutableListOf<String>()
+            for (item in items) {
+                moving = Moving(true, done, items.size, failed, item.name, error)
+                runCatching { library.moveToOwn(item) }.onSuccess { left ->
+                    if (left > 0) { failed++; error = tr(R.string.move_left, item.name) } else moved += item.name
+                }.onFailure { failed++; error = "${item.name}: ${say(it)}" }
+                done++
+            }
+            library.changed()
+            moving = Moving(false, done, items.size, failed, "", error)
+            organizer.log.add("Moved ${moved.size} titles into Aurelio's folders")
+            if (moved.isNotEmpty()) notices.moved(moved)
+        }
+        return items.size
     }
 
     /** Tells the library which title a folder really is. */

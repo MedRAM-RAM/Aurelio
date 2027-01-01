@@ -1413,4 +1413,66 @@
         <item>Pilot only</item>
         <item>None</item>
     </string-array>
+    <string name="mark_followed">Followed</string>
+    <string name="mark_begun">Partly watched</string>
+    <string name="watched_body">Kept by title, also when it is not in the library</string>
+    <string name="series_all_watched">Every aired episode was watched</string>
+    <string name="ep_follow_n">Follow episode %1$d</string>
+    <string name="ep_unfollow_n">Stop following episode %1$d</string>
+    <string name="move_title">Move to the main folder</string>
+    <string name="move_body">Movies and shows that lie in another server\'s folders, brought into Aurelio\'s own</string>
+    <string name="move_one_body">It lies in another server\'s folder</string>
+    <string name="move_all">Move all: %1$d (%2$s)</string>
+    <string name="move_ask">Move %1$s?</string>
+    <string name="move_do">Move</string>
+    <string name="move_warning">The files go into Aurelio\'s movies and shows folders. The other server no longer finds them and may download them again, so stop following them there. Once moved, deleting what was watched applies to them too.</string>
+    <string name="move_progress">Moving %1$d of %2$d: %3$s</string>
+    <string name="move_done">All moved</string>
+    <string name="move_none">Nothing lies in another folder</string>
+    <string name="move_running">A move is already under way</string>
+    <string name="move_left">%1$s: some files are already in the main folder and stayed where they were</string>
+    <string name="watches_title">Watched and deleted</string>
+    <string name="watches_body">What was watched, how long it is still kept, and what was deleted</string>
+    <string name="watches_watched">Watched</string>
+    <string name="watches_deleted">Deleted</string>
+    <string name="watches_off">Watched files are kept</string>
+    <string name="watches_off_body">Deleting what was watched is off, so nothing has a time left.</string>
+    <string name="watches_none">Nothing watched yet</string>
+    <string name="watches_none_body">What you watch here or on Trakt appears in this list.</string>
+    <string name="watches_here">In the library</string>
+    <string name="watches_past">Watched before</string>
+    <string name="watches_past_body">Not in the library; it is not downloaded again</string>
+    <string name="watches_on">Watched %1$s</string>
+    <string name="watches_due">At the next check</string>
+    <string name="keep_off">Kept: deleting is off</string>
+    <string name="keep_part_way">Kept: stopped part way</string>
+    <string name="keep_favorite">Kept: favourite</string>
+    <string name="keep_newer">Kept: a newer file than the one watched</string>
+    <string name="keep_shared">Kept: the file also holds an episode not watched</string>
+    <string name="keep_other_server">Kept: in another server\'s folder</string>
+    <string name="deleted_none">Nothing deleted yet</string>
+    <string name="deleted_none_body">What is deleted from now on is listed here.</string>
+    <string name="deleted_you">Deleted by you</string>
+    <string name="deleted_watched">Deleted after watching</string>
+    <string name="deleted_list">Removed by a Trakt list</string>
+    <plurals name="move_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="notice_moved">
+        <item quantity="one">%1$d title moved to the main folder</item>
+        <item quantity="other">%1$d titles moved to the main folder</item>
+    </plurals>
+    <plurals name="watches_days">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="watches_hours">
+        <item quantity="one">%1$d hour left</item>
+        <item quantity="other">%1$d hours left</item>
+    </plurals>
+    <plurals name="deleted_n">
+        <item quantity="one">%1$d deletion</item>
+        <item quantity="other">%1$d deletions</item>
+    </plurals>
 </resources>

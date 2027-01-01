@@ -93,6 +93,8 @@ class LibraryActivity : MobileActivity() {
         if (items.orEmpty().any { it.lacks }) row(Icon.Search, R.string.lib_search_missing) { searchMissing() }
         row(Icon.Layers, if (cfg.libraryLines) R.string.lib_as_wall else R.string.lib_as_list, "") { cfg.libraryLines = !cfg.libraryLines; draw(true) }
         row(Icon.Folder, R.string.org_title) { startActivity(Intent(this, OrganizerActivity::class.java)) }
+        row(Icon.Copy, R.string.move_title) { MoveUi(this, design) { load() }.show() }
+        row(Icon.Eye, R.string.watches_title) { startActivity(Intent(this, WatchesActivity::class.java)) }
         row(Icon.Search, R.string.series_chip_wanted) { monitored(1) }
         row(Icon.Clock, R.string.series_chip_history) { monitored(2) }
         row(Icon.Plus, R.string.lib_follow_more) { monitored(3) }
@@ -157,11 +159,12 @@ class LibraryActivity : MobileActivity() {
 
     private fun titles(list: List<Entry>, now: Long, dated: Boolean = false) =
         if (cfg.libraryLines) design.titleLines(content, list.map { line(it, now, dated) })
-        else design.posterGrid(content, list.map { e -> line(e, now, true).let { l -> GridItem(e.name, l.state, e.poster.ifEmpty { null }, l.icon.takeIf { e.here && l.tone == Tone.Success }, more = l.more, onClick = l.onClick) } })
+        else design.posterGrid(content, list.map { e -> line(e, now, true).let { l -> GridItem(e.name, l.state, e.poster.ifEmpty { null }, l.icon.takeIf { e.here && l.tone == Tone.Success }, more = l.more, followed = e.tracked && e.active, seen = e.seen, onClick = l.onClick) } })
 
     private fun line(e: Entry, now: Long, dated: Boolean): TitleItem {
         val minutes = Regex("(\\d+) ?min\\w*\\.?").matchEntire(e.runtime)?.let { getString(R.string.title_minutes, it.groupValues[1]) }
-        val about = listOfNotNull(if (type == null) getString(if (e.movie) R.string.discover_movie else R.string.discover_show) else null, e.year.takeIf { it > 0 }?.toString(), minutes, e.rating.takeIf { it.isNotEmpty() }?.let { "★ $it" }).joinToString(" · ")
+        val about = listOfNotNull(if (type == null) getString(if (e.movie) R.string.discover_movie else R.string.discover_show) else null, e.year.takeIf { it > 0 }?.toString(), minutes, e.rating.takeIf { it.isNotEmpty() }?.let { "★ $it" },
+            getString(R.string.mark_followed).takeIf { e.tracked && e.active }, if (e.seen == 0) null else getString(if (e.seen == 2) R.string.ep_watched else R.string.mark_begun)).joinToString(" · ")
         val value = when { dated -> inDays(e.day, now); !e.movie && e.total > 0 -> "${e.have}/${e.total}"; else -> inDays(e.day, now).takeIf { e.waiting } }
         val (icon, state, tone) = if (e.movie) movieState(e, now) else showState(e, now, !dated)
         return TitleItem(e.name, about, icon, state, tone, e.poster.ifEmpty { null }, if (!e.movie && e.total > 0 && !dated) e.have.toFloat() / e.total else null, e.coming, value, { actions(e) }) { openTitle(e.type, e.id, e.name, e.year, e.poster) }

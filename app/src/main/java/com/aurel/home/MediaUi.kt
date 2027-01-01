@@ -118,12 +118,15 @@ class GridItem(val title: String, val sub: String?, val poster: String?, var bad
                /** What a long press opens, and what it is called when read aloud. */
                val more: (() -> Unit)? = null,
                /** What the plus on the poster does; it calls back with whether the title was added, and later if that was undone. */
-               var add: (((Boolean) -> Unit) -> Unit)? = null, val onClick: () -> Unit)
+               var add: (((Boolean) -> Unit) -> Unit)? = null,
+               /** Marks on the poster: it is followed; it was watched (2: all that is out, 1: some of it). */
+               var followed: Boolean = false, val seen: Int = 0, val onClick: () -> Unit)
 
 /** A poster [w] pixels wide with its title under it. */
 fun MobileUi.posterCard(it: GridItem, w: Int, load: Boolean = true): View = column().apply {
     isClickable = true; isFocusable = true
-    contentDescription = listOfNotNull(it.title, it.sub, it.badgeText).joinToString(", ")
+    contentDescription = listOfNotNull(it.title, it.sub, it.badgeText, activity.getString(R.string.mark_followed).takeIf { _ -> it.followed },
+        activity.getString(if (it.seen == 2) R.string.ep_watched else R.string.mark_begun).takeIf { _ -> it.seen > 0 }).joinToString(", ")
     role(this, "android.widget.Button"); pressScale(this)
     setOnClickListener { _ -> it.onClick() }
     it.more?.let { m -> setOnLongClickListener { v -> haptic(v, Haptic.Confirm); m(); true } }
@@ -136,7 +139,15 @@ fun MobileUi.posterCard(it: GridItem, w: Int, load: Boolean = true): View = colu
         }, FrameLayout.LayoutParams(w, h))
         else addView(poster(it.poster.takeIf { load }, 1, 1, w), FrameLayout.LayoutParams(w, h))
         foreground = ripple(null, shape(android.graphics.Color.WHITE, Shape.MD)); isDuplicateParentStateEnabled = true
-        it.badge?.let { b -> addView(iconBadge(b, p.primary, p.onPrimary, 26, Shape.SM), FrameLayout.LayoutParams(dp(26), dp(26), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) }) }
+        // Followed and in the library at the end corner, watched at the other: none hides another.
+        val marks = column().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        fun mark(i: Icon, bg: Int, fg: Int) = marks.addView(iconBadge(i, bg, fg, 26, Shape.SM), LinearLayout.LayoutParams(dp(26), dp(26)).apply { bottomMargin = dp(4) })
+        it.badge?.let { b -> mark(b, p.primary, p.onPrimary) }
+        if (it.followed && it.badge != Icon.Bookmark) mark(Icon.Bookmark, p.tertiary, p.background)
+        tag = marks
+        addView(marks, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6); marginEnd = dp(6) })
+        if (it.seen > 0) addView(iconBadge(Icon.Eye, if (it.seen == 2) p.primary else 0xB3000000.toInt(), if (it.seen == 2) p.onPrimary else android.graphics.Color.WHITE, 26, Shape.SM),
+            FrameLayout.LayoutParams(dp(26), dp(26), android.view.Gravity.TOP or android.view.Gravity.START).apply { topMargin = dp(6); marginStart = dp(6) })
         if (it.add != null && w >= dp(90)) addView(plusOn(it), FrameLayout.LayoutParams(dp(48), dp(48), android.view.Gravity.BOTTOM or android.view.Gravity.END))
     }, LinearLayout.LayoutParams(w, h))
     fun line(value: String, style: TypeStyle, color: Int, most: Int) = text(value, style, color).apply { maxLines = most; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -161,7 +172,7 @@ private fun MobileUi.plusOn(item: GridItem): View {
     hold.setOnClickListener { v ->
         haptic(v, Haptic.Confirm)
         // Cards are let go and made again while one scrolls: the item remembers it too.
-        add?.invoke { on -> item.badge = if (on) Icon.Bookmark else null; item.add = if (on) null else add; paint(on) }
+        add?.invoke { on -> item.followed = on; item.add = if (on) null else add; paint(on) }
     }
     return hold
 }

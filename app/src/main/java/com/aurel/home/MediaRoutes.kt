@@ -159,12 +159,13 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             get && seg.isEmpty() -> Response.json(libraryJson())
             get && seg == listOf("overview") -> {
                 val tracked = listOf("movie" to engine.movies, "series" to engine.series).flatMap { (type, t) -> t.listJson().objects("items").onEach { it.put("type", type) } }
-                Response.json(JSONObject().put("items", JSONArray(LibraryCore.merge(tracked, engine.library.items(30_000)))))
+                val seen = engine.SeenNow()
+                Response.json(JSONObject().put("items", JSONArray(LibraryCore.merge(tracked, engine.library.items(30_000)).onEach {
+                    it.put("seen", seen.state(it.optString("type"), it.optString("id")))
+                })))
             }
             get && seg == listOf("item") -> Response.json(itemJson(kind(r.query["type"]), r.query["id"].orEmpty(), r.query["name"].orEmpty(), r.query["year"]?.toIntOrNull()?.takeIf { it > 0 }))
-            get && seg == listOf("known") -> Response.json(JSONObject()
-                .put("have", jsonArray(engine.library.items().mapNotNull { it.imdb }))
-                .put("monitored", jsonArray(engine.movies.ids() + engine.series.ids())))
+            get && seg == listOf("known") -> Response.json(knownJson())
             get && seg == listOf("log") -> Response.json(JSONObject().put("lines", jsonArray(organizer.log.tail(300))))
             post && seg == listOf("organize") -> {
                 if (r.json().optBoolean("dryRun")) return Response.json(JSONObject().put("plans", JSONArray(engine.organizeNow(true).plans.map { p ->
@@ -187,7 +188,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
             }
             post && seg == listOf("opened") -> r.json().let { b -> engine.series.opened(b.optString("id"), b.getInt("season"), b.getInt("episode")); Response.ok() }
             post && seg == listOf("watched") -> r.json().let { b ->
-                engine.watched(kind(b.optString("type")), b.optString("id"), b.number("season"), b.number("episode"), b.optLong("position"), b.optLong("duration"), if (b.has("on")) b.getBoolean("on") else null)
+                engine.watched(kind(b.optString("type")), b.optString("id"), b.number("season"), b.number("episode"), b.optLong("position"), b.optLong("duration"), if (b.has("on")) b.getBoolean("on") else null, b.optString("name"))
                 Response.ok()
             }
             post && seg == listOf("rematch") -> r.json().let { b -> Response.json(JSONObject().put("folder", engine.rematch(kind(b.optString("type")), b.optString("id"), identity(b.getJSONObject("to"))))) }
@@ -195,8 +196,57 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 val (videos, lacking) = engine.findSubtitles(kind(b.optString("type")), b.optString("id"), b.number("season"), b.number("episode"))
                 Response.json(JSONObject().put("videos", videos).put("lacking", lacking))
             }
+            get && seg == listOf("move") -> Response.json(moveJson())
+            post && seg == listOf("move") -> {
+                val picks = r.json().objects("items").map { it.optString("type") to it.optString("id") }
+                Response.json(JSONObject().put("queued", engine.moveToMain(picks)))
+            }
+            get && seg == listOf("watches") -> Response.json(watchesJson())
+            get && seg == listOf("deleted") -> Response.json(JSONObject().put("items", JSONArray(engine.deletedLog())))
             else -> null
         }
+    }
+
+    /** What the posters are marked by: here, followed, watched (all of it) and begun. */
+    private fun knownJson(): JSONObject {
+        val seen = engine.SeenNow()
+        val followed = (engine.movies.listJson().objects("items") + engine.series.listJson().objects("items")).filter { it.optBoolean("monitored", true) }.map { it.optString("id") }
+        val watched = JSONArray(); val begun = JSONArray()
+        for (id in seen.keys.map { it.split(':')[1] }.toSet()) {
+            val type = if (TraktSyncCore.movieKey(id) in seen.keys) "movie" else "series"
+            when (seen.state(type, id)) { 2 -> watched.put(id); 1 -> begun.put(id) }
+        }
+        return JSONObject().put("have", jsonArray(engine.library.items().mapNotNull { it.imdb })).put("monitored", jsonArray(followed))
+            .put("watched", watched).put("begun", begun)
+    }
+
+    private fun moveJson(): JSONObject {
+        val m = engine.moving
+        val items = if (m.running) emptyList() else engine.elsewhere().map { i ->
+            JSONObject().put("type", i.type).put("id", i.id).put("name", i.name).put("year", i.year ?: 0).put("poster", LibraryIndex.poster(i).orEmpty())
+                .put("size", i.videos.values.distinct().sumOf { it.length() })
+        }.sortedBy { it.optString("name").lowercase() }
+        return JSONObject().put("running", m.running).put("done", m.done).put("total", m.total).put("failed", m.failed).put("name", m.name).put("error", m.error)
+            .put("items", JSONArray(items))
+    }
+
+    /** The watched files that are here with when they go, and what else was watched. */
+    private fun watchesJson(): JSONObject {
+        engine.harvest()
+        val here = HashSet<String>()
+        val files = engine.cleanup.schedule().sortedByDescending { it.last }.map { f ->
+            val imdb = f.item.imdb
+            val key = imdb?.let { if (f.season == null) TraktSyncCore.movieKey(it) else TraktSyncCore.episodeKey(it, f.season, f.episode ?: 0) }
+            key?.let(here::add)
+            JSONObject().put("type", f.item.type).put("id", imdb ?: f.item.id).put("name", f.item.name).put("year", f.item.year ?: 0)
+                .put("season", f.season ?: JSONObject.NULL).put("episode", f.episode ?: JSONObject.NULL)
+                .put("watchedAt", key?.let(engine.seen::at)?.takeIf { it > 0 } ?: f.last).put("at", f.at ?: 0L).put("keep", f.keep?.name?.lowercase().orEmpty())
+        }
+        val past = engine.seen.keys().filter { it !in here }.mapNotNull { TraktSyncCore.play(it, engine.seen.at(it)) }.sortedByDescending { it.at }.take(300).map { p ->
+            JSONObject().put("type", if (p.season == null) "movie" else "series").put("id", p.imdb).put("name", engine.seen.name(p.imdb))
+                .put("season", p.season ?: JSONObject.NULL).put("episode", p.episode ?: JSONObject.NULL).put("watchedAt", p.at)
+        }
+        return JSONObject().put("here", JSONArray(files)).put("past", JSONArray(past)).put("movieDays", cfg.cleanMovieDays).put("episodeDays", cfg.cleanEpisodeDays)
     }
 
     private fun identity(b: JSONObject) = OrganizerCore.Identity(
@@ -206,8 +256,12 @@ internal class MediaRoutes(private val engine: MediaEngine) {
 
     /** What the library holds of one title, file by file. */
     private fun itemJson(type: String, id: String, name: String, year: Int?): JSONObject {
-        val item = engine.library.find(type, id, name, year) ?: return JSONObject().put("present", false)
+        val found = engine.library.find(type, id, name, year)
+        val watched = engine.SeenNow()
+        val all = JSONObject().put("watched", watched.state(type, found?.imdb ?: id) == 2)
+        val item = found ?: return all.put("present", false).put("seen", jsonArray(engine.seen.episodesOf(id)))
         val seen = if (type == "series") engine.watchedOf(item) else emptySet()
+        if (type == "movie" && item.imdb == null) all.put("watched", engine.movieWatched(item))
         val files = item.videos.entries.groupBy({ it.value }, { it.key }).map { (f, keys) ->
             val key = keys.first()
             JSONObject().put("path", f.path).put("name", f.name).put("size", f.length())
@@ -216,7 +270,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 .put("watched", jsonArray(keys.filter { it in seen })).put("keys", jsonArray(keys)).put("season", key.substringBefore(':').toIntOrNull() ?: JSONObject.NULL).put("episode", key.substringAfter(':', "").toIntOrNull() ?: JSONObject.NULL)
                 .put("subs", jsonArray(LibraryIndex.subtitles(f).mapNotNull { OrganizerCore.subtitleInfo(it.name, f.name.substringBeforeLast('.')).lang }.distinct()))
         }
-        return JSONObject().put("present", true).put("id", item.id).put("name", item.name).put("year", item.year ?: 0).put("folder", item.folder.name)
+        return all.put("present", true).put("elsewhere", engine.library.elsewhere(item)).put("seen", jsonArray(seen)).put("id", item.id).put("name", item.name).put("year", item.year ?: 0).put("folder", item.folder.name)
             .put("size", files.sumOf { it.getLong("size") }).put("files", JSONArray(files.sortedWith(compareBy({ it.optInt("season") }, { it.optInt("episode") }, { it.getString("name") }))))
     }
 
