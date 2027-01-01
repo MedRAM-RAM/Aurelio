@@ -25,6 +25,10 @@ class SettingsActivity : MobileActivity() {
     private lateinit var lockAfter: MobileUi.ListRow
     private lateinit var background: MobileUi.ListRow
     private lateinit var backgroundPill: MobileUi.Pill
+    private lateinit var server: UiButton
+    private val watch = object : Runnable {
+        override fun run() { showServer(); ui.postDelayed(this, 1000) }
+    }
 
     /** Seconds before the app lock asks for the PIN again, in the order the sheet shows them. */
     private val lockTimes = listOf(0, 60, 300, 900)
@@ -33,6 +37,7 @@ class SettingsActivity : MobileActivity() {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
+        page.addView(buildTop(), design.lp(top = Space.SM))
 
         fun open(g: MobileUi.GroupLayout, icon: Icon, title: Int, body: Int, to: Intent) = g.item(design.listRow(icon, getString(title), getString(body)) { startActivity(to) }.view)
         val media = design.group(page, getString(R.string.settings_media))
@@ -121,8 +126,7 @@ class SettingsActivity : MobileActivity() {
         // About
         val about = design.group(page, getString(R.string.settings_about))
         about.item(design.listRow(Icon.Download, getString(R.string.settings_updates), getString(R.string.settings_updates_body)) { updateSheet() }.view)
-        for ((idea, label) in listOf(true to R.string.feedback_idea, false to R.string.feedback_problem))
-            about.item(design.listRow(if (idea) Icon.Chat else Icon.Flag, getString(label), getString(R.string.feedback_body), Trailing.External) { sendFeedback(idea) }.view)
+        about.item(design.switchRow(Icon.Network, getString(R.string.settings_stats), getString(R.string.settings_stats_body), Usage.on(this)) { Usage.setOn(this, it) }.row.view)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         page.addView(design.text(getString(R.string.settings_version, version), TypeStyle.BodySmall, p.onSurfaceVariant).apply {
             gravity = android.view.Gravity.CENTER
@@ -132,8 +136,14 @@ class SettingsActivity : MobileActivity() {
         if (savedInstanceState == null) design.enter(page)
     }
 
+    override fun onPause() {
+        ui.removeCallbacks(watch)
+        super.onPause()
+    }
+
     override fun onResumeUnlocked() {
         bind()
+        ui.removeCallbacks(watch); ui.post(watch)
         // The notice of an update leads here, also when this screen is open already.
         if (intent.getBooleanExtra("updates", false)) { intent.removeExtra("updates"); updateSheet() }
     }
@@ -282,11 +292,78 @@ class SettingsActivity : MobileActivity() {
         }
     }
 
-    /** Opens a GitHub issue with the phone's details filled in; the user reads and sends it. */
-    private fun sendFeedback(idea: Boolean) {
-        val d = FeedbackCore.Device(packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(), "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-            "${Build.MANUFACTURER} ${Build.MODEL}", Locale.getDefault().language, Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FeedbackCore.issueUrl(idea, d)))) }.onFailure { design.snackbar(it.text()) }
+    // --- the row at the top ------------------------------------------------------------------------
+
+    /** The server's switch at one side; the way to the developer and to Ko-fi at the other. */
+    private fun buildTop(): View {
+        val row = design.row()
+        server = design.button(getString(R.string.home_start_server), ButtonKind.Tonal, Icon.Power, compact = true) { toggleServer() }
+        row.addView(server)
+        row.addView(View(this), design.lp(0, 1, 1f))
+        row.addView(design.button(getString(R.string.feedback_share), ButtonKind.Outlined, compact = true) { feedbackSheet() })
+        row.addView(design.button(getString(R.string.feedback_kofi), ButtonKind.Outlined, Icon.Coffee, compact = true) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FeedbackCore.KOFI))) }.onFailure { design.snackbar(it.text()) }
+        }, design.lp(-2, -2, start = Space.SM))
+        showServer()
+        return row
+    }
+
+    private fun showServer() {
+        val active = ServerService.active
+        val title = getString(if (active) R.string.home_stop_server else R.string.home_start_server)
+        if (server.text.toString() == title) return
+        server.text = title; server.icon = if (active) Icon.Stop else Icon.Power
+        server.paint(if (active) ButtonKind.Tonal else ButtonKind.Filled)
+    }
+
+    private fun toggleServer() {
+        if (ServerService.active) design.confirm(getString(R.string.home_stop_title), getString(R.string.home_stop_body), getString(R.string.home_stop_server), destructive = true) {
+            ServerService.stop(this); design.haptic(server, Haptic.Confirm)
+        } else {
+            design.haptic(server, Haptic.Confirm); ServerService.start(this)
+        }
+    }
+
+    /** The draft stays until the dashboard has it; an unchanged retry keeps its id, so it is stored once. */
+    private fun feedbackSheet() {
+        val draft = getSharedPreferences("feedback_draft", MODE_PRIVATE)
+        val sheet = design.sheet(getString(R.string.feedback_share), getString(R.string.feedback_body))
+        var problem = draft.getBoolean("problem", false)
+        val kinds = design.segmented(listOf(getString(R.string.feedback_idea), getString(R.string.feedback_problem)), if (problem) 1 else 0) { problem = it == 1 }
+        sheet.body.addView(kinds.view, design.lp(top = Space.SM))
+        val field = design.field(sheet.body, getString(R.string.feedback_message), draft.getString("body", "").orEmpty(), multiline = true)
+        field.edit.filters = arrayOf(android.text.InputFilter.LengthFilter(FeedbackCore.MAX))
+        sheet.dialog.setOnDismissListener { draft.edit().putString("body", field.edit.text.toString()).putBoolean("problem", problem).apply() }
+        sheet.actions(getString(R.string.feedback_send)) {
+            val body = field.edit.text.toString()
+            if (!FeedbackCore.valid(body)) { sheet.snackbar(getString(R.string.feedback_short)); return@actions false }
+            draft.edit().putString("body", body).putBoolean("problem", problem).apply()
+            send(draft, problem, body)
+            true
+        }
+        sheet.show()
+    }
+
+    private fun send(draft: android.content.SharedPreferences, problem: Boolean, body: String) {
+        val key = "$problem\n${body.trim()}"
+        val id = draft.getString("id", null)?.takeIf { draft.getString("key", null) == key } ?: java.util.UUID.randomUUID().toString()
+        draft.edit().putString("id", id).putString("key", key).apply()
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        val report = FeedbackCore.feedback(id, problem, body, info.versionName.orEmpty(), code, FeedbackCore.Device(Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(),
+            Build.VERSION.RELEASE.orEmpty(), Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.firstOrNull().orEmpty(), Locale.getDefault().toLanguageTag()))
+        design.snackbar(getString(R.string.feedback_sending))
+        Thread {
+            val sent = runCatching { Usage.post(FeedbackCore.FEEDBACK_URL, report).let { FeedbackCore.answer(id, it.first, it.second) } }.getOrDefault(FeedbackCore.Sent.FAILED)
+            if (sent == FeedbackCore.Sent.OK) draft.edit().clear().apply()
+            ui.post {
+                if (!isDestroyed) design.snackbar(getString(when (sent) {
+                    FeedbackCore.Sent.OK -> R.string.feedback_sent
+                    FeedbackCore.Sent.LIMIT -> R.string.feedback_limit
+                    FeedbackCore.Sent.FAILED -> R.string.feedback_failed
+                }))
+            }
+        }.start()
     }
 
     private companion object { const val BACKUP_SAVE = 51; const val BACKUP_RESTORE = 52 }

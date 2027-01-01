@@ -23,7 +23,7 @@ enum class Icon {
     Layers, Phone, Contrast, Clock, Dock, Keypad, Info, Warning, Alert, Server, Plug, Stop, Play,
     Eye, Bell, Nodes, Swatch, Mic, MicOff, VolumeUp, VolumeDown, VolumeMute, Pause, Next, Previous,
     Screenshot, Paste, Undo, Redo, Light, Mouse, Keyboard, Music, Heart, Search, Minus,
-    Video, Image, Mail, Chat, Calendar, Bookmark, Flag, Pin, Edit, Link, Code, Gamepad, Headphones, Sun, Moon, Cart, Gift, Star, Grip, Compass;
+    Video, Image, Mail, Chat, Calendar, Bookmark, Flag, Pin, Edit, Link, Code, Gamepad, Headphones, Sun, Moon, Cart, Gift, Star, Grip, Compass, Coffee;
 
     private val parts: Pair<Path, Path?> by lazy { build(this) }
     val stroke: Path get() = parts.first
@@ -71,7 +71,13 @@ enum class Icon {
                 Heart -> { p.moveTo(12f, 21f); p.cubicTo(-5f, 9f, 6f, -2f, 12f, 7f); p.cubicTo(18f, -2f, 29f, 9f, 12f, 21f) }
                 Search -> { circle(10f, 10f, 7f); line(15f, 15f, 21f, 21f) }
                 Minus -> line(5f, 12f, 19f, 12f)
-                Home -> { line(3f, 11f, 12f, 3.5f, 21f, 11f); line(5.5f, 9.5f, 5.5f, 20.5f, 18.5f, 20.5f, 18.5f, 9.5f); line(10f, 20.5f, 10f, 14.5f, 14f, 14.5f, 14f, 20.5f) }
+                Home -> {
+                    // The app's mark: a rounded house with the lens in it.
+                    p.moveTo(12f, 3.5f); p.lineTo(20f, 10.6f); p.quadTo(20.5f, 11.05f, 20.5f, 11.8f); p.lineTo(20.5f, 17.5f)
+                    p.quadTo(20.5f, 20.5f, 17.5f, 20.5f); p.lineTo(6.5f, 20.5f); p.quadTo(3.5f, 20.5f, 3.5f, 17.5f); p.lineTo(3.5f, 11.8f)
+                    p.quadTo(3.5f, 11.05f, 4f, 10.6f); p.close()
+                    circle(12f, 13.8f, 3.6f); dot(12f, 13.8f, 1.2f)
+                }
                 Apps -> for (x in listOf(3.5f, 13.5f)) for (y in listOf(3.5f, 13.5f)) rr(x, y, x + 7f, y + 7f, 2f)
                 Tune -> {
                     for (y in listOf(6f, 12f, 18f)) line(3.5f, y, 20.5f, y)
@@ -226,6 +232,11 @@ enum class Icon {
                 Video -> { rr(3f, 6f, 16f, 18f, 2.5f); line(16f, 10f, 21f, 7f, 21f, 17f, 16f, 14f) }
                 Image -> { rr(3f, 4f, 21f, 20f, 2.5f); circle(9f, 10f, 1.8f); line(3f, 17f, 9f, 12f, 13f, 16f, 16f, 13f, 21f, 18f) }
                 Mail -> { rr(3f, 5f, 21f, 19f, 2.5f); line(3.5f, 7f, 12f, 13.5f, 20.5f, 7f) }
+                Coffee -> {
+                    line(4f, 9.5f, 17f, 9.5f, 17f, 15f); p.quadTo(17f, 20f, 12f, 20f); p.lineTo(9f, 20f); p.quadTo(4f, 20f, 4f, 15f); p.close()
+                    p.moveTo(17f, 11f); p.quadTo(21f, 11f, 21f, 13.5f); p.quadTo(21f, 16f, 17f, 16f)
+                    line(8f, 3.5f, 8f, 6.5f); line(12f, 3.5f, 12f, 6.5f)
+                }
                 Chat -> { rr(3f, 4f, 21f, 16f, 3f); line(8f, 16f, 8f, 20.5f, 12.5f, 16f) }
                 Calendar -> { rr(3f, 5f, 21f, 21f, 2.5f); line(3f, 10f, 21f, 10f); line(8f, 3f, 8f, 7f); line(16f, 3f, 16f, 7f); dot(8f, 14f); dot(12f, 14f); dot(16f, 14f); dot(8f, 17.5f); dot(12f, 17.5f) }
                 Bookmark -> { line(6f, 3.5f, 18f, 3.5f, 18f, 21f, 12f, 16.5f, 6f, 21f); p.close() }

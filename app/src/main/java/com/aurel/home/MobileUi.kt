@@ -357,12 +357,14 @@ class MobileUi(val activity: Activity) {
             small?.let { s -> scroll.onScroll { y -> s.alpha = ((y - head.height * 0.5f) / dpf(20f)).coerceIn(0f, 1f) } }
         }
         if (selected != null) underTitle = column().also { it.visibility = View.GONE; content.addView(it, lp(bottom = Space.MD)) }
-        val above = GroundEdge(activity, ground!!, top = true); val under = GroundEdge(activity, ground!!, top = false)
+        val above = GroundEdge(activity, ground!!, top = true)
+        // Over the bar of the main screens the content ends clean, without a fade.
+        val under = if (selected?.let(Tab::of) != null) null else GroundEdge(activity, ground!!, top = false)
         scroll.edges(above, under)
         main.addView(FrameLayout(activity).apply {
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
             addView(above, FrameLayout.LayoutParams(-1, dp(24), Gravity.TOP))
-            addView(under, FrameLayout.LayoutParams(-1, dp(24), Gravity.BOTTOM))
+            under?.let { addView(it, FrameLayout.LayoutParams(-1, dp(24), Gravity.BOTTOM)) }
         }, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val shell: LinearLayout
