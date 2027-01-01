@@ -1500,4 +1500,12 @@
     <string name="addons_skip_body">Times come from IntroDB, which is told the show and episode. Named chapters in the file work without it.</string>
     <string name="addons_previews">Pictures while seeking</string>
     <string name="addons_previews_body">Made one video at a time while nobody watches. Takes about 1 MB an hour of video.</string>
+    <string name="own_subs">Aurelio Subtitles</string>
+    <string name="own_subs_body">Built into the app: SubDL, SubSource, Wyzie and OpenSubtitles.com, with your own keys.</string>
+    <string name="own_subs_install">Install</string>
+    <string name="own_subs_keys">Keys</string>
+    <string name="own_subs_on">Installed. Asked together with your subtitle addons.</string>
+    <string name="own_subs_off">Not installed</string>
+    <string name="own_subs_sheet">Give the key of at least one service. Keys are stored encrypted on this phone.</string>
+    <string name="own_subs_need_key">Enter at least one key</string>
 </resources>

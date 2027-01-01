@@ -109,6 +109,13 @@
                 <data android:scheme="stremio" />
                 <data android:scheme="nuvio" />
             </intent-filter>
+            <!-- The site's "Install in Aurelio" button, for the subtitle addon inside the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aurelio" android:host="addon" />
+            </intent-filter>
         </activity>
         <activity android:name=".MonitoredActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/series_title" android:parentActivityName=".LibraryActivity" />
