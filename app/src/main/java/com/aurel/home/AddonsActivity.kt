@@ -35,6 +35,7 @@ class AddonsActivity : MobileActivity() {
 
     private fun draw(o: JSONObject) {
         list.removeAllViews()
+        playback()
         val all = o.objects("addons")
         if (all.isEmpty()) { list.addView(design.state(Icon.Plug, getString(R.string.addons_none), getString(R.string.addons_none_body), getString(R.string.addons_add)) { addSheet() }, design.lp(top = Space.LG)); return }
         val sections = listOf("sources" to R.string.addons_sources, "subtitles" to R.string.addons_subtitles, "catalogs" to R.string.addons_catalogs)
@@ -47,6 +48,16 @@ class AddonsActivity : MobileActivity() {
         }
         val other = all.filter { it.strings("kinds").isEmpty() }
         if (other.isNotEmpty()) { val g = design.group(list, getString(R.string.addons_other)); for (a in other) g.item(row(a, "")) }
+    }
+
+    /** What comes with the app for playing, beside the Stremio addons: each can be switched off. */
+    private fun playback() {
+        val cfg = Config(this)
+        val g = design.group(list, getString(R.string.addons_playback), getString(R.string.addons_playback_body))
+        fun line(title: Int, body: Int, on: Boolean, set: (Boolean) -> Unit) =
+            g.item(design.switchRow(null, getString(title), getString(body), on) { set(it) }.row.view)
+        line(R.string.addons_skip, R.string.addons_skip_body, cfg.skipSegments) { cfg.skipSegments = it }
+        line(R.string.addons_previews, R.string.addons_previews_body, cfg.seekPictures) { cfg.seekPictures = it }
     }
 
     private fun row(a: JSONObject, kind: String): LinearLayout {

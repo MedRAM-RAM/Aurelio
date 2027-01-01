@@ -27,6 +27,13 @@ interface ServerDeck {
     fun delete(item: LibraryIndex.Item)
     /** A player says how far into [title] it is; [stopped] when it closed it. */
     fun playing(title: Catalog.Node, percent: Double, stopped: Boolean) {}
+    /** The file's named chapters. */
+    fun chapters(file: File): List<TrackCore.Chapter> = emptyList()
+    /** An episode's intro, recap and credits ([PlaybackCore.segments]); null when not known or switched off. */
+    fun segments(imdb: String, season: Int, episode: Int): JSONArray? = null
+    /** The pictures shown while seeking: what there is, and sheet [n] of them. */
+    fun trickplay(file: File): JSONObject? = null
+    fun tile(file: File, n: Int): File? = null
     /** A player signed in. */
     fun seen() {}
     /** A player waits to be let in. */
@@ -118,6 +125,10 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
                 val sent = FileServe.serve(r, file)
                 Response(sent.status, sent.body, "image/jpeg", mapOf("Cache-Control" to "max-age=604800"), sent.stream, sent.length)
             }
+            get && p.size == 3 && p[0] == "trickplay" -> node(1)?.file?.let { video -> p[2].toIntOrNull()?.let { deck.tile(video, it) } }?.let { sheet ->
+                val sent = FileServe.serve(r, sheet)
+                Response(sent.status, sent.body, "image/jpeg", mapOf("Cache-Control" to "max-age=604800"), sent.stream, sent.length)
+            }
             // "2.vtt": the third subtitle beside the video, in the form asked for.
             get && p.size == 3 && p[0] == "sub" -> node(1)?.file?.let { video ->
                 LibraryIndex.subtitles(video).getOrNull(p[2].substringBefore('.').toIntOrNull() ?: -1)
@@ -176,6 +187,13 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
                     .put("language", OrganizerCore.subtitleInfo(it.name, file.name.substringBeforeLast('.')).lang ?: JSONObject.NULL)
             }
             o.put("media", media.put("name", file.name).put("size", file.length()).put("subs", JSONArray(subs)))
+            // Only for the one a player opens: these take reading, and one of them asks the internet.
+            if (open) {
+                deck.chapters(file).takeIf { it.isNotEmpty() }?.let { all -> o.put("chapters", JSONArray(all.map { JSONObject().put("name", it.name).put("ms", it.ms) })) }
+                val season = x.season; val episode = x.episode; val imdb = item.imdb
+                if (x.type == "Episode" && imdb != null && season != null && episode != null) deck.segments(imdb, season, episode)?.let { o.put("segments", it) }
+                deck.trickplay(file)?.let { o.put("trickplay", it) }
+            }
         }
         return o
     }

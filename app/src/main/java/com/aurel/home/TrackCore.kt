@@ -31,6 +31,39 @@ object TrackCore {
         }.getOrElse { if (it is NotYet) throw it else null }
     }
 
+    data class Chapter(val name: String, val ms: Long)
+
+    /** The named chapters of an MKV, where it keeps them before its pictures; empty when it has none. */
+    fun chapters(size: Long, source: Source): List<Chapter> {
+        fun read(at: Long, length: Int): ByteArray = source.read(at, minOf(length.toLong(), size - at).toInt().coerceAtLeast(0)) ?: throw NotYet()
+        return runCatching {
+            val head = read(0, HEADER)
+            if (head.size < 8 || uint(head, 0, 4) != 0x1A45DFA3L) emptyList() else top(size, ::read, 0x1043A770L)?.let(::chapterList).orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    private fun chapterList(b: ByteArray): List<Chapter> {
+        val found = mutableListOf<Chapter>()
+        children(b) { id, from, length ->
+            // The first edition is the one players show.
+            if (id != 0x45B9L || found.isNotEmpty()) return@children
+            val edition = b.copyOfRange(from, from + length)
+            children(edition) { atomId, a, n ->
+                if (atomId != 0xB6L || found.size >= 200) return@children
+                val atom = edition.copyOfRange(a, a + n)
+                var ns = -1L; var name = ""
+                children(atom) { key, start, count ->
+                    when (key) {
+                        0x91L -> ns = uint(atom, start, count)
+                        0x80L -> { val shown = atom.copyOfRange(start, start + count); children(shown) { k, x, y -> if (k == 0x85L && name.isEmpty()) name = text(shown, x, y) } }
+                    }
+                }
+                if (ns >= 0) found += Chapter(name, ns / 1_000_000)
+            }
+        }
+        return found.sortedBy { it.ms }
+    }
+
     /** Whether one of [wanted] is spoken; null when the tracks do not settle it. */
     fun speaks(tracks: List<Track>?, wanted: List<String>): Boolean? {
         if (tracks.isNullOrEmpty() || wanted.isEmpty()) return null
@@ -90,14 +123,17 @@ object TrackCore {
         }
     }
 
-    private fun mkv(size: Long, read: (Long, Int) -> ByteArray): List<Track>? {
+    private fun mkv(size: Long, read: (Long, Int) -> ByteArray): List<Track>? = top(size, read, 0x1654AE6BL)?.let(::tracks)
+
+    /** The body of the top level element [wanted], looked for up to where the pictures begin. */
+    private fun top(size: Long, read: (Long, Int) -> ByteArray, wanted: Long): ByteArray? {
         var at = 0L
         repeat(200) {
             if (at >= size) return null
             val e = element(read(at, HEADER), 0)
             when (e.id) {
                 0x18538067L -> at += e.data // the segment holds everything else
-                0x1654AE6BL -> return if (e.size in 1..MOST_MKV) tracks(read(at + e.data, e.size.toInt())) else null
+                wanted -> return if (e.size in 1..MOST_MKV) read(at + e.data, e.size.toInt()) else null
                 // The pictures have begun, or nothing says how far to skip.
                 0x1F43B675L -> return null
                 else -> { if (e.size < 0) return null; at += e.data + e.size }

@@ -1602,4 +1602,18 @@
     <string name="info_status">الحالة</string>
     <string name="info_genres">التصنيف</string>
     <string name="info_release">الإصدار</string>
+    <string name="subs_how">طريقة البحث عن الترجمات</string>
+    <string name="subs_how_body">يُسأل كل ملحق ترجمة مفعّل.</string>
+    <string name="subs_auto">البحث عن الترجمات تلقائيًا</string>
+    <string name="subs_auto_body">لكل فيديو جديد. عند الإيقاف: فقط حين تبحث بنفسك.</string>
+    <string name="subs_count">عدد الترجمات لكل لغة</string>
+    <string name="subs_count_body">لتختار غيرها إن كانت إحداها خاطئة.</string>
+    <string name="subs_timing">فحص التوقيت</string>
+    <string name="subs_timing_body">يُبقي الترجمات المتوافقة فيما بينها أو مع ترجمة الفيديو، ويصحّح التأخير الثابت.</string>
+    <string name="addons_playback">التشغيل</string>
+    <string name="addons_playback_body">مدمجة في التطبيق، ويستخدمها Aurel Player.</string>
+    <string name="addons_skip">تخطي المقدمات والشارات</string>
+    <string name="addons_skip_body">الأوقات من IntroDB، ويُرسل إليه المسلسل ورقم الحلقة. فصول الملف المسمّاة تعمل دونه.</string>
+    <string name="addons_previews">صور أثناء التقديم</string>
+    <string name="addons_previews_body">تُصنع فيديو تلو الآخر حين لا يشاهد أحد. تأخذ نحو 1 ميغابايت لكل ساعة.</string>
 </resources>

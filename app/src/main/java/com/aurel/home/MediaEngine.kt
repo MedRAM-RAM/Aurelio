@@ -269,6 +269,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     private var lastTrakt = 0L
     private var lastSubtitles = 0L
+    private var lastPictures = 0L
     private var lastCleanup = 0L
     private var lastDefaults = 0L
     private var lastManifests = System.currentTimeMillis() - 23 * SeriesCore.HOUR
@@ -288,6 +289,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             traktLists.tick()
         }
         lastSubtitles = every(lastSubtitles, 10 * 60_000L, "Subtitles") { subtitles.run() }
+        lastPictures = every(lastPictures, 5 * 60_000L, "Preview pictures") {
+            SeekPictures.kick(ctx, library.items().flatMap { it.videos.values }.distinct().sortedByDescending { it.lastModified() })
+        }
         lastCleanup = every(lastCleanup, 6 * SeriesCore.HOUR, "Delete watched") { cleanWatched() }
         lastDefaults = every(lastDefaults, SeriesCore.HOUR, "Built-in addons") { stremio.ensureDefaults() }
         lastManifests = every(lastManifests, SeriesCore.DAY, "Addon refresh") { stremio.refreshManifests() }
@@ -663,7 +667,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     private fun wantSubtitles(video: File, id: Identity) {
         val imdb = id.imdb ?: return
-        if (cfg.subtitleLangsFor(imdb).isEmpty()) return
+        if (!cfg.subtitleAuto || cfg.subtitleLangsFor(imdb).isEmpty()) return
         subtitles.want(video, id.type, if (id.series) StremioCore.videoId(imdb, id.season, id.episodes.firstOrNull()) else imdb)
         lastSubtitles = 0
     }

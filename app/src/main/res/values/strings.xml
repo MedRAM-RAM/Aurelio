@@ -1486,4 +1486,18 @@
     <string name="info_status">Status</string>
     <string name="info_genres">Genres</string>
     <string name="info_release">Release</string>
+    <string name="subs_how">How subtitles are found</string>
+    <string name="subs_how_body">Every subtitle addon you switch on is asked.</string>
+    <string name="subs_auto">Find subtitles by itself</string>
+    <string name="subs_auto_body">For each new video. Off: only when you search.</string>
+    <string name="subs_count">Subtitles kept per language</string>
+    <string name="subs_count_body">More to choose from when one is wrong.</string>
+    <string name="subs_timing">Check the timing</string>
+    <string name="subs_timing_body">Keeps the ones that agree with each other or with the video\'s own subtitle, and fixes a constant delay.</string>
+    <string name="addons_playback">Playback</string>
+    <string name="addons_playback_body">Built in. Used by Aurel Player.</string>
+    <string name="addons_skip">Skip intros and credits</string>
+    <string name="addons_skip_body">Times come from IntroDB, which is told the show and episode. Named chapters in the file work without it.</string>
+    <string name="addons_previews">Pictures while seeking</string>
+    <string name="addons_previews_body">Made one video at a time while nobody watches. Takes about 1 MB an hour of video.</string>
 </resources>

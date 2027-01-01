@@ -201,6 +201,10 @@ class MediaSettingsActivity : MobileActivity() {
                 }
             }.view)
         }
+        val how = design.group(content, getString(R.string.subs_how), getString(R.string.subs_how_body))
+        how.switch(Icon.Refresh, R.string.subs_auto, R.string.subs_auto_body, cfg.subtitleAuto) { cfg.subtitleAuto = it }
+        how.pick(Icon.Layers, R.string.subs_count, R.string.subs_count_body, (1..5).map { it.toString() to it.toString() }, cfg.subtitleCount.toString()) { cfg.subtitleCount = it.toInt() }
+        how.switch(Icon.Tune, R.string.subs_timing, R.string.subs_timing_body, cfg.subtitleTiming) { cfg.subtitleTiming = it }
         val g = design.group(content, getString(R.string.lib_subtitles), getString(R.string.lib_subtitles_sheet))
         val here = resources.configuration.locales[0]
         fun name(two: String) = Locale.forLanguageTag(two).getDisplayLanguage(here).replaceFirstChar { it.titlecase(here) }

@@ -432,15 +432,36 @@ class Organizer(
         val missing = missingSubtitles(dest, videoId.substringBefore(':')).toMutableSet()
         if (missing.isEmpty()) return missing
         val found = stremio.subtitles(type, videoId, mapOf("filename" to dest.name, "videoSize" to dest.length().toString()))
-        for (lang in missing.toList()) for (sub in found.filter { OrganizerCore.languageCode(it.lang) == lang || it.lang == lang }.take(3)) {
-            val saved = runCatching {
-                val raw = Stremio.get(sub.url, 20_000, 3 shl 20)
-                val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
-                val ext = OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file")
-                val name = OrganizerCore.subtitleName(base, OrganizerCore.SubInfo(lang, false, false), ext) { File(dest.parentFile, it).exists() }
-                File(dest.parentFile, name).writeBytes(bytes)
+        val count = cfg.subtitleCount
+        // With the timing check there is a choice to make: more are fetched than are kept.
+        val enough = if (cfg.subtitleTiming) (count + 3).coerceAtMost(8) else count
+        // The video's own subtitles, before any is added: what the new ones are timed against.
+        val references = if (!cfg.subtitleTiming) emptyList() else dest.parentFile!!.listFiles().orEmpty()
+            .filter { MediaNameCore.isSubtitle(it.name) && OrganizerCore.namedAfter(it.name, base) && it.length() <= 3 shl 20 }
+            .map { SubtitleText.decode(it.readBytes(), OrganizerCore.subtitleInfo(it.name, base).lang) }
+        for (lang in missing.toList()) {
+            val got = ArrayList<Pair<ByteArray, String>>()
+            var tries = 0
+            for (sub in found.filter { OrganizerCore.languageCode(it.lang) == lang || it.lang == lang }) {
+                if (got.size >= enough || tries++ >= enough * 2) break
+                runCatching {
+                    val raw = Stremio.get(sub.url, 20_000, 3 shl 20)
+                    val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
+                    got += bytes to (OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file"))
+                }
             }
-            if (saved.isSuccess) { missing -= lang; log.add("Subtitles ($lang) for ${dest.name}"); break }
+            val texts = got.map { SubtitleText.decode(it.first, lang) }
+            val keep = if (cfg.subtitleTiming) SubtitleTimingCore.keep(texts, references, count) else got.indices.take(count).map { SubtitleTimingCore.Keep(it, 0) }
+            var saved = 0
+            for (k in keep) {
+                val (bytes, ext) = got[k.index]
+                runCatching {
+                    val name = OrganizerCore.subtitleName(base, OrganizerCore.SubInfo(lang, false, false), ext) { File(dest.parentFile, it).exists() }
+                    File(dest.parentFile, name).writeBytes(if (k.offsetMs == 0L) bytes else SubtitleTimingCore.shift(texts[k.index], k.offsetMs).toByteArray())
+                    saved++
+                }
+            }
+            if (saved > 0) { missing -= lang; log.add("Subtitles ($lang, $saved) for ${dest.name}") }
         }
         return missing
     }
