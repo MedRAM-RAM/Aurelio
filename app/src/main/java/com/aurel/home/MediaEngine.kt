@@ -22,9 +22,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     val releases = ReleaseDates(JsonFile.of(File(paths.root, "releases.json")), { cfg.releaseDates })
     internal val fresh = Fresh(stremio, releases)
     private val folders = MediaFolders(ctx, cfg)
-    val library = Library(::mediaDirs, JsonFile.of(File(paths.root, "identified.json"))) { type, name, year ->
+    val library = Library(::mediaDirs, JsonFile.of(File(paths.root, "identified.json")), identify = { type, name, year ->
         stremio.identify(name, year, type)?.let { Triple(it.id, it.name, it.year) }?.takeIf { OrganizerCore.IMDB.matches(it.first) }
-    }
+    }, others = { own -> AurelServerCore.folders(Storage.volumes(ctx).map { it.root }, own) })
     val organizer = Organizer(paths, cfg, stremio, ::mediaDirs)
     /** Monitored series and movies: they find and download what is missing on their own. */
     val series = SeriesTracker(this, cfg, stremio, organizer, paths)
@@ -647,6 +647,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     /** Deletes from the library, and stops monitoring what was deleted so it does not come back. */
     internal fun deleteFromLibrary(type: String, id: String, season: Int?, episode: Int?): Long {
         val item = library.find(type, id) ?: throw ApiError(404, tr(R.string.err_not_in_library))
+        library.requireOwn(item, season, episode)
         if (season == null) tracker(type).set(id, JSONObject().put("monitored", false)) else series.monitor(id, season, episode, false)
         val freed = library.delete(item, season, episode)
         organizer.log.add("Deleted ${item.name}${season?.let { s -> " " + (episode?.let { "S%02dE%02d".format(s, it) } ?: "season $s") }.orEmpty()} (${DownloadsCore.sizeText(freed)})")

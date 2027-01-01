@@ -1,3 +1,8 @@
+# Aurelio 1.1.4 | Android 9+ · ARM64
+
+- Aurelio now finds the files Aurel Server keeps on the same phone (AurelServerMedia/Movies and /TV, on any storage) and adds them to its library on its own.
+- Those files stay with Aurel Server: Aurelio plays them but does not rename or delete them, and does not download them again.
+
 # Aurelio 1.1.37 | Android 9+ · ARM64
 
 - New Aurelio icon: a turquoise house with a lens, also in the notification bar and in Android's themed icons.
