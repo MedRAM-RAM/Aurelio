@@ -217,9 +217,15 @@ class DiscoverActivity : MobileActivity() {
         }
         trouble?.let { return say(getString(R.string.discover_failed), it, getString(R.string.common_try_again)) { trouble = null; catalogs = null; draw(); onResumeUnlocked() } }
         val saved = cfg.watchLater
-        val rows = DiscoverCore.shelves(all, type, (saved + loaded.values.flatten().filter { it.id in titles.have }).filter { it.type == type }.flatMap { it.genres })
+        val liked = (saved + loaded.values.flatten().filter { it.id in titles.have }).filter { it.type == type }.flatMap { it.genres }
+        val rows = DiscoverCore.shelves(all, type, liked)
         if (rows.isEmpty()) return noAddon()
         val mine = token
+        // Every genre one tap away, as the addon has them.
+        val genres = DiscoverCore.genreChoices(all, type, liked)
+        if (genres.isNotEmpty()) {
+            body.addView(design.strip(genres.map { g -> design.chip(titles.genreName(g.genre!!)) { startActivity(CatalogActivity.intent(this, g)) } }), design.lp(bottom = Space.XS))
+        }
 
         val first = rows.first()
         slot { box ->

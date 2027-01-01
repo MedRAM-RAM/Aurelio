@@ -307,10 +307,15 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("library_lines", true)
         set(v) = prefs.edit().putBoolean("library_lines", v).apply()
 
-    /** How the Library is sorted: "added", "name" or "year". */
+    /** How the Library is sorted: "added", "next", "name", "year" or "rating". */
     var librarySort: String
         get() = prefs.getString("library_sort", "added")!!
         set(v) = prefs.edit().putString("library_sort", v).apply()
+
+    /** The Library's order turned round. */
+    var libraryReverse: Boolean
+        get() = prefs.getBoolean("library_reverse", false)
+        set(v) = prefs.edit().putBoolean("library_reverse", v).apply()
 
     /** Downloads wait while the battery is too hot. */
     var downloadsPauseHot: Boolean

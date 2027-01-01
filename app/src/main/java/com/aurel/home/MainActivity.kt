@@ -39,6 +39,11 @@ class MainActivity : MobileActivity() {
     private lateinit var steps: LinearLayout
     private lateinit var fresh: LinearLayout
     private lateinit var coming: LinearLayout
+    private lateinit var glance: LinearLayout
+    private lateinit var quick: LinearLayout
+    /** The day picked in the week strip; null: everything that comes. */
+    private var pickedDay: Long? = null
+    private var upcoming: List<JSONObject> = emptyList()
 
     private var downloads: DownloadHub.Snapshot? = null
     private var hold: String? = null
@@ -82,6 +87,9 @@ class MainActivity : MobileActivity() {
 
         now = design.column(); page.addView(now)
         steps = design.column(); page.addView(steps)
+        quick = design.column(); page.addView(quick)
+        coming = design.column(); page.addView(coming)
+        glance = design.column(); page.addView(glance)
 
         val vitals = design.row().apply { background = design.shape(design.containerColor, Shape.LG); setPadding(design.dp(4), design.dp(Space.LG), design.dp(4), design.dp(Space.LG)) }
         battery = design.dial(Icon.Battery, getString(R.string.home_battery))
@@ -92,7 +100,6 @@ class MainActivity : MobileActivity() {
         page.addView(vitals, design.lp(top = Space.MD))
 
         fresh = design.column(); page.addView(fresh)
-        coming = design.column(); page.addView(coming)
 
         if (savedInstanceState == null) design.enter(page)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -196,6 +203,7 @@ class MainActivity : MobileActivity() {
     private class Line(val view: LinearLayout, val name: TextView, val sub: TextView, val meter: FlowBar) { var key = "" }
     private val lines = mutableListOf<Line>()
     private var nowTitle: View? = null
+    private var nowName: TextView? = null
     private var holdBanner: MobileUi.Banner? = null
 
     /** What is being downloaded, the first three of it. */
@@ -206,6 +214,7 @@ class MainActivity : MobileActivity() {
             if (list.isEmpty() && why == null) return
             holdBanner = design.banner(Tone.Warning, Icon.Pause, "").also { now.addView(it.view) }
             nowTitle = design.shelfHeader(getString(R.string.home_now), getString(R.string.lib_show)) { openTab(Tab.DOWNLOADS) }.also { now.addView(it) }
+            nowName = (nowTitle as LinearLayout).getChildAt(0) as TextView
             val g = design.group(now)
             repeat(3) {
                 val v = design.column().apply { setPadding(design.dp(Space.MD), design.dp(10), design.dp(Space.MD), design.dp(Space.MD)); isClickable = true; isFocusable = true; design.role(this, "android.widget.Button") }
@@ -219,6 +228,7 @@ class MainActivity : MobileActivity() {
         holdBanner!!.view.setVisibleIfChanged(why != null)
         if (why != null) holdBanner!!.set(Tone.Warning, Icon.Pause, getString(holdText(why)), null)
         nowTitle!!.setVisibleIfChanged(list.isNotEmpty())
+        nowName?.setTextIfChanged(if (list.size > lines.size) getString(R.string.home_now_count, list.size) else getString(R.string.home_now))
         lines.forEachIndexed { n, l ->
             val i = list.getOrNull(n)
             l.view.setVisibleIfChanged(i != null)
@@ -244,21 +254,105 @@ class MainActivity : MobileActivity() {
         }))
     }
 
-    /** The next films and episodes of what is monitored. */
+    /** The next films and episodes of what is monitored: a week of days to pick from, and their posters. */
     private fun drawComing() = mediaCall("GET", "monitored/calendar", mapOf("back" to "0", "ahead" to "30")) { r ->
         val now = System.currentTimeMillis(); val today = now / DAY
-        val next = r.getOrNull()?.objects("entries").orEmpty().filter { it.optLong("released") / DAY >= today }.take(4)
-        val signature = "$today$next"
+        val next = r.getOrNull()?.objects("entries").orEmpty().filter { it.optLong("released") / DAY >= today }.sortedBy { it.optLong("released") }
+        val signature = "$today$pickedDay$next"
         if (coming.tag == signature) return@mediaCall
         coming.tag = signature
+        upcoming = next
         coming.removeAllViews()
         if (next.isEmpty()) return@mediaCall
         coming.addView(design.shelfHeader(getString(R.string.home_coming), getString(R.string.series_chip_calendar)) {
             startActivity(Intent(this, MonitoredActivity::class.java).putExtra("tab", 0))
         }, design.lp(top = Space.LG, bottom = Space.XS))
-        val g = design.group(coming)
-        for (e in next) g.item(design.posterLine(e.optString("poster").ifEmpty { null }, e.optString("name"), (kindText(e) ?: listOf(partOf(e), e.text("title").orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")).ifEmpty { null },
-            whenText(e.optLong("released"), now)) { openTitle(e) })
+        coming.addView(week(LibraryCore.days(next.map { it.optLong("released") }, now), today))
+        val shown = next.filter { pickedDay == null || it.optLong("released") / DAY == pickedDay }.take(20)
+        if (shown.isEmpty()) {
+            coming.addView(design.text(getString(R.string.home_week_none), TypeStyle.BodyMedium, p.onSurfaceVariant).apply { gravity = Gravity.CENTER; minHeight = design.dp(64) }, design.lp(top = Space.MD))
+            return@mediaCall
+        }
+        coming.addView(design.posterRow(shown.map { e ->
+            val part = kindText(e) ?: partOf(e)
+            GridItem(e.optString("name"), listOf(part, whenText(e.optLong("released"), now, short = true)).filter { it.isNotEmpty() }.joinToString(" · "), e.optString("poster").ifEmpty { null }) { openTitle(e) }
+        }), design.lp(top = Space.MD))
+    }
+
+    /** Seven days from today; a day with something on it has a dot, and a tap shows only that day (again: all of them). */
+    private fun week(days: List<Pair<Long, Int>>, today: Long): View {
+        val strip = design.row()
+        val locale = uiLocale
+        val dayName = java.text.SimpleDateFormat("EEE", locale).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+        val dayNumber = java.text.NumberFormat.getIntegerInstance(java.util.Locale.ROOT)
+        for ((at, count) in days) {
+            val index = at / DAY
+            val on = pickedDay == index
+            val fg = if (on) p.onPrimary else p.onSurface
+            val cell = design.column().apply {
+                gravity = Gravity.CENTER; minimumHeight = design.dp(64)
+                background = design.shape(if (on) p.primary else design.containerColor, Shape.MD)
+                isClickable = true; isFocusable = true; design.role(this, "android.widget.Button"); design.pressScale(this)
+                val name = if (index == today) getString(R.string.home_today) else dayName.format(java.util.Date(at))
+                contentDescription = listOf(whenText(at), resources.getQuantityString(R.plurals.home_coming_n, count, count)).joinToString(", ")
+                addView(design.text(name, TypeStyle.LabelSmall, if (on) p.onPrimary else p.onSurfaceVariant).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER })
+                addView(design.text(dayNumber.format(java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = at }.get(java.util.Calendar.DAY_OF_MONTH)), TypeStyle.TitleMedium, fg).apply { gravity = Gravity.CENTER })
+                addView(View(this@MainActivity).apply { background = design.oval(if (on) p.onPrimary else p.tertiary); visibility = if (count > 0) View.VISIBLE else View.INVISIBLE },
+                    design.lp(design.dp(6), design.dp(6), top = Space.XXS).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                setOnClickListener { design.haptic(it, Haptic.Tick); pickedDay = if (on) null else index; drawComing() }
+            }
+            strip.addView(cell, design.lp(0, -2, 1f, start = if (at == days.first().first) 0 else Space.XS))
+        }
+        return strip
+    }
+
+    /** The library in numbers; each opens the Library. */
+    private fun drawGlance() = mediaCall("GET", "library/overview") { r ->
+        val all = r.getOrNull()?.objects("items")?.map(LibraryCore::read) ?: return@mediaCall
+        val s = LibraryCore.summary(all, System.currentTimeMillis())
+        val signature = s.toString()
+        if (glance.tag == signature) return@mediaCall
+        glance.tag = signature
+        glance.removeAllViews()
+        if (all.isEmpty()) return@mediaCall
+        glance.addView(design.shelfHeader(getString(R.string.home_glance), getString(R.string.nav_library)) { openTab(Tab.LIBRARY) }, design.lp(top = Space.LG, bottom = Space.XS))
+        val row = design.row().apply { background = design.shape(design.containerColor, Shape.LG); setPadding(design.dp(4), design.dp(Space.MD), design.dp(4), design.dp(Space.MD)) }
+        val numbers = java.text.NumberFormat.getIntegerInstance(java.util.Locale.ROOT)
+        val tiles = listOf(s.movies to R.string.discover_movies, s.shows to R.string.discover_shows, s.episodes to R.string.home_episodes, s.missing to R.string.lib_view_missing, s.week to R.string.home_this_week)
+        for ((n, label) in tiles) {
+            val warn = label == R.string.lib_view_missing && n > 0
+            val tile = design.column().apply {
+                gravity = Gravity.CENTER; minimumHeight = design.dp(56)
+                isClickable = true; isFocusable = true; design.role(this, "android.widget.Button"); design.pressScale(this)
+                background = design.ripple(null, design.shape(android.graphics.Color.WHITE, Shape.MD))
+                contentDescription = "${getString(label)}: $n"
+                addView(design.text(numbers.format(n), TypeStyle.TitleLarge, if (warn) p.tertiary else p.onSurface).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" })
+                addView(design.text(getString(label), TypeStyle.LabelSmall, p.onSurfaceVariant).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                setOnClickListener { openTab(Tab.LIBRARY) }
+            }
+            row.addView(tile, design.lp(0, -2, 1f))
+        }
+        glance.addView(row)
+    }
+
+    /** What is done most often, one tap away. */
+    private fun drawQuick() {
+        if (quick.childCount > 0) return
+        val chips = listOf(
+            design.chip(getString(R.string.lib_search_missing), Icon.Search) { searchMissing() },
+            design.chip(getString(R.string.series_chip_wanted), Icon.Bookmark) { startActivity(Intent(this, MonitoredActivity::class.java).putExtra("tab", 1)) },
+            design.chip(getString(R.string.series_chip_history), Icon.Clock) { startActivity(Intent(this, MonitoredActivity::class.java).putExtra("tab", 2)) },
+            design.chip(getString(R.string.nav_discover), Icon.Compass) { openTab(Tab.DISCOVER) },
+        )
+        quick.addView(design.strip(chips), design.lp(top = Space.SM))
+    }
+
+    private fun searchMissing() = mediaCall("POST", "monitored/search", body = JSONObject()) { r ->
+        r.onSuccess { o ->
+            val n = o.optInt("queued")
+            design.snackbar(if (n == 0) getString(R.string.series_nothing_missing) else if (MediaHost.instance == null) getString(R.string.series_server_off) else resources.getQuantityString(R.plurals.searching_for, n, n), long = true)
+            drawGlance()
+        }.onFailure { design.snackbar(it.text(), long = true) }
     }
 
     /** What the server and the organizer wrote down lately. */
@@ -306,7 +400,7 @@ class MainActivity : MobileActivity() {
     // --- life -------------------------------------------------------------------------------------
 
     override fun onResumeUnlocked() {
-        drawSteps(); drawFresh(); drawComing()
+        drawSteps(); drawQuick(); drawComing(); drawGlance(); drawFresh()
         if (!prompted) { prompted = true; UpdateUi(this, design).prompt() }
         ui.removeCallbacks(tick); ui.post(tick)
     }

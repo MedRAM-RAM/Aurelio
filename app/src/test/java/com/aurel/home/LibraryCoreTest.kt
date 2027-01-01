@@ -27,6 +27,31 @@ class LibraryCoreTest {
         assertEquals(listOf("Show", "Soon"), LibraryCore.show(all, null, View.ALL, "", "next").take(2).map { it.id })
     }
 
+    @Test fun sortsByRatingAndTurnsRound() {
+        fun rated(id: String, r: String, year: Int = 2000) = Entry("movie", id, id, year, "", 0, true, false, true, rating = r, genres = if (r == "") listOf("Drama") else listOf("Action", "Drama"))
+        val list = listOf(rated("Low", "5.1"), rated("None", ""), rated("High", "8,4", 2010), rated("Mid", "7.0", 0))
+        assertEquals(listOf("High", "Mid", "Low", "None"), LibraryCore.show(list, null, View.ALL, "", "rating").map { it.id })
+        assertEquals("the unrated stay last", listOf("Low", "Mid", "High", "None"), LibraryCore.show(list, null, View.ALL, "", "rating", reverse = true).map { it.id })
+        assertEquals("a title without a year stays last", listOf("None", "Low", "High", "Mid"), LibraryCore.show(list, null, View.ALL, "", "year", reverse = true).map { it.id })
+        assertEquals(listOf("High", "Low", "Mid"), LibraryCore.show(list, null, View.ALL, "", "name", genre = "Action").map { it.id })
+        assertEquals(listOf("Drama" to 4, "Action" to 3), LibraryCore.genres(list, null))
+    }
+
+    @Test fun namesSortWithoutTheirArticle() {
+        assertEquals("matrix", LibraryCore.sortName("The Matrix"))
+        assertEquals("abyss", LibraryCore.sortName("An Abyss"))
+        assertEquals("a-team", LibraryCore.sortName("A-Team"))
+    }
+
+    @Test fun theSummaryAndTheWeek() {
+        val s = LibraryCore.summary(all, now)
+        assertEquals(LibraryCore.Summary(movies = 1, shows = 1, episodes = 3, missing = 2, downloading = 0, week = 2), s)
+        val week = LibraryCore.days(listOf(now + 3, now + DAY, now + DAY + 5, now + 9 * DAY, 0), now)
+        assertEquals(7, week.size)
+        assertEquals(listOf(1, 2, 0, 0, 0, 0, 0), week.map { it.second })
+        assertEquals(now / DAY * DAY, week.first().first)
+    }
+
     @Test fun theAgendaGoesByDays() {
         assertEquals(listOf(Part.TOMORROW to listOf("Show"), Part.WEEK to listOf("Soon"), Part.NO_DAY to listOf("Cinema")), LibraryCore.agenda(all, now).map { (p, l) -> p to l.map { it.id } })
         assertEquals(Part.TODAY, LibraryCore.part(now + 5, now)); assertEquals(Part.MONTH, LibraryCore.part(now + 20 * DAY, now)); assertEquals(Part.LATER, LibraryCore.part(now + 90 * DAY, now))

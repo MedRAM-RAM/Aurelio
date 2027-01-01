@@ -1290,4 +1290,18 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <string name="lib_sort_rating">Best rated</string>
+    <string name="lib_reverse">Reverse order</string>
+    <string name="lib_genre">Genre</string>
+    <string name="lib_genre_any">Any genre</string>
+    <string name="lib_search_missing">Look for everything missing</string>
+    <string name="home_glance">Your library</string>
+    <string name="home_episodes">Episodes</string>
+    <string name="home_this_week">This week</string>
+    <string name="home_week_none">Nothing comes out on this day.</string>
+    <string name="home_now_count">Downloading now · %1$d</string>
+    <plurals name="home_coming_n">
+        <item quantity="one">%1$d comes out</item>
+        <item quantity="other">%1$d come out</item>
+    </plurals>
 </resources>
