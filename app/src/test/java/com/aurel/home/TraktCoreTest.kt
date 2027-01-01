@@ -11,6 +11,8 @@ class TraktCoreTest {
         assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", TraktCore.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
         val url = TraktCore.authorizeUrl("id1", TraktCore.REDIRECT, "st", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
         assertTrue(url.contains("client_id=id1") && url.contains("redirect_uri=aurelio%3A%2F%2Ftrakt") && url.contains("code_challenge_method=S256"))
+        assertEquals("abc", TraktCore.codeFrom("aurelio://trakt?code=abc&state=x"))
+        assertEquals("abc", TraktCore.codeFrom(" abc "))
     }
 
     @Test fun readsShelvesAndLists() {

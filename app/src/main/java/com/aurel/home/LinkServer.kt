@@ -25,6 +25,8 @@ interface ServerDeck {
     fun picture(item: LibraryIndex.Item, type: String): File?
     /** Removed from the library and the disk. */
     fun delete(item: LibraryIndex.Item)
+    /** A player says how far into [title] it is; [stopped] when it closed it. */
+    fun playing(title: Catalog.Node, percent: Double, stopped: Boolean) {}
     /** A player signed in. */
     fun seen() {}
     /** A player waits to be let in. */
@@ -131,7 +133,11 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
     private fun change(person: ServerAccounts.Person, x: Catalog.Node, b: JSONObject) {
         if (b.has("position")) {
             val file = x.file ?: return
-            accounts.progress(person.id, x.id, b.getLong("position"), deck.probe(file).runtimeMs * 10_000, b.optBoolean("stopped"))
+            val runtime = deck.probe(file).runtimeMs * 10_000
+            accounts.progress(person.id, x.id, b.getLong("position"), runtime, b.optBoolean("stopped"))
+            // Only the owner's watching goes to the owner's Trakt.
+            if (runtime > 0 && person.id == accounts.people().firstOrNull()?.id)
+                deck.playing(x, TraktCore.percent(b.getLong("position"), runtime), b.optBoolean("stopped"))
         }
         if (b.has("favorite")) accounts.mark(person.id, listOf(x.id)) { it.copy(favorite = b.getBoolean("favorite")) }
         if (b.has("resume")) accounts.mark(person.id, listOf(x.id)) { it.copy(positionTicks = b.getLong("resume")) }

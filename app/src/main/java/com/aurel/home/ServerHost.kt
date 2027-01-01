@@ -77,6 +77,11 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     @Volatile private var listed: Pair<Long, List<LibraryIndex.Item>>? = null
 
+    override fun playing(title: Catalog.Node, percent: Double, stopped: Boolean) {
+        val imdb = title.item?.imdb ?: return
+        Scrobbler.report(title.id, TraktCore.Playing(title.item.name, title.item.year ?: 0, title.season ?: -1, title.episode ?: -1), imdb, percent, stopped)
+    }
+
     override fun items(): List<LibraryIndex.Item> {
         val now = System.currentTimeMillis()
         listed?.takeIf { now - it.first < 30_000 }?.let { return it.second }
@@ -228,6 +233,6 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     companion object {
         private const val INFO_MS = 24 * 3_600_000L
 
-        fun accounts(ctx: Context) = ServerAccounts(JsonFile.of(File(ctx.filesDir, "server.json")))
+        fun accounts(ctx: Context) = ServerAccounts(JsonFile.of(File(ctx.filesDir, "server.json"))) { Config(ctx).watchedPct }
     }
 }

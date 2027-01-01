@@ -26,7 +26,7 @@ object BackupCore {
         "downloads_wifi_only" to 'b', "downloads_pause_hot" to 'b', "downloads_yield" to 'b', "downloads_min_battery" to 'i', "library_sort" to 's',
         "folder.dl_movies" to 's', "folder.dl_shows" to 's', "folder.movies" to 's', "folder.shows" to 's',
         "look" to 's', "shade" to 's', "motion" to 'b', "discover_hide_owned" to 'b', "poster_size" to 'i',
-        "trakt_client_id" to 's', "trakt_list_slug" to 's', "watch_later" to 's',
+        "trakt_client_id" to 's', "trakt_push" to 'b', "trakt_pull" to 'b', "trakt_external" to 'b', "trakt_lists" to 's', "watched_pct" to 'i', "trakt_list_slug" to 's', "watch_later" to 's',
     )
 
     class Addon(val url: String, val enabled: Boolean)

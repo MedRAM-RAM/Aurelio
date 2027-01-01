@@ -37,7 +37,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     private val requests = JsonFile.of(File(paths.root, "requests.json"))
     private val subtitles by lazy { SubtitleQueue(cfg, organizer, JsonFile.of(File(paths.root, "subtitles.json"))) }
     private var ticker: ScheduledExecutorService? = null
-    private val scrobbler = Scrobbler(ctx)
+    val traktSync = TraktSync(this, cfg, ctx.filesDir) { ServerHost.accounts(ctx) }
+    val traktLists = TraktLists(this, cfg)
+    private val scrobbler = Scrobbler(ctx) { traktSync.addKnown(it) }
     private val work = Executors.newSingleThreadExecutor()
     private val notices = MediaNotices(ctx, cfg)
     private val guard = DownloadGuard(ctx, cfg, paths, ::host, { organizer.log.add(it) }, notices::lowSpace)
@@ -223,7 +225,10 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             work.execute { runCatching(block).onFailure { organizer.log.add("$name failed: ${it.message}") } }
             return now
         }
-        if (cfg.traktAuto) lastTrakt = every(lastTrakt, 10 * 60_000L, "Trakt list") { trakt.syncDownloadList() }
+        lastTrakt = every(lastTrakt, 5 * 60_000L, "Trakt") {
+            traktLists.tick()
+            if ((cfg.traktPush || cfg.traktPull) && Trakt(cfg).connected) traktSync.run()
+        }
         lastSubtitles = every(lastSubtitles, 10 * 60_000L, "Subtitles") { subtitles.run() }
         lastCleanup = every(lastCleanup, 6 * SeriesCore.HOUR, "Delete watched") { cleanWatched() }
         lastDefaults = every(lastDefaults, SeriesCore.HOUR, "Built-in addons") { stremio.ensureDefaults() }
@@ -812,7 +817,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     // --- catalogs ----------------------------------------------------------------------------
 
-    internal val trakt by lazy { TraktFeeds(this, cfg) }
+    internal val trakt by lazy { TraktFeeds(cfg) }
 
     /** One page of a catalog of an addon, or of a Trakt list. */
     internal fun browse(url: String, type: String, id: String, skip: Int, genre: String?): List<StremioCore.MetaPreview> {
