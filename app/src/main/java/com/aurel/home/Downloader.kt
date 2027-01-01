@@ -119,6 +119,11 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
     private var concurrent = 3
     private var dirty = false
     private var ticks = 0
+    /** Whether downloads step back while somebody watches over the network ([StreamCore]). */
+    @Volatile var yields: () -> Boolean = { false }
+    /** They do so now. */
+    @Volatile var yielding = false
+        private set
 
     init {
         stateDir.mkdirs()
@@ -433,11 +438,13 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
             }
         }
         // One download limit over both engines: half each while both are busy.
-        val share = if (down > 0 && httpActive && torrentActive) down / 2 else down
+        yielding = yields() && StreamCore.watching()
+        val most = StreamCore.cap(down, StreamCore.DOWN, yielding)
+        val share = if (most > 0 && httpActive && torrentActive) most / 2 else most
         httpThrottle.limit = share
         val cap = share.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (s.downloadRateLimit() != cap) s.downloadRateLimit(cap)
-        val upCap = up.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val upCap = StreamCore.cap(up, StreamCore.UP, yielding).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (s.uploadRateLimit() != upCap) s.uploadRateLimit(upCap)
         if (++ticks % 30 == 0) { jobs.forEach { saveResume(it) }; dirty = true }
         if (dirty) save()
@@ -739,7 +746,7 @@ object Downloads {
 
     fun of(ctx: android.content.Context): Downloader = engine ?: synchronized(this) {
         engine ?: ctx.applicationContext.let { app ->
-            Downloader(File(app.filesDir, "downloads")) { MediaFolders(app, Config(app)).dirs().hostPath(it) }.also { engine = it }
+            Downloader(File(app.filesDir, "downloads")) { MediaFolders(app, Config(app)).dirs().hostPath(it) }.also { d -> engine = d; Config(app).let { c -> d.yields = { c.downloadsYield } } }
         }
     }
 }

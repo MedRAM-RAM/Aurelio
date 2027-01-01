@@ -230,12 +230,16 @@ class DownloadsActivity : MobileActivity() {
 
     private fun drawNotes() {
         val why = MediaHost.instance?.engine?.holdReason
-        val signature = "$engineRunning$loaded$why"
+        val back = MediaHost.instance?.engine?.downloader?.yielding == true
+        val signature = "$engineRunning$loaded$why$back"
         if (notes.tag == signature) return
         notes.tag = signature
         notes.removeAllViews()
         if (!loaded) return
         if (why != null) notes.addView(design.banner(Tone.Warning, Icon.Pause, getString(holdText(why)), null, getString(R.string.nav_settings)) {
+            startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.DOWNLOADS))
+        }.view)
+        else if (back) notes.addView(design.banner(Tone.Primary, Icon.Play, getString(R.string.dl_yielding), null, getString(R.string.nav_settings)) {
             startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.DOWNLOADS))
         }.view)
         if (!engineRunning) notes.addView(design.banner(Tone.Warning, Icon.Plug, getString(R.string.err_server_off), null, getString(R.string.home_start_server)) { ServerService.start(this) }.view)

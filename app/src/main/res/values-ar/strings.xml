@@ -879,6 +879,9 @@
     <string name="set_battery_body">الانتظار تحت هذه النسبة ما لم يكن الهاتف يُشحن</string>
     <string name="set_heat">الانتظار عند سخونة الهاتف</string>
     <string name="set_heat_body">يحمي البطارية</string>
+    <string name="set_yield">الإبطاء أثناء المشاهدة</string>
+    <string name="set_yield_body">يترك شبكة Wi-Fi للفيديو الذي يعرضه التلفاز أو جهاز آخر من هذا الهاتف</string>
+    <string name="dl_yielding">التنزيل أبطأ الآن لأن شاشة أخرى تعرض فيديو من هذا الهاتف</string>
     <string name="set_torrents">التورنت</string>
     <string name="title_delete">حذف من المكتبة</string>
     <string name="title_delete_ask">حذف %1$s؟</string>

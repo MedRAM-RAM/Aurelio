@@ -170,7 +170,8 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     @Volatile private var usual = AheadCore.Speed.of(cfg.usualSpeed)
     private fun measure(all: List<Torrent>) {
         val now = all.filter { !it.complete && !it.stopped && !it.waiting }.sumOf { it.downSpeed }
-        if (now <= 0) return
+        // Stepping back for a video says nothing about the usual speed.
+        if (now <= 0 || downloader.yielding) return
         usual = usual.plus(now)
         if (usual.samples < 720 && usual.samples % 12 == 0 || System.currentTimeMillis() - speedSaved > 10 * 60_000L) { speedSaved = System.currentTimeMillis(); cfg.usualSpeed = usual.text() }
     }

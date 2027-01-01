@@ -23,7 +23,7 @@ object BackupCore {
         "appearance" to 's', "language" to 's', "organize_method" to 's', "search_history" to 's',
         "subtitle_langs" to 's', "torrent_client" to 's',
         "episode_max_gb" to 'i', "release_codec" to 's', "release_blocked" to 's', "release_preferred" to 's', "release_no_hdr" to 'b', "release_original" to 'b',
-        "downloads_wifi_only" to 'b', "downloads_pause_hot" to 'b', "downloads_min_battery" to 'i', "library_sort" to 's',
+        "downloads_wifi_only" to 'b', "downloads_pause_hot" to 'b', "downloads_yield" to 'b', "downloads_min_battery" to 'i', "library_sort" to 's',
         "folder.dl_movies" to 's', "folder.dl_shows" to 's', "folder.movies" to 's', "folder.shows" to 's',
         "look" to 's', "shade" to 's', "motion" to 'b', "discover_hide_owned" to 'b', "poster_size" to 'i',
         "trakt_client_id" to 's', "trakt_list_slug" to 's', "watch_later" to 's',

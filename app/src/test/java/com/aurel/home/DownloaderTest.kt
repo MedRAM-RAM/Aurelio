@@ -40,6 +40,26 @@ class DownloaderTest {
         start()
     }
 
+    @Test fun stepsBackWhileSomebodyWatches() {
+        val web = server(Random(1).nextBytes(12 shl 20))
+        val state = temp(); val media = temp()
+        val d = Downloader(state) { media.path }
+        try {
+            d.yields = { true }
+            StreamCore.sent()
+            d.start()
+            waitFor("stepping back") { d.yielding }
+            d.add("http://127.0.0.1:${web.address.port}/x")
+            Thread.sleep(3_000)
+            assertTrue("went on at full speed", !d.list().single().complete)
+            StreamCore.forget()
+            waitFor("the whole file") { d.list().single().complete }
+        } finally {
+            StreamCore.forget()
+            d.stop(); web.stop(0); state.deleteRecursively(); media.deleteRecursively()
+        }
+    }
+
     @Test fun directLinkInPiecesStopsAndGoesOn() {
         val bytes = Random(1).nextBytes(12 shl 20)
         val web = server(bytes)
