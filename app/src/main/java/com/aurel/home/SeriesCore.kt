@@ -160,9 +160,11 @@ object SeriesCore {
         /** A pack is taken only with at least this many seeders (and a known count); without one, episodes are fetched one by one. */
         val packMinSeeders: Int = 3,
         val taste: StremioCore.Taste = StremioCore.Taste(),
+        /** The languages of the title's profile ([ProfileCore]). */
+        val need: ProfileCore.Need? = null,
     ) {
         val prefs get() = prefs(null)
-        fun prefs(pack: Season?) = StremioCore.Prefs(choice, torrentOnly, taste, pack?.episodes ?: 0)
+        fun prefs(pack: Season?) = StremioCore.Prefs(choice, torrentOnly, taste, pack?.episodes ?: 0, need)
     }
 
     /**

@@ -14,7 +14,7 @@ object BackupCore {
     val KEYS: Map<String, Char> = mapOf(
         "autostart" to 'b', "dynamic_color" to 'b', "library_addon" to 'b', "organize_auto" to 'b', "organize_lookup" to 'b',
         "remove_finished" to 'b', "trakt_auto" to 'b', "trakt_scrobble" to 'b', "trakt_shelves" to 'b',
-        "pick_movie" to 's', "pick_series" to 's', "pick_anime" to 's', "clean_movie_days" to 'i', "clean_episode_days" to 'i', "anime_groups" to 's',
+        "pick_movie" to 's', "pick_series" to 's', "pick_anime" to 's', "profiles" to 's', "title_profiles" to 's', "notice_downloads" to 'b', "notice_problems" to 'b', "notice_searches" to 'b', "notice_cleanup" to 'b', "clean_movie_days" to 'i', "clean_episode_days" to 'i', "anime_groups" to 's',
         // Up to 1.1.2; read when a backup has no "pick_*" (see Config.choice).
         "stream_max_gb" to 'i', "stream_max_res" to 'i', "auto_update" to 's',
         "media_notices" to 'b', "trackers_auto" to 'b', "series_auto" to 'b', "series_packs" to 'b',

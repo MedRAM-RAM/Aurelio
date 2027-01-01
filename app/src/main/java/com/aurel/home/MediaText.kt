@@ -9,8 +9,8 @@ import java.util.TimeZone
 
 /** What the engine's answers say in words, and the way to a title: the same on every screen. */
 
-fun Context.openTitle(type: String, id: String, name: String, year: Int = 0, poster: String = "") =
-    startActivity(Intent(this, TitleActivity::class.java).putExtra("type", type).putExtra("id", id).putExtra("name", name).putExtra("year", year).putExtra("poster", poster))
+fun Context.openTitle(type: String, id: String, name: String, year: Int = 0, poster: String = "", pick: Boolean = false) =
+    startActivity(Intent(this, TitleActivity::class.java).putExtra("type", type).putExtra("id", id).putExtra("name", name).putExtra("year", year).putExtra("poster", poster).putExtra("pick", pick))
 
 /** Opens the title an entry of an answer is about. */
 fun Context.openTitle(o: JSONObject, id: String = o.optString("id")) = openTitle(o.optString("type"), id, o.optString("name"), o.optInt("year", 0), o.optString("poster"))
@@ -80,7 +80,7 @@ fun Context.whyText(o: JSONObject): String {
 
 /** What keeps a release from being taken ([PickCore.Refusal]). */
 fun Context.refusalText(key: String): String = getString(when (runCatching { PickCore.Refusal.valueOf(key.uppercase()) }.getOrNull()) {
-    PickCore.Refusal.FAKE -> R.string.why_fake; PickCore.Refusal.CAMERA -> R.string.why_camera; PickCore.Refusal.RESOLUTION -> R.string.why_resolution; PickCore.Refusal.CODEC -> R.string.why_codec
+    PickCore.Refusal.FAKE -> R.string.why_fake; PickCore.Refusal.CAMERA -> R.string.why_camera; PickCore.Refusal.AUDIO -> R.string.why_audio; PickCore.Refusal.SUBS -> R.string.why_subs; PickCore.Refusal.RESOLUTION -> R.string.why_resolution; PickCore.Refusal.CODEC -> R.string.why_codec
     PickCore.Refusal.SIZE -> R.string.why_size; PickCore.Refusal.SMALL -> R.string.why_small; PickCore.Refusal.HDR -> R.string.why_hdr; PickCore.Refusal.DUBBED -> R.string.why_dubbed
     PickCore.Refusal.WORD -> R.string.why_word; PickCore.Refusal.SEEDERS -> R.string.why_seeders; PickCore.Refusal.BLOCKED -> R.string.why_blocked
     PickCore.Refusal.WHOLE_SEASON -> R.string.why_season; PickCore.Refusal.NOT_BETTER -> R.string.why_not_better; null -> R.string.series_last_unsuitable

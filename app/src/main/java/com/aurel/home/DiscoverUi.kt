@@ -72,7 +72,8 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
     private fun download(m: StremioCore.MetaPreview) {
         design.snackbar(screen.getString(R.string.title_looking), long = true)
         screen.mediaCall("POST", "discover/quick", body = body(m).put("pack", false)) { r ->
-            r.onSuccess { design.snackbar(screen.getString(R.string.title_added, it.optString("release")), screen.getString(R.string.nav_downloads)) { screen.openTab(Tab.DOWNLOADS) } }
+            // Nothing as asked: the title's page opens on what there is, nearest first.
+            r.onSuccess { if (it.optBoolean("near")) screen.openTitle(m.type, m.id, m.name, m.year ?: 0, m.poster.orEmpty(), pick = true) else design.snackbar(screen.getString(R.string.title_added, it.optString("release")), screen.getString(R.string.nav_downloads)) { screen.openTab(Tab.DOWNLOADS) } }
                 .onFailure { e -> design.snackbar(e.text(), screen.getString(R.string.dl_details), long = true) { open(m) } }
         }
     }

@@ -20,7 +20,7 @@ object LanguageCore {
             words.split(' ').forEach { WORDS[it] = code }
             codes.split(' ').filter { it.isNotEmpty() }.forEach { CODES[it] = code }
         }
-        of("ar", "arabic", "ara"); of("en", "english", "eng"); of("fr", "french truefrench vff vfq", "fre"); of("de", "german", "ger deu")
+        of("ar", "arabic", "ara"); of("en", "english", "eng"); of("fr", "french truefrench vf vff vfq vf2 vfi", "fre"); of("de", "german", "ger deu")
         of("es", "spanish latino castellano", "spa esp lat"); of("it", "italian", "ita"); of("ru", "russian", "rus"); of("ja", "japanese", "jpn jap")
         of("ko", "korean", "kor"); of("zh", "chinese mandarin cantonese", "chi"); of("hi", "hindi", "hin"); of("pt", "portuguese dublado", "por")
         of("ta", "tamil", "tam"); of("te", "telugu", "tel"); of("ml", "malayalam"); of("kn", "kannada"); of("bn", "bengali")
@@ -28,6 +28,9 @@ object LanguageCore {
         of("nl", "dutch", "dut"); of("sv", "swedish", "swe"); of("da", "danish", "dan"); of("no", "norwegian", "nor"); of("fi", "finnish", "fin")
         of("cs", "czech", "cze"); of("hu", "hungarian", "hun"); of("el", "greek"); of("he", "hebrew"); of("fa", "persian"); of("vi", "vietnamese"); of("ro", "romanian")
     }
+
+    /** Every language a release can be read to have. */
+    val languages: Set<String> get() = WORDS.values.toSet()
 
     /** One word that says a subtitle and its language. */
     private val OWN_SUBS = mapOf("esub" to "en", "esubs" to "en", "vostfr" to "fr", "subfrench" to "fr", "vose" to "es", "legendado" to "pt", "napisy" to "pl")

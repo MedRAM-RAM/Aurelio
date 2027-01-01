@@ -66,9 +66,12 @@ abstract class Tracker(
 
     /** The settings, with the title's own choice of releases when it has one. */
     protected fun rules(t: JSONObject): SeriesCore.Rules {
-        val r = cfg.rules(type, t.optBoolean("anime"))
-        return ownChoice(t, r.choice)?.let { r.copy(choice = it) } ?: r
+        val r = cfg.rules(type, t.optBoolean("anime")).let { r -> ownChoice(t, r.choice)?.let { r.copy(choice = it) } ?: r }
+        return cfg.withProfile(r, t.optString("id"), t.optBoolean("anime"))
     }
+
+    /** What is allowed of a followed title: the settings, its own choice and its profile; null when it is not followed. */
+    fun rulesFor(id: String): SeriesCore.Rules? = title(id)?.let(::rules)
 
     private fun ownChoice(t: JSONObject, base: PickCore.Choice): PickCore.Choice? =
         t.optJSONObject("pick")?.let { PickCore.parse(it, type == "movie") } ?: t.optJSONObject("override")?.takeIf { it.length() > 0 }?.let { PickCore.withOld(base, it) }
@@ -143,7 +146,10 @@ abstract class Tracker(
         if (found.streams.isEmpty() && found.failed.size == found.addons) return Outcome("offline", false)
         val rules = rules(t); val blocked = blocked(t.optString("id")) + skip
         val best = SeriesCore.acceptable(found.streams, rules, blocked, haveScore, pack).firstOrNull { it.seeders != 0 }
-            ?: return if (found.streams.isEmpty()) Outcome("none", true) else Outcome("unsuitable", true,
+        // Releases are out, but none is as the title's profile asks: the user may want to choose one.
+        if (best == null && found.streams.isNotEmpty() && haveScore == null && pack == null)
+            cfg.profileOf(t.optString("id"))?.let { engine.noFit(type, t.optString("id"), t.optString("name"), videoId, it.name) }
+        if (best == null) return if (found.streams.isEmpty()) Outcome("none", true) else Outcome("unsuitable", true,
                 why = found.streams.mapNotNull { SeriesCore.refusal(it, rules, blocked, haveScore, pack) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.key)
         if (haveScore == null && firstSeen != null) {
             val now = System.currentTimeMillis()

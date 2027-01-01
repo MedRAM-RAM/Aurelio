@@ -36,6 +36,8 @@ class TitleActivity : MobileActivity() {
     /** What the library has of it. */
     private var owned: JSONObject? = null
     private var laterButton: UiButton? = null
+    /** Opened from "nothing matches": the releases there are show at once. */
+    private var showNear = false
 
     private val known get() = OrganizerCore.IMDB.matches(id)
     private val isTracked get() = tracked?.optBoolean("tracked") == true
@@ -47,6 +49,7 @@ class TitleActivity : MobileActivity() {
         type = intent.getStringExtra("type").orEmpty(); id = intent.getStringExtra("id").orEmpty()
         name = intent.getStringExtra("name").orEmpty(); year = intent.getIntExtra("year", 0); poster = intent.getStringExtra("poster").orEmpty().ifEmpty { if (known) LibraryIndex.poster(id) else "" }
         season = savedInstanceState?.getInt("season", -1) ?: -1
+        showNear = savedInstanceState == null && intent.getBooleanExtra("pick", false)
         val page = design.page(null, name, back = true)
         head = design.column(); page.addView(head)
         parts = design.column(); page.addView(parts)
@@ -72,7 +75,14 @@ class TitleActivity : MobileActivity() {
         mediaCall("GET", "library/item", mapOf("type" to type, "id" to id, "name" to name, "year" to year.toString())) { r ->
             owned = r.getOrNull() ?: JSONObject()
             if (!known) { tracked = JSONObject(); return@mediaCall drawParts() }
-            mediaCall("GET", "$api/item", mapOf("id" to id)) { t -> tracked = t.getOrNull() ?: JSONObject(); drawParts() }
+            mediaCall("GET", "$api/item", mapOf("id" to id)) { t ->
+                tracked = t.getOrNull() ?: JSONObject(); drawParts()
+                if (showNear) {
+                    showNear = false
+                    val s = intent.getIntExtra("pick_season", -1).takeIf { it >= 0 } ?: if (series) 1 else null
+                    pick(s, intent.getIntExtra("pick_episode", -1).takeIf { it >= 0 } ?: if (series) 1 else null, false, near = true)
+                }
+            }
         }
     }
 
@@ -217,7 +227,8 @@ class TitleActivity : MobileActivity() {
             val o = if (t.has("home")) t else meta!!
             parts.addView(design.banner(Tone.Primary, Icon.Calendar, outText(o.optLong("home"), o.optLong("cinema")), getString(if (isTracked) R.string.add_follow_wait else R.string.err_not_out)).view, design.lp(top = Space.LG))
             if (!isTracked) parts.addView(design.button(getString(R.string.title_follow_until), ButtonKind.Filled, Icon.Plus, large = true) { follow() }, design.lp(top = Space.MD))
-            else monitorEnd(monitorGroup(t, null), t)
+            profileRow()
+            if (isTracked) monitorEnd(monitorGroup(t, null), t)
             return
         }
         if (file == null) parts.addView(design.button(getString(R.string.title_download_best), ButtonKind.Filled, Icon.Plus, large = true) { best(null, null, false) }, design.lp(top = Space.LG))
@@ -227,8 +238,10 @@ class TitleActivity : MobileActivity() {
         parts.addView(row, design.lp(top = Space.SM))
         if (!isTracked) {
             if (file == null) parts.addView(design.text(getString(R.string.movie_monitor_body), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.SM))
+            profileRow()
             return
         }
+        profileRow()
         val st = t.optString("status")
         val detail = when (st) {
             "wanted" -> listOfNotNull(whyText(t), t.optInt("tries").takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_count, it, it) }).joinToString(" · ")
@@ -240,8 +253,19 @@ class TitleActivity : MobileActivity() {
         monitorEnd(g, t)
     }
 
+    /** Which of the user's sorting profiles this title's releases are taken by. */
+    private fun profileRow() {
+        val cfg = Config(this); val now = cfg.profileOf(id)
+        val g = design.group(parts)
+        (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+        g.item(design.listRow(Icon.Tune, now?.let { getString(R.string.profile_title_named, it.name) } ?: getString(R.string.profile_title), now?.let { profileSummary(it) } ?: getString(R.string.profile_none)) {
+            design.chooseProfile(cfg, id) { drawParts() }
+        }.view)
+    }
+
     /** The monitoring card, the season picker and the episodes of the chosen season. */
     private fun drawSeries(t: JSONObject) {
+        if (known) profileRow()
         if (known && !isTracked) parts.addView(design.button(getString(R.string.series_monitor), ButtonKind.Filled, Icon.Bookmark, large = true) { follow() }, design.lp(top = Space.LG))
         if (isTracked) {
             val c = t.optJSONObject("counts") ?: JSONObject()
@@ -323,6 +347,10 @@ class TitleActivity : MobileActivity() {
     }
 
     private fun searchNow(season: Int?, episode: Int?) {
+        // One movie or episode that is not here yet: searched for right now, so that a miss shows what there is.
+        val files = owned?.objects("files").orEmpty()
+        val single = if (!series) files.isEmpty() else season != null && episode != null && files.none { "$season:$episode" in it.strings("keys") }
+        if (single) return best(season, episode, false, auto = true)
         val b = body()
         season?.let { b.put("season", it) }; episode?.let { b.put("episode", it) }
         mediaCall("POST", "$api/search", body = b) { r ->
@@ -419,14 +447,16 @@ class TitleActivity : MobileActivity() {
         refresh()
     }
 
-    private fun best(season: Int?, episode: Int?, pack: Boolean) {
+    /** Takes the best release the settings and the profile allow; [auto]: as the tracker would. */
+    private fun best(season: Int?, episode: Int?, pack: Boolean, auto: Boolean = false) {
         design.snackbar(getString(R.string.title_looking), long = true)
-        mediaCall("POST", "discover/quick", body = request(season, episode, pack)) { r ->
-            r.onSuccess { added(it.optString("release")) }.onFailure { design.snackbar(it.text(), getString(R.string.title_choose_stream), long = true) { pick(season, episode, pack) } }
+        mediaCall("POST", "discover/quick", body = request(season, episode, pack).put("auto", auto)) { r ->
+            r.onSuccess { if (it.optBoolean("near")) pick(season, episode, pack, near = true) else added(it.optString("release")) }.onFailure { design.snackbar(it.text(), getString(R.string.title_choose_stream), long = true) { pick(season, episode, pack) } }
         }
     }
 
-    private fun pick(season: Int?, episode: Int?, pack: Boolean) {
+    /** The releases there are; [near]: nothing was as asked, so the closest come first. */
+    private fun pick(season: Int?, episode: Int?, pack: Boolean, near: Boolean = false) {
         val s = design.sheet(getString(R.string.title_streams))
         s.body.addView(design.loading(getString(R.string.title_looking)))
         s.done(); s.show()
@@ -435,10 +465,16 @@ class TitleActivity : MobileActivity() {
         episode?.let { q["episode"] = it.toString() }
         if (pack) q["packs"] = "1"
         q["all"] = "1"
+        if (near) q["near"] = "1"
         mediaCall("GET", "discover/streams", q) { r ->
             s.body.removeAllViews()
             r.onFailure { s.body.addView(design.text(it.text(), TypeStyle.BodyMedium, p.error)) }
-            r.onSuccess { o -> drawStreams(s, o) { st ->
+            r.onSuccess { o ->
+                if (near && o.objects("streams").isNotEmpty()) {
+                    val name = o.optString("profile")
+                    s.body.addView(design.banner(Tone.Warning, Icon.Info, if (name.isEmpty()) getString(R.string.near_plain) else getString(R.string.near_title, name), getString(R.string.near_body)).view, design.lp(bottom = Space.MD))
+                }
+                drawStreams(s, o) { st ->
                 s.close()
                 mediaCall("POST", "discover/download", body = request(season, episode, pack).put("stream", st)) { res ->
                     res.onSuccess { added(it.optString("release")) }.onFailure { e -> design.snackbar(e.text(), long = true) }

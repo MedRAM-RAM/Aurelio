@@ -9,28 +9,37 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import org.json.JSONObject
 
-/** Notifications for downloads and the library: finished, filed, waiting for review, out of space. Off with [Config.mediaNotices]. */
+/**
+ * What happened to downloads, the library and searches: kept in the app's own list ([Notices]) and, unless switched off
+ * there, shown on the phone as well.
+ */
 class MediaNotices(private val ctx: Context, private val cfg: Config) {
     /** In the app's language, not the phone's. */
     private val strings get() = AppLocale.wrap(ctx, cfg.language)
     private val nm = ctx.getSystemService(NotificationManager::class.java)
 
-    private fun allowed() = cfg.mediaNotices &&
-        (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    private fun permitted() = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun post(id: Int, title: String, text: String, screen: Class<*>) {
-        if (!allowed()) return
+    /** [key]: what makes it the same news again. [extra] goes with the entry, and says where a tap leads ([open]). */
+    private fun post(kind: NoticeCore.Kind, id: Int, title: String, text: String, extra: JSONObject = JSONObject(), key: String = "${kind.key}:$title:$text") {
+        val entry = extra.put("kind", kind.key).put("key", key).put("title", title).put("text", text).put("at", System.currentTimeMillis())
+        if (!runCatching { Notices.add(ctx, entry) }.getOrDefault(true)) return
+        if (!cfg.mediaNotices || !cfg.noticeOn(kind.group) || !permitted()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL, strings.getString(R.string.notice_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (Tab.of(screen) != null) Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val screen = open(ctx, entry)
+        val tab = Tab.values().any { it.screen.name == screen.component?.className }
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or if (tab) Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0
+        val open = PendingIntent.getActivity(ctx, id, screen.addFlags(flags), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
         runCatching { nm.notify(id, n) }
     }
 
-    /** A player on the home network waits to be let in. Shown whatever [Config.mediaNotices] says: somebody is waiting in front of it. */
+    /** A player on the home network waits to be let in. Shown whatever the switches say: somebody is waiting in front of it. */
     fun signIn(ask: PairDesk.Ask) {
-        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!permitted()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL_SIGN_IN, strings.getString(R.string.pair_channel), NotificationManager.IMPORTANCE_HIGH))
         val open = MediaSettingsActivity.intent(ctx, MediaSettingsActivity.DEVICES).putExtra("pair", ask.code)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -43,23 +52,34 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
 
     fun signInDone() = nm.cancel(ID_SIGN_IN)
 
-    fun downloaded(name: String) = post(ID_DONE + (name.hashCode() and 0xfff), strings.getString(R.string.notice_downloaded), name, DownloadsActivity::class.java)
+    fun downloaded(name: String) = post(NoticeCore.Kind.DOWNLOADED, ID_DONE + (name.hashCode() and 0xfff), strings.getString(R.string.notice_downloaded), name)
 
-    fun failed(name: String, reason: String) = post(ID_FAILED + (name.hashCode() and 0xfff), strings.getString(R.string.notice_failed, name), reason, DownloadsActivity::class.java)
+    fun failed(name: String, reason: String) = post(NoticeCore.Kind.FAILED, ID_FAILED + (name.hashCode() and 0xfff), strings.getString(R.string.notice_failed, name), reason)
 
     fun filed(destinations: List<String>) {
         if (destinations.isEmpty()) return
         val names = destinations.map { it.substringAfterLast('/').substringBeforeLast('.') }
-        post(ID_FILED, strings.resources.getQuantityString(R.plurals.notice_filed, names.size, names.size), names.take(6).joinToString("\n"), LibraryActivity::class.java)
+        post(NoticeCore.Kind.FILED, ID_FILED, strings.resources.getQuantityString(R.plurals.notice_filed, names.size, names.size), names.take(6).joinToString("\n"))
     }
 
-    fun cleaned(names: List<String>) = post(ID_CLEANED, strings.resources.getQuantityString(R.plurals.notice_cleaned, names.size, names.size), names.take(6).joinToString("\n"), LibraryActivity::class.java)
+    fun cleaned(names: List<String>) = post(NoticeCore.Kind.CLEANED, ID_CLEANED, strings.resources.getQuantityString(R.plurals.notice_cleaned, names.size, names.size), names.take(6).joinToString("\n"))
 
-    fun review(count: Int) = post(ID_REVIEW, strings.getString(R.string.notice_review), strings.resources.getQuantityString(R.plurals.notice_review_body, count, count), OrganizerActivity::class.java)
+    fun review(count: Int) = post(NoticeCore.Kind.REVIEW, ID_REVIEW, strings.getString(R.string.notice_review), strings.resources.getQuantityString(R.plurals.notice_review_body, count, count))
 
-    fun lowSpace(folder: String, free: String) = post(ID_SPACE, strings.getString(R.string.notice_space), strings.getString(R.string.notice_space_body, folder, free), DownloadsActivity::class.java)
+    fun lowSpace(folder: String, free: String) = post(NoticeCore.Kind.SPACE, ID_SPACE, strings.getString(R.string.notice_space), strings.getString(R.string.notice_space_body, folder, free))
 
-    fun error(text: String) = post(ID_ERROR, strings.getString(R.string.notice_error), text, OrganizerActivity::class.java)
+    fun error(text: String) = post(NoticeCore.Kind.ERROR, ID_ERROR, strings.getString(R.string.notice_error), text)
+
+    /** Releases are out for a followed title, but none is what its profile asks. */
+    fun noFit(imdb: String, name: String, series: Boolean, season: Int?, episode: Int?, profile: String) {
+        val title = strings.getString(R.string.near_title, profile)
+        val text = if (season == null || episode == null) name else "$name S%02dE%02d".format(java.util.Locale.ROOT, season, episode)
+        val extra = JSONObject().put("type", if (series) "series" else "movie").put("imdb", imdb).put("name", name)
+        if (season != null && episode != null) extra.put("season", season).put("episode", episode)
+        // Once for the title, not once for every episode of it that finds nothing.
+        val key = "${NoticeCore.Kind.NOFIT.key}:$imdb:$profile"
+        post(NoticeCore.Kind.NOFIT, ID_NOFIT + (key.hashCode() and 0xfff), title, text, extra, key)
+    }
 
     companion object {
         private const val CHANNEL = "media"
@@ -72,5 +92,16 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         private const val ID_CLEANED = 7105
         private const val ID_DONE = 7200
         private const val ID_FAILED = 12000
+        private const val ID_NOFIT = 16100
+
+        /** The screen an entry of the list is about. */
+        fun open(ctx: Context, entry: JSONObject): Intent = when (NoticeCore.Kind.of(entry.optString("kind"))) {
+            NoticeCore.Kind.FILED, NoticeCore.Kind.CLEANED -> Intent(ctx, LibraryActivity::class.java)
+            NoticeCore.Kind.REVIEW, NoticeCore.Kind.ERROR -> Intent(ctx, OrganizerActivity::class.java)
+            NoticeCore.Kind.NOFIT -> Intent(ctx, TitleActivity::class.java).putExtra("type", entry.optString("type")).putExtra("id", entry.optString("imdb"))
+                .putExtra("name", entry.optString("name")).putExtra("pick", true)
+                .putExtra("pick_season", entry.optInt("season", -1)).putExtra("pick_episode", entry.optInt("episode", -1))
+            else -> Intent(ctx, DownloadsActivity::class.java)
+        }
     }
 }

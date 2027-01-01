@@ -26,6 +26,7 @@ class MainActivity : MobileActivity() {
     private lateinit var number: RollingText
     private lateinit var label: TextView
     private lateinit var rates: TextView
+    private lateinit var unread: View
 
     private lateinit var trouble: MobileUi.Banner
     private lateinit var heat: MobileUi.Banner
@@ -64,6 +65,10 @@ class MainActivity : MobileActivity() {
         val name = runCatching { android.provider.Settings.Global.getString(contentResolver, android.provider.Settings.Global.DEVICE_NAME) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
         val page = design.page(MainActivity::class.java, getString(sentence()), name)
+        val bell = design.topAction(Icon.Bell, getString(R.string.notices_title)) { startActivity(Intent(this, NotificationsActivity::class.java)) }
+        // A dot while something happened that was not seen.
+        unread = View(this).apply { background = design.oval(p.tertiary); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        bell.addView(unread, FrameLayout.LayoutParams(design.dp(9), design.dp(9), Gravity.TOP or Gravity.END).apply { topMargin = design.dp(11); marginEnd = design.dp(11) })
         design.topAction(Icon.Logs, getString(R.string.home_service_logs)) { showLogs() }
 
         page.addView(buildDial())
@@ -134,6 +139,7 @@ class MainActivity : MobileActivity() {
     private fun refresh() {
         val on = ServerService.running; val active = ServerService.active
         design.headline(getString(sentence()))
+        unread.setVisibleIfChanged(NoticeCore.unread(Notices.all(this)) > 0)
         val problem = MediaHost.instance?.serverProblem?.takeIf { on }
         if (problem != null) trouble.set(Tone.Warning, Icon.Warning, getString(R.string.home_needs_attention), problem)
         trouble.view.setVisibleIfChanged(problem != null)
