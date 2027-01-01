@@ -591,6 +591,9 @@
     <string name="cat_anime_trending">الرائج الآن</string>
     <string name="cat_airing">يُعرض الآن</string>
     <string name="cat_rated">الأعلى تقييمًا</string>
+    <string name="anime_sources_body">مسلسلات الأنمي تؤخذ من هذه الفرق والمواقع. الدقة والترميز والحجم كما في المسلسلات.</string>
+    <string name="anime_sites">مواقع الأنمي</string>
+    <string name="filter_of">%1$s: %2$s</string>
     <string name="anime_teams">فرق الأنمي</string>
     <string name="anime_teams_body">الفرق المختارة بحسب أفضليتك، والأولى في الأعلى. المس فريقًا آخر لإضافته.</string>
     <string name="anime_team_weekly">حلقات أسبوعية بعد البث بقليل</string>
@@ -612,8 +615,7 @@
     <string name="filter_group">الفريق</string>
     <string name="filter_site">الموقع</string>
     <string name="filter_subs">الترجمة</string>
-    <string name="filter_audio">الدبلجة</string>
-    <string name="filter_language">اللغة</string>
+    <string name="filter_audio">الصوت والدبلجة</string>
     <string name="filter_hdr">HDR</string>
     <string name="filter_addon">الإضافة</string>
     <string name="filter_all">الكل</string>

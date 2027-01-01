@@ -28,10 +28,21 @@ class ReleaseViewCoreTest {
         assertEquals(listOf("Erai-raws"), second.values[Facet.GROUP])
         assertEquals(listOf(PickCore.HEVC), second.values[Facet.CODEC])
         assertTrue(second.values.getValue(Facet.SUBTITLES).containsAll(listOf("multi", "en", "ar", "pt")))
-        assertTrue(second.values.getValue(Facet.LANGUAGE).containsAll(listOf("en", "ar")))
+        assertEquals(null, second.values[Facet.AUDIO])
         assertEquals(listOf("Yameii"), third.values[Facet.GROUP])
-        assertTrue(third.values.getValue(Facet.AUDIO).containsAll(listOf(ReleaseViewCore.DUAL, ReleaseViewCore.DUB)))
+        assertEquals(listOf("ja", "en", ReleaseViewCore.DUAL), third.values[Facet.AUDIO])
         assertEquals(listOf("HDR"), third.values[Facet.HDR])
+    }
+
+    @Test fun theDubsAndSubtitlesAreNamed() {
+        // Anime in two voices: Japanese and English, though its name says only "dual audio".
+        val anime = ReleaseViewCore.read(0, stream("[Judas] Show - 05 [1080p][Dual-Audio].mkv"), known)
+        assertEquals(listOf("ja", "en", ReleaseViewCore.DUAL), anime.values[Facet.AUDIO])
+        val weekly = ReleaseViewCore.read(0, stream("[SubsPlease] Show - 05 (1080p).mkv", "[SubsPlease] Show - 05\n🇬🇧"), known)
+        assertEquals(null, weekly.values[Facet.AUDIO])
+        assertEquals(listOf("en"), weekly.values[Facet.SUBTITLES])
+        val film = ReleaseViewCore.read(1, stream("Film.2024.1080p.Hindi.English.Dual.Audio.ESubs.mkv"), known)
+        assertEquals(listOf("en" to 2, "hi" to 1, "ja" to 1, ReleaseViewCore.DUAL to 2), ReleaseViewCore.options(listOf(anime, film), emptyMap(), Facet.AUDIO))
     }
 
     @Test fun onlyWhatTheResultsHoldIsOffered() {

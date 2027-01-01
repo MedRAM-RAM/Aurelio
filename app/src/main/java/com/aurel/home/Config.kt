@@ -202,9 +202,12 @@ class Config(ctx: Context) {
         set(v) = prefs.edit().putString("subtitle_langs", v).apply()
 
     /** Which releases are taken for [type] ("movie", "series" or [StremioCore.ANIME]: anime shows), in the user's order. */
-    fun choice(type: String): PickCore.Choice = PickCore.parse(prefs.getString(pickKey(type), null), type == "movie")
-        // Until the user arranges it, anime is taken as shows are, from those who release anime.
-        ?: if (type == StremioCore.ANIME) choice("series").copy(groups = AnimeCore.DEFAULT_GROUPS, sites = AnimeCore.DEFAULT_SITES) else oldChoice(type)
+    fun choice(type: String): PickCore.Choice {
+        val own = PickCore.parse(prefs.getString(pickKey(type), null), type == "movie")
+        if (type != StremioCore.ANIME) return own ?: oldChoice(type)
+        // Anime is taken as shows are; only its teams and sites are its own.
+        return choice("series").copy(groups = own?.groups ?: AnimeCore.DEFAULT_GROUPS, sites = own?.sites ?: AnimeCore.DEFAULT_SITES)
+    }
     fun setChoice(type: String, c: PickCore.Choice) = prefs.edit().putString(pickKey(type), c.json().toString()).apply()
     private fun pickKey(type: String) = when (type) { "series" -> "pick_series"; StremioCore.ANIME -> "pick_anime"; else -> "pick_movie" }
 
