@@ -2,12 +2,16 @@ package com.aurel.home
 
 /**
  * The languages a release says it has, what is spoken apart from what is written under it: read from its names ("iTA-ENG",
- * "Sub (Rus Eng)", "Eng Sub") and from the flags some addons add. A name doesn't tell a dub from the original sound, so
+ * "Sub (Rus Eng)", "Eng Sub") and from the flags some addons add. A guess until the file is read ([TrackCore]). A name doesn't tell a dub from the original sound, so
  * both are [audio]. Pure Kotlin, unit tested.
  */
 object LanguageCore {
-    /** Codes of languages; [multiSubs], [dual], [multiAudio] and [dubbed] are said with or without naming them. */
-    data class Said(val audio: Set<String>, val subs: Set<String>, val multiSubs: Boolean, val dual: Boolean, val multiAudio: Boolean, val dubbed: Boolean)
+    /**
+     * Codes of languages; [multiSubs], [dual], [multiAudio] and [dubbed] are said with or without naming them. [named]
+     * is the sound the names themselves say, [flags] what an addon's flags show, which may be of the sound or the subtitles.
+     */
+    data class Said(val audio: Set<String>, val subs: Set<String>, val multiSubs: Boolean, val dual: Boolean, val multiAudio: Boolean, val dubbed: Boolean,
+                    val named: Set<String> = emptySet(), val flags: Set<String> = emptySet())
 
     private val WORDS = HashMap<String, String>()
     /** Three letters: a language only in a list of them, beside "sub", "dub" or "audio", or written in capitals. */
@@ -40,6 +44,10 @@ object LanguageCore {
     private val MULTI_SUBS = Regex("""(?i)multi(?:ple)?[ ._-]?sub(?:s|titles?)?(?![a-z])|(?<![a-z])msubs?(?![a-z])""")
     private val DUAL = Regex("""(?i)(?<![a-z])dual(?![a-z])""")
     private val MULTI_AUDIO = Regex("""(?i)multi[ ._-]?(?:audio|dubs?)(?![a-z])|(?<![a-z])multi(?!ple|[a-z]|[ ._-]?sub)""")
+    /** "MULTi" is how French releases say they have the French sound beside the original one. */
+    private val FRENCH_MULTI = Regex("""(?<![A-Za-z])MULT[Ii](?![A-Za-z]|[ ._-]?(?i:sub|audio|dub))""")
+    /** "[Optional Multi Audio / VF]": sound offered apart, in files of its own or another torrent, not in this video. */
+    private val OPTIONAL_SOUND = Regex("""(?i)[\[(][^\[\]()\n]*optional[^\[\]()\n]*(?:audio|dub|vf)[^\[\]()\n]*[])]""")
     private val DUBBED = Regex("""(?i)(?<![a-z])(?:dubbed|dublado|dub)(?![a-z])""")
     /** Where a name stops being the title: "The French Dispatch 2021" says nothing of its sound before the year. */
     private val PAST_TITLE = Regex("""(?i)[\[(]|(?<![a-z0-9])(?:19\d\d|20\d\d|s\d{1,2}(?:e\d+)?|\d{3,4}p|4k|uhd|web(?:-?dl|rip)?|blu-?ray|bdrip|hdtv|dvdrip|hdrip)(?![a-z0-9])""")
@@ -110,18 +118,26 @@ object LanguageCore {
 
     fun read(text: String): Said {
         val audio = LinkedHashSet<String>(); val subs = LinkedHashSet<String>()
-        PLUS_SUBS.replace(REGION.replace(text, "[$1]"), " plus ").lines().forEach { line(it, audio, subs) }
+        // With sound offered apart, an addon's summary line and flags count it in, so they say nothing of this video's.
+        val apart = OPTIONAL_SOUND.containsMatchIn(text)
+        val spoken = if (!apart) text else OPTIONAL_SOUND.replace(text, " ").lines().filter { flags(it).isEmpty() }.joinToString("\n")
+        PLUS_SUBS.replace(REGION.replace(spoken, "[$1]"), " plus ").lines().forEach { line(it, audio, subs) }
         val multiSubs = MULTI_SUBS.containsMatchIn(text)
-        val dual = DUAL.containsMatchIn(text)
-        val multiAudio = MULTI_AUDIO.containsMatchIn(text)
-        val dubbed = DUBBED.containsMatchIn(text)
-        // A flag does not say of what: of the sound, unless the release speaks only of its subtitles.
+        val dual = DUAL.containsMatchIn(spoken)
+        val multiAudio = MULTI_AUDIO.containsMatchIn(spoken)
+        val dubbed = DUBBED.containsMatchIn(spoken)
+        if (FRENCH_MULTI.containsMatchIn(spoken)) audio += "fr"
+        val named = LinkedHashSet(audio)
+        // A flag does not say of what. With many subtitles they are of those: "Dual Audio, Multi Subs" has two
+        // languages spoken and a flag for every one written.
         val flags = flags(text)
         when {
+            apart -> { subs += flags; return Said(audio, subs, multiSubs, dual, multiAudio, dubbed, named, emptySet()) }
+            multiSubs -> subs += flags
             dual || multiAudio || dubbed -> audio += flags
-            multiSubs || FANSUB.containsMatchIn(text) -> subs += flags
+            FANSUB.containsMatchIn(text) -> subs += flags
             else -> audio += flags - subs
         }
-        return Said(audio, subs, multiSubs, dual, multiAudio, dubbed)
+        return Said(audio, subs, multiSubs, dual, multiAudio, dubbed, named, flags)
     }
 }

@@ -152,6 +152,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (online) guard.run(all, downloader, now)
         if (online) unmask(all)
         if (online) chooseFiles(all)
+        if (online) listen(all)
         val newlyComplete = follow(all, online, now)
         series.tick(now); movies.tick(now)
         housekeeping(now)
@@ -219,6 +220,43 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     }
 
     private fun head(f: File): ByteArray = runCatching { f.inputStream().use { s -> ByteArray(16).let { b -> b.copyOf(maxOf(0, s.read(b))) } } }.getOrDefault(ByteArray(0))
+
+    // --- what is spoken in it ------------------------------------------------------------------------
+
+    /**
+     * A title whose profile asks for a sound: the file's own audio tracks are read as soon as its first piece is here.
+     * A release the app chose that has none of the wanted ones goes, and the next one is looked for; one the user picked
+     * is theirs, and they are only told.
+     */
+    private fun listen(all: List<Torrent>) {
+        for (req in requestsSnapshot()) {
+            if (req.optString("state") != "downloading" || req.has("sound")) continue
+            val wanted = cfg.profileOf(req.optString("imdb"))?.audio?.takeIf { it.isNotEmpty() } ?: continue
+            val t = torrentFor(req, all) ?: continue
+            if (!t.hasMetadata) continue
+            val videos = t.files.filter { it.selected && MediaNameCore.isVideo(it.path) }
+            val file = videos.firstOrNull { it.index == req.optInt("fileIdx", -2) }
+                ?: (if (req.optBoolean("pack")) videos.minByOrNull { it.path } else videos.maxByOrNull { it.size }) ?: continue
+            val index = file.index.coerceAtLeast(0)
+            val tracks = try {
+                TrackCore.audio(file.size) { offset, length -> downloader.peek(t.key, index, offset, length) }
+            } catch (_: TrackCore.NotYet) { continue }
+            // Right after a piece arrives it may not be on the disk yet: only a whole file is given up on.
+            if (tracks == null && !file.done) continue
+            val has = TrackCore.speaks(tracks, wanted)
+            val id = req.optString("id")
+            updateRequests { list -> list.filter { it.optString("id") == id }.forEach { it.put("sound", when (has) { true -> "ok"; false -> "wrong"; null -> "unknown" }) } }
+            if (has != false) continue
+            val heard = tracks.orEmpty().mapNotNull { it.lang }.distinct()
+            organizer.log.add("Sound is ${heard.joinToString()}, not ${wanted.joinToString()}: ${req.optString("release")}")
+            notices.sound(req.optString("imdb"), req.optString("name"), req.optString("type") == "series", req.optInt("season", -1).takeIf { it >= 0 },
+                req.optInt("episode", -1).takeIf { it >= 0 }, req.optString("release"), heard, wanted, replaced = ours(req))
+            if (!ours(req)) continue
+            val now = System.currentTimeMillis()
+            updateRequests { list -> list.filter { it.optString("id") == id }.forEach { it.put("state", "failed").put("reason", "sound").put("updated", now) } }
+            giveUp(JSONObject(req.toString()).put("state", "failed").put("reason", "sound"), t)
+        }
+    }
 
     // --- what a season's torrent holds -------------------------------------------------------------
 
@@ -330,11 +368,20 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         val tracker = tracker(req.optString("type"))
         if (req.optBoolean("quick") && reason != "missing") {
             tracker.block(req, reason, retryNow = false)
-            work.execute { runCatching { again(req) }.onFailure { notices.failed(req.optString("name"), tr(reasonText(reason))) } }
+            // Several in a row with the wrong sound: the names are not to be trusted here, the user chooses.
+            if (reason == "sound" && req.strings("tried").size >= MOST_WRONG_SOUND) return nothingAsked(req)
+            work.execute { runCatching { if (again(req).optBoolean("near")) nothingAsked(req) }.onFailure { notices.failed(req.optString("name"), tr(reasonText(reason))) } }
             return
         }
         tracker.block(req, reason)
-        if (!tracker.tracks(req.optString("imdb"))) notices.failed(req.optString("name"), tr(reasonText(reason)))
+        // Of a wrong sound the user has been told already.
+        if (reason != "sound" && !tracker.tracks(req.optString("imdb"))) notices.failed(req.optString("name"), tr(reasonText(reason)))
+    }
+
+    private fun nothingAsked(req: JSONObject) {
+        val imdb = req.optString("imdb"); val profile = cfg.profileOf(imdb) ?: return
+        val videoId = if (req.isNull("season") || req.isNull("episode")) imdb else StremioCore.videoId(imdb, req.optInt("season"), req.optInt("episode"))
+        noFit(req.optString("type"), imdb, req.optString("name"), videoId, profile.name)
     }
 
     /** Whether the app chose the release, so that it may also give it up for another. */
@@ -359,6 +406,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     fun another(key: String): String {
         val req = requestOf(key) ?: throw ApiError(404, tr(R.string.dl_gone))
         val next = again(req)
+        if (next.optBoolean("near")) throw ApiError(404, tr(R.string.err_nothing_fits))
         dropRequest(req.optString("id"), again = false)
         return next.optString("key")
     }
@@ -720,6 +768,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     companion object {
         /** Requests that are not finished: running, waiting to be filed, or partly waiting for the user. */
+        private const val MOST_WRONG_SOUND = 5
         val OPEN_STATES = setOf("downloading", "downloaded", "partial")
         const val TRAKT = "trakt:"
         private const val SLOW_SPEED = 5_000L
@@ -727,7 +776,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         const val SLOW_PROGRESS = 0.5
 
         fun reasonText(reason: String): Int = when (reason) {
-            "nobody" -> R.string.series_reason_nobody; "stalled" -> R.string.series_reason_stalled; "error" -> R.string.series_reason_error; "missing" -> R.string.series_reason_missing; "novideo" -> R.string.reason_novideo
+            "nobody" -> R.string.series_reason_nobody; "stalled" -> R.string.series_reason_stalled; "error" -> R.string.series_reason_error; "sound" -> R.string.reason_sound; "missing" -> R.string.series_reason_missing; "novideo" -> R.string.reason_novideo
             "sample" -> R.string.reason_sample; "fake" -> R.string.reason_fake; "lower" -> R.string.reason_lower; "duplicate" -> R.string.reason_duplicate; else -> R.string.series_reason_removed
         }
     }

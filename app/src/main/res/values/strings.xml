@@ -604,6 +604,11 @@
     </plurals>
     <string name="why_audio">other sound</string>
     <string name="why_subs">without those subtitles</string>
+    <string name="reason_sound">the wanted sound is not in it</string>
+    <string name="err_nothing_fits">No other release fits your settings</string>
+    <string name="notice_sound_title">%1$s: no %2$s sound</string>
+    <string name="notice_sound_replaced">The file has %1$s sound. Removed, and another release is looked for: %2$s</string>
+    <string name="notice_sound_kept">The file has %1$s sound. You picked it, so it stays: %2$s</string>
     <string name="profile_title">Sorting profile</string>
     <string name="profile_title_named">Sorting profile: %1$s</string>
     <string name="profiles_title">Sorting profiles</string>

@@ -637,6 +637,11 @@
     </plurals>
     <string name="why_audio">بصوت آخر</string>
     <string name="why_subs">دون الترجمة المطلوبة</string>
+    <string name="reason_sound">لا يحوي الصوت المطلوب</string>
+    <string name="err_nothing_fits">لا نسخة أخرى تناسب إعداداتك</string>
+    <string name="notice_sound_title">%1$s: لا صوت بـ%2$s</string>
+    <string name="notice_sound_replaced">صوت الملف: %1$s. أُزيل ويجري البحث عن نسخة أخرى: %2$s</string>
+    <string name="notice_sound_kept">صوت الملف: %1$s. أنت من اختاره فبقي: %2$s</string>
     <string name="profile_title">ملف الفرز</string>
     <string name="profile_title_named">ملف الفرز: %1$s</string>
     <string name="profiles_title">ملفات الفرز</string>

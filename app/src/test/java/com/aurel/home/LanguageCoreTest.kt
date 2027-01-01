@@ -4,6 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val TRIX = "[Trix] Cyberpunk Edgerunners S01 (COMPLETE) [Dual Audio] [Multi Subs] (BD 1080p AV1) [Optional Multi Audio / VF] (VOSTFR)\n" +
+    "[Trix] Cyberpunk Edgerunners 01 (BD 1080p AV1) [915ECA70].mkv\n👤 189 💾 274.23 MB ⚙️ NyaaSi\n" +
+    "Dubbed / Multi Audio / Multi Subs / Dual Audio / 🇬🇧 / 🇫🇷 / 🇸🇦"
+
 class LanguageCoreTest {
     private fun says(name: String, audio: String, subs: String = "") {
         val found = LanguageCore.read(name)
@@ -43,5 +47,20 @@ class LanguageCoreTest {
         says("[Group] Show - 01 [Eng Sub]\n🇬🇧", "", "en")
         says("[PuyaSubs!] Show - 03 [1080p]\n🇪🇸", "", "es")
         assertTrue(LanguageCore.read("Film.2024\nDubbed").dubbed)
+    }
+
+    /** Torrentio's own words for a release whose French sound is another torrent altogether. */
+    @Test fun soundOfferedApartIsNotInTheRelease() {
+        val found = LanguageCore.read(TRIX)
+        assertEquals(emptySet<String>(), found.audio)
+        assertTrue(found.dual && !found.multiAudio && !found.dubbed)
+        assertTrue("fr" in found.subs && "ar" in found.subs)
+    }
+
+    @Test fun frenchMulti() {
+        says("Show - 01 MULTi BD 1080p x265 AAC", "fr")
+        says("Show.S01E01.MULTI.1080p.WEB.x264", "fr")
+        says("Show.S01E01.DUAL.AUDIO.MULTiSUB.1080p", "")
+        says("Show 01 [MULTI-AUDIO] [1080p]", "")
     }
 }

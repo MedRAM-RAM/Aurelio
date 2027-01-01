@@ -81,6 +81,18 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         post(NoticeCore.Kind.NOFIT, ID_NOFIT + (key.hashCode() and 0xfff), title, text, extra, key)
     }
 
+    /** A download's own audio tracks hold none of the sounds its title's profile asks for. */
+    fun sound(imdb: String, name: String, series: Boolean, season: Int?, episode: Int?, release: String, heard: List<String>, wanted: List<String>, replaced: Boolean) {
+        val s = strings
+        fun names(codes: List<String>) = codes.joinToString(s.getString(R.string.list_comma)) { s.tongueName(it) }
+        val title = s.getString(R.string.notice_sound_title, name, names(wanted))
+        val text = s.getString(if (replaced) R.string.notice_sound_replaced else R.string.notice_sound_kept, names(heard), release)
+        val extra = JSONObject().put("type", if (series) "series" else "movie").put("imdb", imdb).put("name", name)
+        if (season != null && episode != null) extra.put("season", season).put("episode", episode)
+        val key = "${NoticeCore.Kind.SOUND.key}:$imdb:$release"
+        post(NoticeCore.Kind.SOUND, ID_SOUND + (key.hashCode() and 0xfff), title, text, extra, key)
+    }
+
     companion object {
         private const val CHANNEL = "media"
         private const val CHANNEL_SIGN_IN = "sign_in"
@@ -93,12 +105,13 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         private const val ID_DONE = 7200
         private const val ID_FAILED = 12000
         private const val ID_NOFIT = 16100
+        private const val ID_SOUND = 20200
 
         /** The screen an entry of the list is about. */
         fun open(ctx: Context, entry: JSONObject): Intent = when (NoticeCore.Kind.of(entry.optString("kind"))) {
             NoticeCore.Kind.FILED, NoticeCore.Kind.CLEANED -> Intent(ctx, LibraryActivity::class.java)
             NoticeCore.Kind.REVIEW, NoticeCore.Kind.ERROR -> Intent(ctx, OrganizerActivity::class.java)
-            NoticeCore.Kind.NOFIT -> Intent(ctx, TitleActivity::class.java).putExtra("type", entry.optString("type")).putExtra("id", entry.optString("imdb"))
+            NoticeCore.Kind.NOFIT, NoticeCore.Kind.SOUND -> Intent(ctx, TitleActivity::class.java).putExtra("type", entry.optString("type")).putExtra("id", entry.optString("imdb"))
                 .putExtra("name", entry.optString("name")).putExtra("pick", true)
                 .putExtra("pick_season", entry.optInt("season", -1)).putExtra("pick_episode", entry.optInt("episode", -1))
             else -> Intent(ctx, DownloadsActivity::class.java)

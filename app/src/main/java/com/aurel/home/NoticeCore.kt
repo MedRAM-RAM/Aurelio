@@ -7,7 +7,7 @@ object NoticeCore {
     /** What the user switches on and off. */
     enum class Group { DOWNLOADS, PROBLEMS, SEARCHES, CLEANUP; val key get() = "notice_${name.lowercase()}" }
     enum class Kind(val group: Group) {
-        DOWNLOADED(Group.DOWNLOADS), FILED(Group.DOWNLOADS), FAILED(Group.PROBLEMS), REVIEW(Group.PROBLEMS), SPACE(Group.PROBLEMS), ERROR(Group.PROBLEMS),
+        DOWNLOADED(Group.DOWNLOADS), FILED(Group.DOWNLOADS), FAILED(Group.PROBLEMS), REVIEW(Group.PROBLEMS), SOUND(Group.PROBLEMS), SPACE(Group.PROBLEMS), ERROR(Group.PROBLEMS),
         NOFIT(Group.SEARCHES), CLEANED(Group.CLEANUP);
         val key get() = name.lowercase()
 

@@ -375,6 +375,7 @@ object StremioCore {
             val codec = if (fits) prefs.choice.codecRank(s.quality) else 0
             val words = if (fits) prefs.taste.bonus(s) else 0
             val subs = if (fits) prefs.need?.subs(s) ?: 0 else 0
+            val sound = if (fits) prefs.need?.sound(s) ?: 0 else 0
             val group = if (fits) prefs.choice.groupRank(s) else 0
             val site = if (fits) prefs.choice.siteRank(s) else 0
             var score = 0
@@ -390,7 +391,8 @@ object StremioCore {
         fun thin(r: Ranked) = r.s.seeders != null && r.s.seeders <= maxOf(THIN, minOf(THIN_NEXT_TO_MANY, (most[r.place] ?: 0) / 4))
         return all.sortedWith(
             compareByDescending<Ranked> { it.fits }.thenByDescending { if (it.s.seeders == 0) 0 else 1 }
-                .thenBy { it.place }.thenBy { if (thin(it)) 1 else 0 }.thenByDescending { it.subs }.thenBy { it.codec }.thenByDescending { it.words }.thenBy { it.group }.thenBy { it.site }
+                // A wanted sound the release names, before one it only may have.
+                .thenByDescending { it.sound }.thenBy { it.place }.thenBy { if (thin(it)) 1 else 0 }.thenByDescending { it.subs }.thenBy { it.codec }.thenByDescending { it.words }.thenBy { it.group }.thenBy { it.site }
                 .thenByDescending { it.score }.thenByDescending { it.s.seeders ?: 0 }
         ).map { it.s }
     }
