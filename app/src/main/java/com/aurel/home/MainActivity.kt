@@ -402,7 +402,20 @@ class MainActivity : MobileActivity() {
     override fun onResumeUnlocked() {
         drawSteps(); drawQuick(); drawComing(); drawGlance(); drawFresh()
         if (!prompted) { prompted = true; UpdateUi(this, design).prompt() }
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) askBattery()
         ui.removeCallbacks(tick); ui.post(tick)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == 1) askBattery()
+    }
+
+    /** Asked once: without it Android may stop the server while the app is not in front. */
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun askBattery() {
+        if (cfg.batteryAsked || getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) return
+        cfg.batteryAsked = true
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))) }
     }
 
     override fun onPause() { ui.removeCallbacks(tick); super.onPause() }

@@ -13,6 +13,7 @@ import java.util.Base64
  */
 class Trakt(private val cfg: Config) {
     class Failure(val code: Int, message: String) : Exception(message)
+    private companion object { val REFRESH = Any() }
 
     val hasClientId get() = cfg.traktClientId.isNotEmpty()
     val connected get() = hasClientId && cfg.secret("trakt_refresh").isNotEmpty()
@@ -29,7 +30,7 @@ class Trakt(private val cfg: Config) {
         return TraktCore.authorizeUrl(cfg.traktClientId, redirect, state, verifier)
     }
 
-    /** Finishes "aurel://trakt?code=…&state=…"; null on success, else a message. */
+    /** Finishes "aurelio://trakt?code=…&state=…"; null on success, else a message. */
     fun finishFromRedirect(uri: Uri?): String? {
         if (uri == null) return "Trakt did not send a code."
         uri.getQueryParameter("error")?.let { return "Trakt: $it" }
@@ -38,18 +39,13 @@ class Trakt(private val cfg: Config) {
         return exchange(uri.getQueryParameter("code"), pending)
     }
 
-    fun finishFromPaste(pasted: String): String? {
-        val pending = runCatching { JSONObject(cfg.traktPending) }.getOrNull() ?: return "Start the sign-in again."
-        return exchange(TraktCore.codeFrom(pasted), pending)
-    }
-
     private fun exchange(code: String?, pending: JSONObject): String? = try {
         if (code.isNullOrEmpty()) "No code."
         else {
             val body = JSONObject().put("code", code).put("client_id", cfg.traktClientId).put("redirect_uri", pending.optString("redirect", TraktCore.REDIRECT))
                 .put("grant_type", "authorization_code").put("code_verifier", pending.optString("verifier"))
             val (status, text) = send("POST", "https://auth.trakt.tv/oauth/token", body.toString(), null)
-            if (status != 200) "Trakt refused the sign-in (HTTP $status)"
+            if (status != 200) "Trakt refused the sign-in (HTTP $status) " + runCatching { JSONObject(text).optString("error_description") }.getOrDefault("")
             else {
                 saveTokens(JSONObject(text)); cfg.traktPending = ""
                 runCatching { cfg.traktUser = JSONObject(get("/users/settings")).optJSONObject("user")?.optString("username").orEmpty() }
@@ -72,16 +68,20 @@ class Trakt(private val cfg: Config) {
         }, "trakt-revoke").start()
     }
 
-    /** Refresh tokens are single use: the new pair replaces the old one. */
-    @Synchronized private fun refresh(): Boolean = try {
+    /**
+     * Refresh tokens are single use: the new pair replaces the old one. The lock is for the whole app, as every caller
+     * makes its own [Trakt]; one that waited finds the token already renewed and does not spend the refresh token again.
+     */
+    private fun refresh(stale: String = cfg.secret("trakt_access")): Boolean = synchronized(REFRESH) { try {
         val rt = cfg.secret("trakt_refresh")
-        if (rt.isEmpty()) false else {
+        if (cfg.secret("trakt_access") != stale) cfg.secret("trakt_access").isNotEmpty()
+        else if (rt.isEmpty()) false else {
             val body = JSONObject().put("refresh_token", rt).put("client_id", cfg.traktClientId).put("redirect_uri", TraktCore.REDIRECT).put("grant_type", "refresh_token")
             val (status, text) = send("POST", "https://auth.trakt.tv/oauth/token", body.toString(), null)
             if (status == 200) { saveTokens(JSONObject(text)); true }
             else { if (status == 400 || status == 401) { cfg.putSecret("trakt_access", ""); cfg.putSecret("trakt_refresh", "") }; false }
         }
-    } catch (_: Exception) { false }
+    } catch (_: Exception) { false } }
 
     // --- calls -------------------------------------------------------------------------------
 
@@ -94,7 +94,7 @@ class Trakt(private val cfg: Config) {
         for (attempt in 0 until 3) {
             val token = if (auth) cfg.secret("trakt_access").takeIf { it.isNotEmpty() } ?: throw Failure(401, "Trakt is not connected.") else null
             val (status, text) = send(method, "https://api.trakt.tv$path", json, token)
-            if (status == 401 && auth && attempt == 0 && refresh()) continue
+            if (status == 401 && auth && attempt == 0 && refresh(token!!)) continue
             if (status == 429 && attempt < 2) { Thread.sleep(1500L * (attempt + 1)); continue }
             if (status >= 400) throw Failure(status, "Trakt HTTP $status ($method ${path.substringBefore('?')})")
             return text

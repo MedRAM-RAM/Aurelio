@@ -133,7 +133,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="aurel" android:host="trakt" />
+                <data android:scheme="aurelio" android:host="trakt" />
             </intent-filter>
         </activity>
         <!-- Holds notification access so other players' media sessions can be read; it reads no notification. -->

@@ -36,7 +36,7 @@ class TraktActivity : MobileActivity() {
             design.copy(getString(R.string.trakt_redirect), TraktCore.REDIRECT)
         }.view)
         account.item(design.listRow(Icon.Globe, getString(R.string.trakt_new_app), null, Trailing.External) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://trakt.tv/oauth/applications/new")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TraktCore.NEW_APP_PAGE)))
         }.view)
 
         if (trakt.connected) {
@@ -48,7 +48,6 @@ class TraktActivity : MobileActivity() {
             }, design.lp(top = Space.LG))
         } else if (trakt.hasClientId) {
             body.addView(design.button(getString(R.string.trakt_connect), ButtonKind.Filled, Icon.Link, large = true) { connect(trakt) }, design.lp(top = Space.LG))
-            body.addView(design.button(getString(R.string.trakt_paste), ButtonKind.Text, Icon.Paste) { paste(trakt) }, design.lp(top = Space.SM))
         }
 
         val discover = design.group(body, getString(R.string.trakt_discover))
@@ -88,26 +87,9 @@ class TraktActivity : MobileActivity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trakt.authorizeUrl(TraktCore.REDIRECT)))) }
         catch (e: Exception) { design.snackbar(e.text(), long = true) }
     }
-
-    /** For a phone whose browser cannot hand the address back: Trakt shows a code on its page. */
-    private fun paste(trakt: Trakt) {
-        val url = try { trakt.authorizeUrl(TraktCore.REDIRECT_OOB) } catch (e: Exception) { return design.snackbar(e.text(), long = true) }
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-        val s = design.sheet(getString(R.string.trakt_paste), getString(R.string.trakt_paste_body))
-        val field = design.field(s.body, getString(R.string.trakt_code), "", mono = true)
-        s.actions(getString(R.string.trakt_connect)) {
-            val code = field.value
-            background({ trakt.finishFromPaste(code) }) { r ->
-                val err = r.getOrNull()
-                if (r.isSuccess && err == null) { design.snackbar(getString(R.string.trakt_connected_short)); draw() } else design.snackbar(err ?: r.exceptionOrNull()?.text().orEmpty(), long = true)
-            }
-            true
-        }
-        s.show()
-    }
 }
 
-/** Receives aurel://trakt?code=… after the user allowed the app on Trakt, finishes the sign-in and goes back to the Trakt screen. */
+/** Receives aurelio://trakt?code=… after the user allowed the app on Trakt, finishes the sign-in and goes back to the Trakt screen. */
 class TraktCallbackActivity : android.app.Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
