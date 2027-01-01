@@ -21,6 +21,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     val stremio = Stremio(paths)
     val releases = ReleaseDates(JsonFile.of(File(paths.root, "releases.json")), { cfg.releaseDates })
     internal val fresh = Fresh(stremio, releases)
+    internal val collections = Collections({ cfg.releaseDates })
     private val folders = MediaFolders(ctx, cfg)
     val library = Library(::mediaDirs, JsonFile.of(File(paths.root, "identified.json")), identify = { type, name, year ->
         stremio.identify(name, year, type)?.let { Triple(it.id, it.name, it.year) }?.takeIf { OrganizerCore.IMDB.matches(it.first) }
@@ -34,7 +35,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     val downloads = DownloadHub(downloader, ::removedByUser, ::say)
     private val routes = MediaRoutes(this)
     private val requests = JsonFile.of(File(paths.root, "requests.json"))
-    private val subtitles = JsonFile.of(File(paths.root, "subtitles.json"))
+    private val subtitles by lazy { SubtitleQueue(cfg, organizer, JsonFile.of(File(paths.root, "subtitles.json"))) }
     private var ticker: ScheduledExecutorService? = null
     private val scrobbler = Scrobbler(ctx)
     private val work = Executors.newSingleThreadExecutor()
@@ -170,6 +171,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     private var lastTrakt = 0L
     private var lastSubtitles = 0L
+    private var lastCleanup = 0L
     private var lastDefaults = 0L
     private var lastManifests = System.currentTimeMillis() - 23 * SeriesCore.HOUR
 
@@ -180,8 +182,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
             work.execute { runCatching(block).onFailure { organizer.log.add("$name failed: ${it.message}") } }
             return now
         }
-        if (cfg.traktAuto) lastTrakt = every(lastTrakt, 10 * 60_000L, "Trakt list") { traktTick() }
-        lastSubtitles = every(lastSubtitles, 10 * 60_000L, "Subtitles") { subtitlesTick() }
+        if (cfg.traktAuto) lastTrakt = every(lastTrakt, 10 * 60_000L, "Trakt list") { trakt.syncDownloadList() }
+        lastSubtitles = every(lastSubtitles, 10 * 60_000L, "Subtitles") { subtitles.run() }
+        lastCleanup = every(lastCleanup, 6 * SeriesCore.HOUR, "Delete watched") { cleanWatched() }
         lastDefaults = every(lastDefaults, SeriesCore.HOUR, "Built-in addons") { stremio.ensureDefaults() }
         lastManifests = every(lastManifests, SeriesCore.DAY, "Addon refresh") { stremio.refreshManifests() }
     }
@@ -317,7 +320,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     /** The download folder is there and has room: a torrent in error is then the torrent's fault. */
     private fun diskFine() = mediaDirs().let { d -> listOf(d.downloadsShows, d.downloadsMovies).all { (it.isDirectory || it.mkdirs()) && guard.freeAt(it) > 1L shl 30 } }
 
-    private fun tracker(type: String): Tracker = if (type == "series") series else movies
+    internal fun tracker(type: String): Tracker = if (type == "series") series else movies
 
     /** A download that failed: its release is blocked, its remains go (unless the user picked it), and the next one is looked for if the title is monitored. */
     private fun giveUp(req: JSONObject, t: Torrent?) {
@@ -506,33 +509,19 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
 
     // --- subtitles -----------------------------------------------------------------------------
 
-    /** Subtitles often appear days after a release: a new file is asked for at once and then again a few times. */
     private fun wantSubtitles(video: File, id: Identity) {
         val imdb = id.imdb ?: return
         if (cfg.subtitleLangs.isBlank()) return
-        val videoId = if (id.series) StremioCore.videoId(imdb, id.season, id.episodes.firstOrNull()) else imdb
-        subtitles.edit { r ->
-            val list = r.array(JsonFile.ITEMS)
-            if (list.objects().none { it.optString("path") == video.path }) list.put(JSONObject().put("path", video.path).put("type", id.type).put("id", videoId).put("tries", 0).put("next", 0))
-        }
+        subtitles.want(video, id.type, if (id.series) StremioCore.videoId(imdb, id.season, id.episodes.firstOrNull()) else imdb)
         lastSubtitles = 0
     }
 
-    private fun subtitlesTick() {
-        val now = System.currentTimeMillis()
-        val due = subtitles.peek().objects(JsonFile.ITEMS).filter { it.optLong("next") <= now }.take(10)
-        for (s in due) {
-            val file = File(s.optString("path")); var offline = false
-            val missing = if (!file.isFile) emptySet() else runCatching { organizer.fetchSubtitles(file, s.optString("type"), s.optString("id")) }.getOrElse { offline = true; setOf("?") }
-            subtitles.edit { r ->
-                val keep = r.objects(JsonFile.ITEMS).mapNotNull { x ->
-                    if (x.optString("path") != file.path) return@mapNotNull x
-                    val tries = x.optInt("tries") + if (offline) 0 else 1
-                    if (missing.isEmpty() || tries > SUBTITLE_WAITS.size) null else x.put("tries", tries).put("next", now + if (offline) SeriesCore.HOUR else SUBTITLE_WAITS[tries - 1])
-                }
-                r.put(JsonFile.ITEMS, JSONArray(keep))
-            }
-        }
+    /** Looks for the wanted languages across the whole library, over the next hours. Returns how many videos lack one. */
+    internal fun scanSubtitles(): Int {
+        if (cfg.subtitleLangs.isBlank()) throw ApiError(409, tr(R.string.err_no_subtitle_langs))
+        // Another server's files are left as they are.
+        val own = library.items(0).filter { runCatching { library.requireOwn(it) }.isSuccess }
+        return subtitles.wantMissing(own).also { lastSubtitles = 0 }
     }
 
     /** Looks for subtitles now, for a movie, a show, a season or an episode. Returns how many videos still lack one. */
@@ -680,25 +669,27 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         return dir.name
     }
 
-    // --- Trakt -------------------------------------------------------------------------------
+    // --- watched and done with --------------------------------------------------------------------
 
-    private val trakt get() = Trakt(cfg)
+    val cleanup by lazy { Cleanup(this, cfg, ServerHost.accounts(ctx)) }
 
-    /** Trending, Coming soon and Recommended as catalogs of a pseudo addon whose address is [TRAKT]. */
-    internal fun traktCatalogs(): List<JSONObject> {
-        val t = trakt
-        if (!cfg.traktShelves || !t.hasClientId) return emptyList()
-        return TraktCore.shelves.filter { !it.signedIn || t.connected }.flatMap { s ->
-            listOf("movie", "series").map { JSONObject().put("addon", "Trakt").put("url", TRAKT).put("type", it).put("id", s.id).put("name", s.name) }
-        }
+    /** Deletes what was watched long enough ago, and says so. */
+    internal fun cleanWatched() {
+        val gone = cleanup.run()
+        if (gone.isNotEmpty()) notices.cleaned(gone)
     }
+
+    // --- catalogs ----------------------------------------------------------------------------
+
+    internal val trakt by lazy { TraktFeeds(this, cfg) }
 
     /** One page of a catalog of an addon, or of a Trakt list. */
     internal fun browse(url: String, type: String, id: String, skip: Int, genre: String?): List<StremioCore.MetaPreview> {
         if (url == Fresh.URL) return if (skip > 0) emptyList() else fresh.browse(type, id)
+        if (url == CollectionCore.URL) return if (skip > 0 || type != "movie") emptyList()
+            else collections.get(id.toInt()).parts.map { StremioCore.MetaPreview(it.imdb, "movie", it.name, it.year, LibraryIndex.poster(it.imdb), null) }
         if (url != TRAKT) return stremio.browse(url, type, id, skip, genre)
-        val path = TraktCore.shelfPath(id, type, skip) ?: throw IllegalArgumentException("No such Trakt list")
-        return TraktCore.titles(JSONArray(trakt.get(path)), type)
+        return trakt.page(id, type, skip)
     }
 
     /** Titles that share the genres of this one, out of the addons' lists. */
@@ -713,22 +704,6 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         } finally { pool.shutdown() }
     }
 
-    /** What is added to the Trakt "Download" list is monitored from then on: a movie until it is found, a show's first season. */
-    private fun traktTick() {
-        val t = trakt
-        val slug = cfg.traktListSlug
-        if (!cfg.traktAuto || !t.connected || slug.isEmpty()) return
-        val items = TraktCore.titles(JSONArray(t.get("/users/me/lists/$slug/items")), "movie")
-        val handled = TraktCore.setFromJson(cfg.traktHandled).toMutableSet()
-        for (it in items.filter { it.id !in handled }) runCatching {
-            tracker(it.type).add(it.id, it.name, it.year, it.poster, SeriesCore.Monitor.FIRST.key)
-            handled += it.id
-            organizer.log.add("Trakt Download list: monitoring ${it.name}")
-        }.onFailure { e -> organizer.log.add("Trakt Download list: ${it.name}: ${e.message}") }
-        val live = items.map { it.id }.toSet()
-        cfg.traktHandled = JSONArray(handled.filter { it in live }).toString()
-    }
-
     class ApiError(val status: Int, message: String) : Exception(message)
 
     /** One call of the API (see [MediaRoutes]). */
@@ -741,8 +716,6 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         private const val SLOW_SPEED = 5_000L
         /** An episode that has less than this gives way to its season. */
         const val SLOW_PROGRESS = 0.5
-        /** When to look again for subtitles that were not there. */
-        private val SUBTITLE_WAITS = listOf(SeriesCore.HOUR, 6 * SeriesCore.HOUR, SeriesCore.DAY, 3 * SeriesCore.DAY, 7 * SeriesCore.DAY)
 
         fun reasonText(reason: String): Int = when (reason) {
             "nobody" -> R.string.series_reason_nobody; "stalled" -> R.string.series_reason_stalled; "error" -> R.string.series_reason_error; "missing" -> R.string.series_reason_missing; "novideo" -> R.string.reason_novideo

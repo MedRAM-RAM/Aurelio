@@ -155,7 +155,6 @@
     <string name="title_choose_stream">Choose a release</string>
     <string name="title_season">Season %1$d</string>
     <string name="title_season_label">Season</string>
-    <string name="title_pick_season">Season</string>
     <string name="title_season_pack">Whole season</string>
     <string name="title_season_pack_body">The season as one download</string>
     <string name="title_season_pack_for">Season %1$d</string>
@@ -329,7 +328,6 @@
     <string name="discover_empty_catalog">Nothing in this list</string>
     <string name="lib_counts_short">Movies: %1$d · Shows: %2$d</string>
     <string name="lib_empty">Your library is empty</string>
-    <string name="lib_empty_body">Movies and shows you add appear here.</string>
     <string name="lib_go_discover">Find something in Discover</string>
     <string name="lib_downloading_n">%1$d downloading</string>
     <string name="lib_show">Show</string>
@@ -459,7 +457,6 @@
     <string name="dl_overview_card">%1$d downloading · %2$s</string>
 
     <!-- Monitored series -->
-    <string name="series_tab">Following</string>
     <string name="series_monitor">Follow this show</string>
     <string name="series_monitored">Following</string>
     <string name="series_monitor_title">Follow %1$s</string>
@@ -478,7 +475,6 @@
     <string name="series_monitoring">Following</string>
     <string name="series_summary">%1$d of %2$d episodes · %3$d missing</string>
     <string name="series_summary_all">%1$d of %2$d episodes</string>
-    <string name="series_next_air">Next episode: %1$s</string>
     <string name="series_search_missing">Search for missing episodes</string>
     <string name="series_search_missing_body">Looks now, then keeps looking on its own</string>
     <string name="series_nothing_missing">Nothing is missing</string>
@@ -505,7 +501,6 @@
     <string name="series_last_error">The last search failed</string>
     <string name="series_last_grabbed">Release found</string>
     <string name="series_last_busy">Already downloading</string>
-    <string name="series_empty">Nothing is followed yet</string>
     <string name="series_empty_body">Tap + on a movie or a show in Discover. Aurelio then finds and downloads it on its own.</string>
     <string name="series_server_off">Followed titles are looked for while the server is on. Start it from Overview.</string>
     <string name="series_chip_calendar">Calendar</string>
@@ -513,8 +508,6 @@
     <string name="series_chip_history">History</string>
     <string name="series_chip_import">Import</string>
     <string name="series_title">Following</string>
-    <string name="series_counts">%1$d followed · %2$d missing</string>
-    <string name="series_card_have">%1$d/%2$d</string>
     <string name="series_cal_empty">Nothing out or coming soon</string>
     <string name="series_cal_empty_body">Movies and episodes you follow show up here, a week back and two months ahead.</string>
     <string name="series_today">Today</string>
@@ -576,6 +569,41 @@
     <string name="discover_later">Watch later</string>
     <string name="discover_anime">Anime</string>
     <string name="cat_anime_trending">Trending now</string>
+    <string name="saga_title">Film series</string>
+    <string name="saga_followed">Followed</string>
+    <string name="saga_follow">Follow the whole series</string>
+    <string name="saga_follow_body">Fetches the movies you lack, and each new one when it comes out.</string>
+    <string name="saga_followed_body">Missing movies are fetched and new ones join on their own. To stop, remove it from the followed lists under Import.</string>
+    <string name="cat_watchlist">Your watchlist</string>
+    <string name="clean_title">Delete what was watched</string>
+    <string name="clean_body">The file is deleted for good this long after someone finishes it in Aurel Player. Favorites, anything stopped part way and Aurel Server\'s files are kept.</string>
+    <string name="clean_episodes">Episodes</string>
+    <string name="clean_keep">Keep</string>
+    <string name="clean_confirm">Delete watched files?</string>
+    <string name="clean_delete">Delete</string>
+    <string name="subs_scan">Find missing subtitles</string>
+    <string name="subs_scan_body">Across the whole library, in your languages.</string>
+    <string name="subs_scan_none">No video lacks a subtitle</string>
+    <plurals name="saga_movies">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
+    <plurals name="clean_after">
+        <item quantity="one">After %1$d day</item>
+        <item quantity="other">After %1$d days</item>
+    </plurals>
+    <plurals name="clean_confirm_body">
+        <item quantity="one">%1$d file will be deleted now (%2$s), and later ones the same way. This cannot be undone.</item>
+        <item quantity="other">%1$d files will be deleted now (%2$s), and later ones the same way. This cannot be undone.</item>
+    </plurals>
+    <plurals name="notice_cleaned">
+        <item quantity="one">Deleted %1$d watched file</item>
+        <item quantity="other">Deleted %1$d watched files</item>
+    </plurals>
+    <plurals name="subs_scan_found">
+        <item quantity="one">Looking for subtitles for %1$d video over the next hours</item>
+        <item quantity="other">Looking for subtitles for %1$d videos over the next hours</item>
+    </plurals>
     <string name="cat_airing">Airing now</string>
     <string name="cat_rated">Top rated</string>
     <string name="anime_sources_body">Anime shows take from these teams and sites. Quality, codec and size are as for shows.</string>
@@ -1147,7 +1175,6 @@
     <string name="add_what">Add %1$s</string>
     <string name="add_follow">Follow</string>
     <string name="add_follow_now">Downloads a good release once it finds one, and upgrades it later</string>
-    <string name="add_follow_until">Downloads by itself when it is out: %1$s</string>
     <string name="add_follow_wait">Downloads by itself once it is out for the home</string>
     <string name="add_seasons">Pick seasons</string>
     <string name="add_seasons_body">Only the ones you choose</string>

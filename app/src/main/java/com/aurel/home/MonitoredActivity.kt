@@ -202,7 +202,8 @@ class MonitoredActivity : MobileActivity() {
     }
 
     private fun catalogActions(c: JSONObject) {
-        val limit = 25; val type = c.optString("type")
+        // A watchlist is taken whole.
+        val limit = if (c.optString("url") == MediaEngine.TRAKT && c.optString("id") == "watchlist") 100 else 25; val type = c.optString("type")
         val s = design.sheet(c.optString("name"), c.optString("addon"))
         val g = design.group(s.body)
         g.item(design.listRow(Icon.Plus, getString(R.string.import_once), getString(R.string.import_once_body, limit), Trailing.None) {

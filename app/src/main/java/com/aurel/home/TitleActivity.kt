@@ -149,6 +149,10 @@ class TitleActivity : MobileActivity() {
         }.view, design.lp(top = Space.LG))
         if (series) drawSeries(t) else drawMovie(t)
         if (present) drawLibrary()
+        if (!series && known) {
+            parts.addView(saga)
+            if (!askedSaga) { askedSaga = true; askSaga() }
+        }
         parts.addView(people); parts.addView(alike)
         if (known && !askedAlike) {
             askedAlike = true
@@ -161,6 +165,41 @@ class TitleActivity : MobileActivity() {
                 design.enter(alike)
             } }
         }
+    }
+
+    /** The series this movie is part of, when it is part of one. */
+    private val saga by lazy { design.column() }
+    private var askedSaga = false
+
+    private fun askSaga() = mediaCall("GET", "discover/collection", mapOf("id" to id)) { r -> r.onSuccess(::drawSaga) }
+
+    private fun drawSaga(c: JSONObject) {
+        saga.removeAllViews()
+        val movies = c.objects("parts")
+        if (movies.size < 2) return
+        val g = design.group(saga, getString(R.string.saga_title))
+        g.item(design.listRow(Icon.Layers, c.optString("name"), resources.getQuantityString(R.plurals.saga_movies, movies.size, movies.size),
+            value = if (c.optBoolean("followed")) getString(R.string.saga_followed) else null) { sagaSheet(c) }.view)
+    }
+
+    /** Its movies, each opening its own page, and following them all: what is missing is fetched, and newcomers join. */
+    private fun sagaSheet(c: JSONObject) {
+        val followed = c.optBoolean("followed")
+        val s = design.sheet(c.optString("name"), getString(if (followed) R.string.saga_followed_body else R.string.saga_follow_body))
+        val g = design.group(s.body)
+        for (m in c.objects("parts")) {
+            val year = m.optInt("year")
+            g.item(design.listRow(null, m.optString("name"), if (year > 0) ltr("$year") else null, if (m.optString("id") == id) Trailing.None else Trailing.Chevron,
+                action = if (m.optString("id") == id) null else ({ s.close(); openTitle("movie", m.optString("id"), m.optString("name"), year, LibraryIndex.poster(m.optString("id"))) })).view)
+        }
+        if (followed) s.done() else s.actions(getString(R.string.saga_follow)) {
+            val body = JSONObject().put("url", CollectionCore.URL).put("catalog", c.optString("id")).put("name", c.optString("name")).put("monitor", SeriesCore.Monitor.ALL.key).put("limit", 100)
+            mediaCall("POST", "movies/lists/add", body = body) { r ->
+                r.onSuccess { design.snackbar(getString(R.string.series_import_following, c.optString("name"))); askSaga() }.onFailure { design.snackbar(it.text(), long = true) }
+            }
+            true
+        }
+        s.show()
     }
 
     private val people by lazy { design.column() }

@@ -30,19 +30,21 @@ object TraktCore {
 
     // --- shelves in Discover ----------------------------------------------------------------------
 
-    class Shelf(val id: String, val name: String, val movie: String, val series: String, val paged: Boolean, val signedIn: Boolean)
+    class Shelf(val id: String, val name: String, val movie: String, val series: String, val paged: Boolean, val signedIn: Boolean, val size: Int = PAGE)
 
     val shelves = listOf(
         Shelf("trending", "Trending on Trakt", "/movies/trending", "/shows/trending", true, false),
         Shelf("anticipated", "Coming soon", "/movies/anticipated", "/shows/anticipated", true, false),
         Shelf("recommended", "Recommended for you", "/recommendations/movies", "/recommendations/shows", false, true),
+        // Newest first and read whole: followed as a list, what is added to it is monitored.
+        Shelf("watchlist", "Your watchlist", "/sync/watchlist/movies/added/desc", "/sync/watchlist/shows/added/desc", false, true, size = 100),
     )
 
     /** The Trakt address for page [skip]/[PAGE] of a shelf, or null when it does not exist. */
     fun shelfPath(id: String, type: String, skip: Int): String? {
         val s = shelves.firstOrNull { it.id == id } ?: return null
         val base = if (type == "movie") s.movie else if (type == "series") s.series else return null
-        return "$base?limit=$PAGE" + if (s.paged) "&page=${skip / PAGE + 1}" else ""
+        return "$base?limit=${s.size}" + if (s.paged) "&page=${skip / PAGE + 1}" else ""
     }
 
     const val PAGE = 20

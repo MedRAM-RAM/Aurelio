@@ -34,6 +34,7 @@ class TraktCoreTest {
         assertEquals("/movies/trending?limit=20&page=1", TraktCore.shelfPath("trending", "movie", 0))
         assertEquals("/shows/anticipated?limit=20&page=3", TraktCore.shelfPath("anticipated", "series", 40))
         assertEquals("/recommendations/movies?limit=20", TraktCore.shelfPath("recommended", "movie", 20))
+        assertEquals("/sync/watchlist/shows/added/desc?limit=100", TraktCore.shelfPath("watchlist", "series", 0))
         assertNull(TraktCore.shelfPath("nope", "movie", 0))
         assertNull(TraktCore.shelfPath("trending", "both", 0))
     }

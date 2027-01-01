@@ -57,7 +57,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 }
                 if (!ok) Response.error(404, "No such addon") else Response.json(addonsJson())
             }
-            get && seg == listOf("catalogs") -> { stremio.ensureDefaults(); Response.json(JSONObject().put("catalogs", JSONArray(stremio.catalogs().map { it.json() } + engine.fresh.catalogs() + engine.traktCatalogs()))) }
+            get && seg == listOf("catalogs") -> { stremio.ensureDefaults(); Response.json(JSONObject().put("catalogs", JSONArray(stremio.catalogs().map { it.json() } + engine.fresh.catalogs() + engine.trakt.catalogs()))) }
             get && seg == listOf("browse") -> {
                 val url = r.query["url"].orEmpty(); val id = r.query["id"].orEmpty()
                 if (url == Fresh.URL) stremio.ensureDefaults()
@@ -86,6 +86,11 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 val o = m.json()
                 if (type == "movie" && OrganizerCore.IMDB.matches(id)) engine.outlook(id, m.year, m.released).let { o.put("out", it.out).put("cinema", it.dates.cinema ?: 0L).put("home", it.dates.home ?: 0L) }
                 Response.json(o)
+            }
+            // The series a movie is part of, and whether its newcomers are added on their own.
+            get && seg == listOf("collection") -> engine.collections.of(r.query["id"].orEmpty()).let { c ->
+                Response.json(if (c == null) JSONObject() else JSONObject().put("id", "${c.id}").put("name", c.name).put("followed", engine.movies.follows(CollectionCore.URL, "${c.id}"))
+                    .put("parts", JSONArray(c.parts.map { JSONObject().put("id", it.imdb).put("name", it.name).put("year", it.year ?: 0) })))
             }
             get && seg == listOf("similar") -> Response.json(JSONObject().put("results", JSONArray(engine.similar(kind(r.query["type"]), r.query["id"].orEmpty()).map { it.json() })))
             get && seg == listOf("streams") -> streams(r)

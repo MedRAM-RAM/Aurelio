@@ -236,6 +236,14 @@ class Config(ctx: Context) {
         get() = prefs.getString("release_preferred", "")!!
         set(v) = prefs.edit().putString("release_preferred", v).apply()
 
+    /** Days after which a watched movie or episode is deleted; 0 keeps it. */
+    var cleanMovieDays: Int
+        get() = prefs.getInt("clean_movie_days", 0)
+        set(v) = prefs.edit().putInt("clean_movie_days", v).apply()
+    var cleanEpisodeDays: Int
+        get() = prefs.getInt("clean_episode_days", 0)
+        set(v) = prefs.edit().putInt("clean_episode_days", v).apply()
+
     var releaseNoHdr: Boolean
         get() = prefs.getBoolean("release_no_hdr", false)
         set(v) = prefs.edit().putBoolean("release_no_hdr", v).apply()
