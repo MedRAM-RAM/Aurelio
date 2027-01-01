@@ -27,9 +27,10 @@ class AurelServerTest {
         assertEquals("Sintel own.mkv", film.videos.values.single().name)
         library.requireOwn(film)
         val show = items.first { it.type == "series" }
-        assertTrue(runCatching { library.delete(show) }.exceptionOrNull() is Told)
-        assertTrue(runCatching { library.delete(show, 1, 1) }.exceptionOrNull() is Told)
-        assertTrue(File(volume, "AurelServerMedia/TV/Caminandes (2013)/Season 01/Caminandes S01E01.mkv").exists())
+        // Nothing deletes it on its own, but the user can.
+        assertTrue(runCatching { library.requireOwn(show) }.exceptionOrNull() is Told)
+        library.delete(show, 1, 1)
+        assertTrue(!File(volume, "AurelServerMedia/TV/Caminandes (2013)/Season 01/Caminandes S01E01.mkv").exists())
     }
 
     @Test fun foldersOfItsJellyfinLibrariesAreReadToo() {
@@ -44,7 +45,10 @@ class AurelServerTest {
         val other = AurelServerCore.folders(listOf(volume), own)
         val items = Library({ own }, others = { other }).items(0)
         assertEquals(listOf("Caminandes", "Sintel", "Spring"), items.map { it.name }.sorted())
-        assertTrue(runCatching { Library({ own }, others = { other }).delete(items.first { it.name == "Spring" }) }.exceptionOrNull() is Told)
+        // A folder that holds another film too keeps it.
+        video(volume, "Films/Spring (2019)/Another film.mkv")
+        Library({ own }, others = { other }).delete(items.first { it.name == "Spring" })
+        assertEquals(1, File(volume, "Films/Spring (2019)").listFiles()!!.size)
     }
 
     @Test fun ownFolderIsNotListedTwice() {

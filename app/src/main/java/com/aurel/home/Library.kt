@@ -87,28 +87,44 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
 
     fun find(type: String, id: String, name: String = "", year: Int? = null): LibraryIndex.Item? = LibraryIndex.find(items(), type, id, name, year)
 
-    /** Deletes a movie or a show, or one season or episode of it, with the subtitles beside each video. Returns the bytes freed. */
+    /**
+     * Deletes a movie or a show, or one season or episode of it, with the subtitles beside each video. Returns the
+     * bytes freed. Files of the other server go too: this is only for what the user asked; whatever deletes on its own
+     * checks [requireOwn] first.
+     */
     fun delete(item: LibraryIndex.Item, season: Int? = null, episode: Int? = null): Long {
-        requireOwn(item, season, episode)
-        val d = dirs(); val top = if (item.type == "series") d.shows else d.movies
+        val d = dirs(); val series = item.type == "series"
+        fun norm(f: File) = f.absoluteFile.normalize()
+        val own = norm(if (series) d.shows else d.movies)
+        val tops = others(d).mapNotNull { if (series) it.second else it.first }.map(::norm).toSet() + own
         val folders = listOf(item.folder) + item.more
-        for (f in folders) if (f.parentFile?.absoluteFile?.normalize() != top.absoluteFile.normalize()) throw IOException("Not a library folder: ${f.path}")
+        for (f in folders) if (norm(f).parentFile !in tops) throw IOException("Not a library folder: ${f.path}")
+        val videos = item.videos.filterKeys { k -> season == null || k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode") }.values.distinct()
+        fun size(folder: File) = folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+        fun remove(folder: File): Long {
+            val bytes = size(folder)
+            if (!folder.deleteRecursively()) throw IOException("Could not delete all of ${folder.name}")
+            return bytes
+        }
+        fun removeVideo(f: File): Long {
+            val bytes = f.length(); val stem = f.name.substringBeforeLast('.') + "."
+            if (!f.delete()) throw IOException("Could not delete ${f.name}")
+            f.parentFile?.listFiles { x -> x.isFile && x.name.startsWith(stem) && !MediaNameCore.isVideo(x.name) }?.forEach { it.delete() }
+            return bytes
+        }
         try {
-            if (season == null) {
-                return folders.sumOf { folder ->
-                    val size = folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
-                    if (!folder.deleteRecursively()) throw IOException("Could not delete all of ${folder.name}")
-                    size
-                }
-            }
+            // Aurelio made its own folders, one to a title. In another server's library a folder may hold more than the
+            // title: only its videos go, and the folder only when no other film or episode is left in it.
+            if (season == null && folders.all { norm(it).parentFile == own }) return folders.sumOf(::remove)
+            val largest = videos.maxOfOrNull { it.length() } ?: 0
             var freed = 0L
-            for (f in item.videos.filterKeys { k -> k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode") }.values.distinct()) {
-                val size = f.length(); val stem = f.name.substringBeforeLast('.') + "."
-                if (!f.delete()) throw IOException("Could not delete ${f.name}")
-                freed += size
-                f.parentFile?.listFiles { x -> x.isFile && x.name.startsWith(stem) && !MediaNameCore.isVideo(x.name) }?.forEach { it.delete() }
-                LibraryFiles.pruneParents(f, setOf(top.absoluteFile.normalize()))
+            for (f in videos) {
+                freed += removeVideo(f)
+                LibraryFiles.pruneParents(f, tops)
             }
+            if (season == null) for (folder in folders) if (folder.isDirectory && folder.walkTopDown().none {
+                    it.isFile && MediaNameCore.isVideo(it.name) && it.length() > largest / 10
+                }) freed += remove(folder)
             return freed
         } finally { changed() }
     }
