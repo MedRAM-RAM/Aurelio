@@ -1,6 +1,4 @@
-## What's new in 1.1.42
+## What's new in 1.1.43
 
-- Anime has its own tab in Discover: trending, airing now, most popular and top rated, and search also finds anime by its Japanese name. The Anime Kitsu add-on that brings them is added to your add-ons.
-- Quality settings have an Anime tab with its own choice of releases: every anime team is listed, with any new one your searches turn up. Anime shows follow it.
-- Manual search can be sorted and filtered by quality, size, codec, source, team, site, subtitles, dub, language, HDR and add-on, from what the results hold.
-- Fixed: an anime episode numbered from the first one (such as "1085") could be filed under the wrong episode and then downloaded again.
+- Manual search: choosing Audio or Subtitles now lists the languages found in the results, such as Arabic, English or Hindi, and shows only the releases that have the one you pick.
+- Anime settings are now part of the Shows tab: only the anime teams and sites are chosen apart, and quality, codec and size follow your shows.

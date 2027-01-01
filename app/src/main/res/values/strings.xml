@@ -578,6 +578,9 @@
     <string name="cat_anime_trending">Trending now</string>
     <string name="cat_airing">Airing now</string>
     <string name="cat_rated">Top rated</string>
+    <string name="anime_sources_body">Anime shows take from these teams and sites. Quality, codec and size are as for shows.</string>
+    <string name="anime_sites">Anime sites</string>
+    <string name="filter_of">%1$s: %2$s</string>
     <string name="anime_teams">Anime teams</string>
     <string name="anime_teams_body">Those you take, the first choice on top. Tap another to take it.</string>
     <string name="anime_team_weekly">Weekly episodes, soon after they air</string>
@@ -599,8 +602,7 @@
     <string name="filter_group">Team</string>
     <string name="filter_site">Site</string>
     <string name="filter_subs">Subtitles</string>
-    <string name="filter_audio">Dub</string>
-    <string name="filter_language">Language</string>
+    <string name="filter_audio">Audio</string>
     <string name="filter_hdr">HDR</string>
     <string name="filter_addon">Add-on</string>
     <string name="filter_all">All</string>

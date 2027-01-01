@@ -36,7 +36,9 @@ class ReleaseFilters(private val design: MobileUi, streams: List<JSONObject>, pa
         for (f in Facet.values()) {
             val now = picked[f]
             if (now == null && !ReleaseViewCore.worth(releases, f)) continue
-            chips += design.chip(now?.let { name(f, it) } ?: str(title(f)), on = now != null) {
+            // A language alone would not say whether it is spoken or written.
+            val label = now?.let { if (f == Facet.AUDIO || f == Facet.SUBTITLES) str(R.string.filter_of, str(title(f)), name(f, it)) else name(f, it) }
+            chips += design.chip(label ?: str(title(f)), on = now != null) {
                 val options = ReleaseViewCore.options(releases, picked, f)
                 val labels = listOf(str(R.string.filter_all) to null as String?) + options.map { (v, n) -> name(f, v) to n.toString() }
                 design.choose(str(title(f)), labels, options.indexOfFirst { it.first == now } + 1) { i ->
@@ -58,7 +60,7 @@ class ReleaseFilters(private val design: MobileUi, streams: List<JSONObject>, pa
     private fun title(f: Facet) = when (f) {
         Facet.QUALITY -> R.string.filter_quality; Facet.SIZE -> R.string.filter_size; Facet.CODEC -> R.string.filter_codec; Facet.SOURCE -> R.string.filter_source
         Facet.GROUP -> R.string.filter_group; Facet.SITE -> R.string.filter_site; Facet.SUBTITLES -> R.string.filter_subs; Facet.AUDIO -> R.string.filter_audio
-        Facet.LANGUAGE -> R.string.filter_language; Facet.HDR -> R.string.filter_hdr; Facet.ADDON -> R.string.filter_addon
+        Facet.HDR -> R.string.filter_hdr; Facet.ADDON -> R.string.filter_addon
     }
 
     private fun orderName(o: Order) = str(when (o) {
@@ -71,8 +73,7 @@ class ReleaseFilters(private val design: MobileUi, streams: List<JSONObject>, pa
         Facet.SIZE -> sizeName(value.toInt())
         Facet.CODEC -> when (value) { PickCore.HEVC -> "H.265"; PickCore.AV1 -> "AV1"; PickCore.AVC -> "H.264"; else -> str(R.string.pick_codec_other) }
         Facet.SUBTITLES -> if (value == ReleaseViewCore.MULTI) str(R.string.filter_multi_subs) else language(value)
-        Facet.AUDIO -> str(when (value) { ReleaseViewCore.DUAL -> R.string.filter_dual; ReleaseViewCore.MULTI -> R.string.filter_multi_audio; else -> R.string.filter_dubbed })
-        Facet.LANGUAGE -> language(value)
+        Facet.AUDIO -> when (value) { ReleaseViewCore.DUAL -> str(R.string.filter_dual); ReleaseViewCore.MULTI -> str(R.string.filter_multi_audio); ReleaseViewCore.DUB -> str(R.string.filter_dubbed); else -> language(value) }
         else -> ltr(value)
     }
 

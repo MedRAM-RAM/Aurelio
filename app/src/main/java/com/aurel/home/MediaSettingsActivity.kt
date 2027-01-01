@@ -79,16 +79,16 @@ class MediaSettingsActivity : MobileActivity() {
 
     // --- quality and search ----------------------------------------------------------------------
 
-    /** Movies, shows and anime each have their choice of releases. */
+    /** Movies and shows each have their choice of releases; anime shows only their own teams and sites. */
     private var kind = "movie"
 
     private fun drawQuality() {
-        val kinds = listOf("movie", "series", StremioCore.ANIME)
-        content.addView(design.segmented(listOf(R.string.discover_movies, R.string.discover_shows, R.string.discover_anime).map(::getString), kinds.indexOf(kind)) {
+        val kinds = listOf("movie", "series")
+        content.addView(design.segmented(listOf(R.string.discover_movies, R.string.discover_shows).map(::getString), kinds.indexOf(kind)) {
             kind = kinds[it]; draw()
         }.view, design.lp(top = Space.SM))
-        val anime = kind == StremioCore.ANIME
-        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(if (anime) "series" else kind, anime) }, anime, if (anime) cfg.animeGroups else emptyList()) { cfg.setChoice(kind, it) }
+        val sources = if (kind == "series") PickEditor.AnimeSources(cfg.choice(StremioCore.ANIME)) { cfg.setChoice(StremioCore.ANIME, it) } else null
+        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(kind) }, seen = cfg.animeGroups, animeSources = sources) { cfg.setChoice(kind, it) }
         content.addView(e.view, design.lp())
         content.addView(design.button(getString(R.string.lib_suggest), ButtonKind.Tonal, Icon.Phone) { suggest() }, design.lp(-2, -2, top = Space.LG))
 

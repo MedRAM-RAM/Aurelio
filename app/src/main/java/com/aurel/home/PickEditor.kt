@@ -16,12 +16,17 @@ import kotlin.math.abs
  * Where the user arranges which releases are taken ([PickCore.Choice]): ready-made choices, a ladder of resolutions and
  * one of codecs (first choice on top, brightest), who released it, the size, how long to wait for better, and an example that shows what comes of it.
  * The settings and a title's own page use the same one. Every change is handed to [changed] at once.
+ * In the settings of shows, [animeSources] adds the teams and sites anime takes from.
  */
 class PickEditor(private val design: MobileUi, private val movie: Boolean, private var choice: PickCore.Choice,
                  /** The settings around the choice (words, HDR, language), for the example. */
                  private val rules: () -> SeriesCore.Rules,
                  /** The choice for anime shows: its own teams and sites, with [seen] ones from searches beside the known. */
-                 private val anime: Boolean = false, private val seen: List<String> = emptyList(), private val changed: (PickCore.Choice) -> Unit) {
+                 private val anime: Boolean = false, private val seen: List<String> = emptyList(), private val animeSources: AnimeSources? = null,
+                 private val changed: (PickCore.Choice) -> Unit) {
+    /** The part of the anime choice that is its own, kept apart from the shows' one around it. */
+    class AnimeSources(var choice: PickCore.Choice, val changed: (PickCore.Choice) -> Unit)
+
     private val activity = design.activity
     private val p = design.p
     val view: LinearLayout = design.column()
@@ -69,6 +74,7 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         who.item(design.listRow(Icon.Globe, str(R.string.pick_sites), str(R.string.pick_sites_body), value = names(choice.sites)) {
             nameSheet(R.string.pick_sites, R.string.pick_sites_sheet, R.string.pick_site_add, if (anime) AnimeCore.SITES else PickCore.offeredSites(movie), { choice.sites }, { null }) { change(choice.copy(sites = it)) }
         }.view)
+        animeSources?.let(::animeGroup)
         sizes()
 
         val more = design.group(view, str(R.string.pick_when))
@@ -87,7 +93,20 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         example()
     }
 
-    private fun offeredGroups() = if (anime) (AnimeCore.GROUPS.keys + seen).toList() else PickCore.offeredGroups(movie)
+    private fun offeredGroups() = if (anime) animeTeams() else PickCore.offeredGroups(movie)
+
+    private fun animeTeams() = (AnimeCore.GROUPS.keys + seen).distinctBy(MediaNameCore::plain)
+
+    private fun animeGroup(own: AnimeSources) {
+        fun keep(c: PickCore.Choice) { if (c == own.choice) return; own.choice = c; own.changed(c); draw() }
+        val group = design.group(view, str(R.string.discover_anime), str(R.string.anime_sources_body))
+        group.item(design.listRow(Icon.Star, str(R.string.anime_teams), value = names(own.choice.groups, 1)) {
+            nameSheet(R.string.anime_teams, R.string.anime_teams_body, R.string.pick_group_add, animeTeams(), { own.choice.groups }, ::teamBody) { keep(own.choice.copy(groups = it)) }
+        }.view)
+        group.item(design.listRow(Icon.Globe, str(R.string.anime_sites), value = names(own.choice.sites)) {
+            nameSheet(R.string.anime_sites, R.string.pick_sites_sheet, R.string.pick_site_add, AnimeCore.SITES, { own.choice.sites }, { null }) { keep(own.choice.copy(sites = it)) }
+        }.view)
+    }
 
     private fun teamBody(team: String) = str(when (AnimeCore.GROUPS[team]) {
         AnimeCore.Kind.SIMULCAST -> R.string.anime_team_weekly; AnimeCore.Kind.MULTI_SUB -> R.string.anime_team_subs; AnimeCore.Kind.SMALL -> R.string.anime_team_small
@@ -143,8 +162,8 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
 
     // --- groups and sites ----------------------------------------------------------------------------
 
-    /** The first two, and how many more. */
-    private fun names(list: List<String>) = if (list.isEmpty()) str(R.string.pick_none) else list.take(2).joinToString("\u060C ".takeIf { design.rtl } ?: ", ") + if (list.size > 2) " +${list.size - 2}" else ""
+    /** The first [most], and how many more. */
+    private fun names(list: List<String>, most: Int = 2) = if (list.isEmpty()) str(R.string.pick_none) else list.take(most).joinToString("\u060C ".takeIf { design.rtl } ?: ", ") + if (list.size > most) " +${list.size - most}" else ""
 
     private fun nameSheet(title: Int, body: Int, add: Int, offered: List<String>, now: () -> List<String>, about: (String) -> String?, set: (List<String>) -> Unit) {
         val s = design.sheet(str(title), str(body))

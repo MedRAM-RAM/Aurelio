@@ -1,3 +1,8 @@
+# Aurelio 1.1.43 | Android 9+ · ARM64
+
+- Manual search: choosing Audio or Subtitles now lists the languages found in the results, such as Arabic, English or Hindi, and shows only the releases that have the one you pick.
+- Anime settings are now part of the Shows tab: only the anime teams and sites are chosen apart, and quality, codec and size follow your shows.
+
 # Aurelio 1.1.42 | Android 9+ · ARM64
 
 - Anime has its own tab in Discover: trending, airing now, most popular and top rated, and search also finds anime by its Japanese name. The Anime Kitsu add-on that brings them is added to your add-ons.
