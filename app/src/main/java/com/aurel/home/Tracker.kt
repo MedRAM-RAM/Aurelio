@@ -47,7 +47,7 @@ abstract class Tracker(
 
     /** What a backup needs to monitor the same titles on another phone. */
     fun backup(): JSONObject = JSONObject()
-        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "packLast", "packSkip", "whole", "ahead", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush") }))
+        .put("titles", JSONArray(titles().map { t -> JSONObject(t.toString()).drop("checkedAt", "packNext", "packHold", "packLast", "packSkip", "whole", "ahead", "next", "tries", "last", "lastAt", "since", "up", "why", "holdAt", "holdUntil", "holdFor", "rush", "sw") }))
         .put("lists", JSONArray(store.peek().objects("lists").map { JSONObject(it.toString()).put("syncedAt", 0) }))
         .put("blocklist", store.peek().optJSONArray("blocklist") ?: JSONArray())
 
@@ -111,7 +111,9 @@ abstract class Tracker(
             edit { r -> r.find(id)?.let { it.put("checkedAt", now - checkDelay(it, now) + 5 * 60_000L) } }
         }
         runCatching { syncLists(now) }.onFailure { e -> log("List sync failed: ${e.message}") }
-        if (engine.holdReason == null) search(now)
+        runCatching { settle() }.onFailure { e -> log("Could not look at what was watched: ${e.message}") }
+        // Nothing is fetched before Trakt was asked what was watched already.
+        if (engine.holdReason == null && engine.watchedKnown()) search(now)
     }
 
     /** How long a title's details stay good before they are read again. */
@@ -124,6 +126,14 @@ abstract class Tracker(
     protected abstract fun retry(t: JSONObject, req: JSONObject)
     /** A title of a followed list or an import: [monitor] is the choice made there. */
     protected abstract fun addFrom(m: StremioCore.MetaPreview, monitor: String)
+    /** What was watched is not looked for any more ([Seen.settle]). */
+    abstract fun settle()
+    /** The user asks for [id] although it was watched: a movie is fetched again. */
+    fun askedFor(id: String) {
+        if (type != "movie" || !engine.seen.movie(id)) return
+        edit { root -> root.find(id)?.put("monitored", true)?.put("again", true)?.remove("sw") }
+        kick = true
+    }
     /** Fields of a title that only this kind has. */
     protected open fun change(t: JSONObject, b: JSONObject) {}
 
@@ -252,7 +262,11 @@ abstract class Tracker(
 
     fun set(id: String, b: JSONObject): Boolean = edit { root ->
         val t = root.find(id) ?: return@edit false
-        if (b.has("monitored")) t.put("monitored", b.getBoolean("monitored"))
+        if (b.has("monitored")) {
+            val on = b.getBoolean("monitored")
+            t.put("monitored", on).remove("sw")
+            if (type == "movie") { if (on && engine.seen.movie(id)) t.put("again", true) else if (!on) t.remove("again") }
+        }
         // The title's own choice of releases; null follows the settings again.
         if (b.has("pick")) {
             t.drop("override", "pick")
@@ -312,6 +326,8 @@ abstract class Tracker(
             post && seg == listOf("add") -> r.json().let { b ->
                 val id = b.optString("id")
                 add(id, b.optString("name"), b.optInt("year", 0).takeIf { it > 0 }, b.text("poster"), b.optString("monitor"))
+                // Also one that was here already and had stopped being followed.
+                if (b.optString("monitor") != SeriesCore.Monitor.NONE.key) set(id, JSONObject().put("monitored", true))
                 Response.json(itemJson(id))
             }
             post && seg == listOf("set") -> r.json().let { b -> answer(b.optString("id"), set(b.optString("id"), b)) }

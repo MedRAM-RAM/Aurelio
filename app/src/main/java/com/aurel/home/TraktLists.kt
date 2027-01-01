@@ -28,7 +28,8 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private fun fetch(path: String, movie: Boolean) = TraktListsCore.items(JSONArray(trakt.get(path)), movie)
+    /** [paged]: the whole of the user's own list; the others are as long as their limit says. */
+    private fun fetch(path: String, movie: Boolean, paged: Boolean = false) = TraktListsCore.items(if (paged) trakt.all(path) else JSONArray(trakt.get(path)), movie)
 
     /** The titles of a list as Trakt gives them, before the filters. */
     private fun fetch(l: JSONObject): List<TraktListsCore.Item> {
@@ -36,10 +37,10 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
         val kind = l.optString("kind", "both")
         val limit = l.optInt("limit", 20).coerceIn(1, 100)
         val ext = "extended=full"
-        fun both(path: (String) -> String) =
-            (if (kind != "shows") fetch(path("movies"), true) else emptyList()) + (if (kind != "movies") fetch(path("shows"), false) else emptyList())
+        fun both(paged: Boolean = false, path: (String) -> String) =
+            (if (kind != "shows") fetch(path("movies"), true, paged) else emptyList()) + (if (kind != "movies") fetch(path("shows"), false, paged) else emptyList())
         return when (source) {
-            "watchlist" -> both { "/sync/watchlist/$it?$ext" }
+            "watchlist" -> both(paged = true) { "/sync/watchlist/$it?$ext" }
             "personal", "liked", "url" -> {
                 var user = l.optString("list_user").ifEmpty { "me" }
                 var slug = l.optString("list_slug")
@@ -48,7 +49,7 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
                     user = u; slug = s
                 }
                 if (slug.isEmpty()) throw Exception(engine.tr(R.string.trakt_choose_list))
-                both { "/users/${enc(user)}/lists/${enc(slug)}/items/$it?$ext" }
+                both(paged = true) { "/users/${enc(user)}/lists/${enc(slug)}/items/$it?$ext" }
             }
             "recommendations" -> both { "/recommendations/$it?limit=$limit&$ext" }
             "boxoffice" -> fetch("/movies/boxoffice?$ext", true)
@@ -59,7 +60,7 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
 
     /** The user's own lists: (name, slug). */
     fun mine(): List<Pair<String, String>> {
-        val a = JSONArray(trakt.get("/users/me/lists"))
+        val a = trakt.all("/users/me/lists")
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("name") to it.optJSONObject("ids")?.optString("slug").orEmpty() }
     }
 
@@ -114,7 +115,7 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
             val added = state.optJSONObject("added") ?: JSONObject()
             val current = fetch(l).distinctBy { it.imdb }
             val watched = if (l.optBoolean("skip_watched", true))
-                runCatching { TraktSyncCore.watched(JSONArray(trakt.get("/sync/watched/movies")), JSONArray()) }.getOrDefault(emptySet()) else emptySet()
+                runCatching { TraktSyncCore.watched(trakt.all("/sync/watched/movies"), JSONArray()) }.getOrDefault(emptySet()) + engine.seen.keys() else emptySet()
             var count = 0; var failed = 0
             for (item in current) {
                 if (item.imdb in seen) continue
@@ -130,6 +131,8 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
                     val monitor = if (!item.movie) l.optString("monitor", "all") else if (l.optBoolean("monitored", true)) "all" else SeriesCore.Monitor.NONE.key
                     l.optString("profile").takeIf { it.isNotEmpty() }?.let { cfg.setProfile(item.imdb, it) }
                     tracker.add(item.imdb, item.title, item.year.takeIf { it > 0 }, LibraryIndex.poster(item.imdb), monitor)
+                    // A list that takes watched titles too wants them, watched or not.
+                    if (!l.optBoolean("skip_watched", true) && monitor != SeriesCore.Monitor.NONE.key) tracker.askedFor(item.imdb)
                     added.put(item.imdb, JSONObject().put("type", type).put("title", label))
                     seen += item.imdb; report += "+ $label"; count++
                 }.onFailure { report += "! $label: ${engine.say(it)}"; failed++ }
@@ -143,7 +146,7 @@ class TraktLists(private val engine: MediaEngine, private val cfg: Config) {
                 if (preview) continue
                 runCatching {
                     // On its own it deletes only Aurelio's own files, never the other server's.
-                    if (onRemove == "delete_files") engine.library.find(type, imdb)?.let { engine.library.requireOwn(it); engine.deleteFromLibrary(type, imdb, null, null) }
+                    if (onRemove == "delete_files") engine.library.find(type, imdb)?.let { engine.library.requireOwn(it); engine.deleteFromLibrary(type, imdb, null, null, "list") }
                     if (onRemove == "unmonitor") engine.tracker(type).set(imdb, JSONObject().put("monitored", false)) else engine.tracker(type).remove(imdb)
                     added.remove(imdb); seen.remove(imdb); removed++
                 }.onFailure { report += "! ${a.optString("title")}: ${engine.say(it)}"; failed++ }

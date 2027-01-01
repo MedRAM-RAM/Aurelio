@@ -21,6 +21,8 @@ object LibraryCore {
         /** Of a movie: its first showing, the day it can be had at home, and whether that has come. */
         val cinema: Long = 0, val home: Long = 0, val out: Boolean = true,
         val rating: String = "", val runtime: String = "", val genres: List<String> = emptyList(),
+        /** 2: watched, all that has aired; 1: begun; 0: not. */
+        val seen: Int = 0,
     ) {
         val movie get() = type == "movie"
         val waiting get() = if (movie) active && !here && !out else active && next > 0
@@ -111,7 +113,7 @@ object LibraryCore {
             o.optBoolean("here"), o.optBoolean("tracked"), o.optBoolean("tracked") && o.optBoolean("monitored", true),
             o.optString("status"), c.optInt("have"), c.optInt("total"), c.optInt("missing"), c.optInt("downloading"),
             c.optLong("next"), c.text("nextPart"), c.text("nextTitle"), o.optBoolean("ended"),
-            o.optLong("cinema"), o.optLong("home"), o.optBoolean("out", true), o.optString("rating"), o.optString("runtime"), o.strings("genres"))
+            o.optLong("cinema"), o.optLong("home"), o.optBoolean("out", true), o.optString("rating"), o.optString("runtime"), o.strings("genres"), o.optInt("seen"))
     }
 
     /** The two trackers' lists and what is on the disk as one: a title that is in both is there once. */

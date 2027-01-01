@@ -91,6 +91,8 @@ class Trakt(private val cfg: Config) {
     // --- calls -------------------------------------------------------------------------------
 
     fun get(path: String): String = call("GET", path, null)
+    /** The whole of a list, page by page ([TraktCore.pages]). */
+    fun all(path: String, limit: Int = 250): org.json.JSONArray = TraktCore.pages(path, limit, ::get)
     fun post(path: String, json: String): String = call("POST", path, json, auth = true)
 
     private fun call(method: String, path: String, json: String?, auth: Boolean = connected): String {

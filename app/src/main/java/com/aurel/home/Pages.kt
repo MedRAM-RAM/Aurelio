@@ -255,6 +255,7 @@ open class MobileActivity : Activity() {
             if (from != null && from != t) design.arrive(from, t, slide = again)
         }
         onResumeUnlocked()
+        if (mainTab != null) design.showUnread(NoticeCore.unread(Notices.all(this)) > 0)
         design.underTitle?.let { slot -> (updates ?: UpdateUi(this, design).also { updates = it }).showIn(slot) }
     }
 

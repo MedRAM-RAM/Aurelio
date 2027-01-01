@@ -1509,4 +1509,86 @@
         <item>الحلقة الأولى فقط</item>
         <item>لا شيء</item>
     </string-array>
+    <string name="mark_followed">متابَع</string>
+    <string name="mark_begun">شوهد جزء منه</string>
+    <string name="watched_body">تُحفظ للعنوان حتى لو لم يكن في المكتبة</string>
+    <string name="series_all_watched">شوهدت كل الحلقات المعروضة</string>
+    <string name="ep_follow_n">متابعة الحلقة %1$d</string>
+    <string name="ep_unfollow_n">إلغاء متابعة الحلقة %1$d</string>
+    <string name="move_title">النقل إلى المجلد الرئيسي</string>
+    <string name="move_body">الأفلام والمسلسلات الموجودة في مجلدات خادم آخر، تُنقل إلى مجلدات Aurelio</string>
+    <string name="move_one_body">موجود في مجلد خادم آخر</string>
+    <string name="move_all">نقل الكل: %1$d (%2$s)</string>
+    <string name="move_ask">نقل %1$s؟</string>
+    <string name="move_do">نقل</string>
+    <string name="move_warning">تنتقل الملفات إلى مجلدي الأفلام والمسلسلات في Aurelio. لن يجدها الخادم الآخر بعدها وقد يعيد تنزيلها، فأوقف متابعتها هناك. وبعد النقل يشملها حذف ما شوهد.</string>
+    <string name="move_progress">جاري النقل %1$d من %2$d: %3$s</string>
+    <string name="move_done">نُقل الكل</string>
+    <string name="move_none">لا يوجد شيء في مجلدات أخرى</string>
+    <string name="move_running">هناك نقل جارٍ بالفعل</string>
+    <string name="move_left">%1$s: بعض الملفات موجودة في المجلد الرئيسي فبقيت مكانها</string>
+    <string name="watches_title">المشاهَد والمحذوف</string>
+    <string name="watches_body">ما شوهد، وكم بقي له قبل الحذف، وما حُذف</string>
+    <string name="watches_watched">المشاهَد</string>
+    <string name="watches_deleted">المحذوف</string>
+    <string name="watches_off">الملفات المشاهَدة لا تُحذف</string>
+    <string name="watches_off_body">حذف ما شوهد متوقف، فلا يوجد وقت متبقٍّ لأي ملف.</string>
+    <string name="watches_none">لم يُشاهد شيء بعد</string>
+    <string name="watches_none_body">ما تشاهده هنا أو على Trakt يظهر في هذه القائمة.</string>
+    <string name="watches_here">في المكتبة</string>
+    <string name="watches_past">شوهد سابقًا</string>
+    <string name="watches_past_body">ليس في المكتبة، ولن يُعاد تنزيله</string>
+    <string name="watches_on">شوهد %1$s</string>
+    <string name="watches_due">عند الفحص القادم</string>
+    <string name="keep_off">يبقى: الحذف متوقف</string>
+    <string name="keep_part_way">يبقى: متوقف في منتصفه</string>
+    <string name="keep_favorite">يبقى: في المفضلة</string>
+    <string name="keep_newer">يبقى: ملف أحدث من الذي شوهد</string>
+    <string name="keep_shared">يبقى: الملف يضم حلقة لم تُشاهد</string>
+    <string name="keep_other_server">يبقى: في مجلد خادم آخر</string>
+    <string name="deleted_none">لم يُحذف شيء بعد</string>
+    <string name="deleted_none_body">ما يُحذف من الآن يُسجَّل هنا.</string>
+    <string name="deleted_you">حذفته أنت</string>
+    <string name="deleted_watched">حُذف بعد المشاهدة</string>
+    <string name="deleted_list">أزالته قائمة Trakt</string>
+    <plurals name="move_titles">
+        <item quantity="zero">%1$d عنوان</item>
+        <item quantity="one">عنوانًا واحدًا</item>
+        <item quantity="two">عنوانين</item>
+        <item quantity="few">%1$d عناوين</item>
+        <item quantity="many">%1$d عنوانًا</item>
+        <item quantity="other">%1$d عنوان</item>
+    </plurals>
+    <plurals name="notice_moved">
+        <item quantity="zero">نُقل %1$d عنوان إلى المجلد الرئيسي</item>
+        <item quantity="one">نُقل عنوان واحد إلى المجلد الرئيسي</item>
+        <item quantity="two">نُقل عنوانان إلى المجلد الرئيسي</item>
+        <item quantity="few">نُقلت %1$d عناوين إلى المجلد الرئيسي</item>
+        <item quantity="many">نُقل %1$d عنوانًا إلى المجلد الرئيسي</item>
+        <item quantity="other">نُقل %1$d عنوان إلى المجلد الرئيسي</item>
+    </plurals>
+    <plurals name="watches_days">
+        <item quantity="zero">باقي %1$d يوم</item>
+        <item quantity="one">باقي يوم واحد</item>
+        <item quantity="two">باقي يومان</item>
+        <item quantity="few">باقي %1$d أيام</item>
+        <item quantity="many">باقي %1$d يومًا</item>
+        <item quantity="other">باقي %1$d يوم</item>
+    </plurals>
+    <plurals name="watches_hours">
+        <item quantity="zero">باقي %1$d ساعة</item>
+        <item quantity="one">باقي ساعة واحدة</item>
+        <item quantity="two">باقي ساعتان</item>
+        <item quantity="few">باقي %1$d ساعات</item>
+        <item quantity="many">باقي %1$d ساعة</item>
+        <item quantity="other">باقي %1$d ساعة</item>
+    </plurals>
+    <plurals name="deleted_n">
+        <item quantity="zero">%1$d عملية حذف</item>
+        <item quantity="one">عملية حذف واحدة</item>
+        <item quantity="two">عمليتا حذف</item>
+        <item quantity="few">%1$d عمليات حذف</item>
+        <item quantity="many">%1$d عملية حذف</item>
+        <item quantity="other">%1$d عملية حذف</item>
+    </plurals>
 </resources>

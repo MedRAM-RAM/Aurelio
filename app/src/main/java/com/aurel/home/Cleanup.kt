@@ -28,7 +28,14 @@ class Cleanup(private val engine: MediaEngine, private val cfg: Config, private 
     /** Deletes what is due; returns the names of what went. */
     @Synchronized fun run(): List<String> = delete(due(cfg.cleanMovieDays, cfg.cleanEpisodeDays, System.currentTimeMillis(), ahead(SeriesCore.DAY)))
 
+    /** Everything watched that is here, and when it goes. */
+    fun schedule(): List<CleanupCore.Fate> =
+        CleanupCore.fates(engine.library.items(0), accounts.allWatch(), cfg.cleanMovieDays, cfg.cleanEpisodeDays, ahead(SeriesCore.DAY)).map { f ->
+            if (runCatching { engine.library.requireOwn(f.item, f.season, f.episode) }.isSuccess) f else f.copy(at = null, keep = CleanupCore.Keep.OTHER_SERVER)
+        }
+
     private fun delete(due: List<CleanupCore.Doomed>): List<String> {
+        engine.harvest()
         // Nothing of it is to be fetched again, by its tracker or by a followed list: all are let go of before the first file goes.
         for (d in due) {
             val id = d.item.imdb ?: continue
@@ -38,7 +45,7 @@ class Cleanup(private val engine: MediaEngine, private val cfg: Config, private 
         return due.distinctBy { it.file }.mapNotNull { d ->
             val name = d.item.name + (d.season?.let { " S%02dE%02d".format(it, d.episode) } ?: "")
             runCatching { engine.library.delete(d.item, d.season, d.episode) }
-                .onSuccess { engine.organizer.log.add("Deleted watched $name (${DownloadsCore.sizeText(it)})") }
+                .onSuccess { engine.logDeleted(d.item, d.season, d.episode, it, "watched"); engine.organizer.log.add("Deleted watched $name (${DownloadsCore.sizeText(it)})") }
                 .onFailure { engine.organizer.log.add("Could not delete watched $name: ${it.message}") }
                 .map { name }.getOrNull()
         }

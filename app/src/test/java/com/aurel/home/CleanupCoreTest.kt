@@ -61,4 +61,13 @@ class CleanupCoreTest {
         assertTrue("a favourite", ahead(5, mapOf(episode(1) to seen(2)), mapOf(episode(1) to Watch(favorite = true))).isEmpty())
         assertTrue("somebody is half way", ahead(5, mapOf(episode(1) to seen(2)), mapOf(episode(1) to Watch(positionTicks = 9))).isEmpty())
     }
+
+    @Test fun saysWhenAFileGoesOrWhyItStays() {
+        fun fate(vararg watches: Map<String, Watch>, movieDays: Int = 7) =
+            CleanupCore.fates(listOf(film), watches.toList(), movieDays, 0) { now - 100 * day }.singleOrNull()
+        assertEquals(now + 4 * day, fate(mapOf(filmId to seen(3)))!!.at)
+        assertEquals(CleanupCore.Keep.OFF, fate(mapOf(filmId to seen(3)), movieDays = 0)!!.keep)
+        assertEquals(CleanupCore.Keep.FAVORITE, fate(mapOf(filmId to seen(3).copy(favorite = true)))!!.keep)
+        assertEquals(null, fate(emptyMap()))
+    }
 }

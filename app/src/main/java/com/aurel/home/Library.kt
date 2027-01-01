@@ -56,6 +56,49 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
         if (folders.any { it.absoluteFile.normalize().parentFile !in own }) throw Told(R.string.err_aurel_server_files)
     }
 
+    /** Whether files of [item] lie in another server's folders. */
+    fun elsewhere(item: LibraryIndex.Item): Boolean = runCatching { requireOwn(item) }.isFailure
+
+    /**
+     * Brings what another server holds of [item] into Aurelio's own folder of its kind. Nothing that is there already is
+     * written over, and a folder that holds another title too keeps it. Returns how many of its videos stayed behind.
+     */
+    fun moveToOwn(item: LibraryIndex.Item): Int {
+        val d = dirs()
+        fun norm(f: File) = f.absoluteFile.normalize()
+        val own = norm(if (item.type == "series") d.shows else d.movies)
+        val folders = (listOf(item.folder) + item.more).map(::norm)
+        val videos = item.videos.values.map(::norm).toSet()
+        // Its folder here, when it has one already: the parts come together.
+        val home = folders.firstOrNull { it.parentFile == own }
+        var left = 0
+        try {
+            for (folder in folders.filter { it.parentFile != own }) {
+                val target = home ?: File(own, folder.name)
+                val mine = videos.filter { it.startsWith(folder) }.toSet()
+                val largest = mine.maxOfOrNull { it.length() } ?: continue
+                val files = folder.walkTopDown().filter { it.isFile }.toList()
+                val shared = files.any { MediaNameCore.isVideo(it.name) && it !in mine && it.length() > largest / 10 }
+                val take = if (!shared) files else {
+                    val stems = mine.map { it.parentFile to it.name.substringBeforeLast('.') + "." }
+                    files.filter { f -> f in mine || !MediaNameCore.isVideo(f.name) && stems.any { (dir, stem) -> f.parentFile == dir && f.name.startsWith(stem) } }
+                }
+                for (f in take) {
+                    val dest = File(target, f.relativeTo(folder).path)
+                    if (dest.exists()) { if (f in mine) left++; continue }
+                    dest.parentFile!!.mkdirs()
+                    // Across storages it is copied, checked and only then taken away.
+                    if (!f.renameTo(dest)) {
+                        LibraryFiles.copy(f, dest)
+                        if (!f.delete()) { dest.delete(); throw IOException("Could not move ${f.name}") }
+                    }
+                }
+                for (dir in folder.walkBottomUp().filter { it.isDirectory }.toList()) if (dir.list()?.isEmpty() == true) dir.delete()
+            }
+        } finally { changed() }
+        return left
+    }
+
     private fun named(items: List<LibraryIndex.Item>): List<LibraryIndex.Item> {
         val store = found ?: return items
         val known = store.peek()

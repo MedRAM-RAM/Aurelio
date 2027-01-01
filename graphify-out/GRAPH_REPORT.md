@@ -1,18 +1,18 @@
 # Graph Report - aurelio  (2027-01-01)
 
 ## Corpus Check
-- 524 files · ~757,057 words
+- 528 files · ~762,608 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 139 file(s) not represented in the graph (top: .csv 73, .upstream 28, .xml 14)
-- WARNING: 139 of 671 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 139 of 675 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 8050 nodes · 15299 edges · 461 communities (362 shown, 99 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 751 edges (avg confidence: 0.87)
+- 8148 nodes · 15651 edges · 469 communities (367 shown, 102 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 834 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3bebbc93`
+- Built from commit: `d7f77c2b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,7 +30,7 @@
 - SeriesCore
 - Tracker
 - MediaSettingsActivity
-- Pages.kt
+- SizeBar
 - Downloader.kt
 - MobileUi.kt
 - test_data_contracts.py
@@ -38,7 +38,7 @@
 - Trakt
 - Decorative filler
 - room.mjs
-- os
+- analyze.py
 - skills/ui-ux-pro-max/scripts/validate_data.py
 - ServerAccounts
 - Choice
@@ -53,7 +53,7 @@
 - MediaUi.kt
 - jsonarray
 - MediaEngine.kt
-- MediaNameCore.kt
+- .wrap
 - Request
 - TraktLists
 - StremioCore
@@ -66,7 +66,7 @@
 - TraktCore
 - animate.md
 - CHANGELOG.md
-- new-work.md
+- new-work-world.md
 - live.md
 - detect.js
 - AddonPool.kt
@@ -89,7 +89,7 @@
 - OrganizerCore
 - _jutsu/ui-ux-pro-max/scripts/design_system.py
 - DownloadHub
-- Status
+- Fresh.kt
 - ParallelDownloaderTest
 - Request permissions
 - Pipeline
@@ -107,7 +107,7 @@
 - ServerTest
 - android-intent-security/SKILL.md
 - Responsive Design
-- impeccable/SKILL.md
+- Extract Flow
 - Hooks
 - Scene Setup Reference
 - Paint - The Master Painter
@@ -118,7 +118,7 @@
 - SwiftUI Gestures deep-dive
 - DesignSystemGenerator
 - DiscoverUi
-- FeedbackCore
+- Usage.kt
 - MediaNotices
 - Updater.kt
 - VideoProvider
@@ -149,10 +149,10 @@
 - Using Robolectric Correctly — Android On The JVM, Without The Footguns
 - test_core_data_quality.py
 - AddonsActivity
-- .parse
+- impeccable/SKILL.md
 - .start
 - PickEditor
-- NotificationsActivity
+- Trakt
 - Test
 - Operate mode depth (and Read notes)
 - _tokens
@@ -172,7 +172,7 @@
 - UI/UX Pro Max - Design Intelligence
 - MediaFolders
 - .sizeText
-- MainActivity.kt
+- locale
 - Pipeline
 - Canvas Generative
 - GSAP Timeline
@@ -182,7 +182,7 @@
 - skills/ui-ux-pro-max/scripts/search.py
 - .schedule
 - DiscoverCore
-- Tone
+- MobileUi
 - DownloaderTest.kt
 - edge-to-edge/SKILL.md
 - New visual work
@@ -190,13 +190,13 @@
 - enable-app-optimization.md
 - unslop-anything/SKILL.md
 - attributes
-- AppLock.kt
-- Collections
+- CatalogCore.kt
+- Seen
 - DiscoverCoreTest
 - Era
 - .read
 - StreamCore
-- Usage.kt
+- editProfile
 - Generate Report
 - audit.native.md
 - Gestures in Compose
@@ -209,6 +209,7 @@
 - Cleanup
 - DiscoverShelvesTest
 - DownloadGuard
+- MediaNameCore.kt
 - MediaDirs
 - ServerWidget.kt
 - risk_analysis_guide.md
@@ -226,8 +227,8 @@
 - MediaText.kt
 - HttpDownload
 - MediaHost
-- Library
-- ReleaseFilters
+- WatchesActivity
+- Order
 - Watch
 - LibraryAddonTest
 - Configuring JUnit4 on Android — The Right Runner, Registry, and Matrix
@@ -261,10 +262,10 @@
 - TestDomainDetection
 - RtlFilterTest
 - test_text_layout_resilience.py
-- Config
+- PairDesk
 - .of
 - build
-- AddonPoolTest
+- Scrobbler.kt
 - compose-component-design/SKILL.md
 - critique.md
 - Simplify the Design
@@ -279,9 +280,10 @@
 - multiplatform-boundaries.md
 - body
 - NotesAsset
+- convert_pb_to_json.py
 - Look
 - Facet
-- ActivityLifecycleCallbacks
+- r8-analyzer/SKILL.md
 - clarify.md
 - Nielsen's 10 Heuristics
 - quieter.md
@@ -299,7 +301,7 @@
 - The Unprompted Manifesto & Banned Patterns
 - Device.kt
 - .textIsReadableOnEveryLook
-- ThermalCore
+- TextWatcher
 - ParserCorpusTest
 - Notes for Claude Code (Aurelio, formerly YtsTor)
 - strongskipping.md
@@ -344,13 +346,13 @@
 - Shade
 - Action
 - Domain 1: Material 3 Expressive
-- temporaryfolder
+- SeenCoreTest
 - Android Debugging
 - Compose: animations
 - Android platform
 - colorize.md
 - Persona-Based Design Testing
-- Extract Flow
+- FULL_BUILD_CONFIG_ANALYZER.md
 - Init flow
 - RadialGradientBlobs
 - Impeccable, inside bunshin
@@ -387,9 +389,9 @@
 - test_skill_script_paths.py
 - Styles
 - containsNestedTag
-- Verdict
-- .releaseNamedFolderIsIdentifiedAndKeepsItsId
-- JNI boundary security logic and decisions
+- Status
+- .accounts
+- REPORT_FORMAT.md
 - Gradle Build Performance
 - /impeccable doctor
 - effects-and-threading.md
@@ -409,8 +411,8 @@
 - Claude Code skills (YtsTor)
 - contact_links
 - Aurelio
-- YtsTor: Android standards
-- Compose modifier and layout style
+- Section
+- Why
 - Compose state authoring
 - Compose state hoisting
 - Third-Party Notices
@@ -425,7 +427,7 @@
 - Reveals
 - Setup and configuration
 - Build configuration DSL comparison
-- _stack_row_filter
+- _normalize
 - TestBm25CoreBehavior
 - TestStackFlagWithDesignSystem
 - PersistTokenTest
@@ -442,7 +444,7 @@
 - Android CLI
 - TestPersistence
 - TestImeGuidance
-- TestMapProductTypes
+- test_map_product_types.py
 - TestFixtureValidation
 - Contributing
 - Third-party components
@@ -466,52 +468,59 @@
 - SIGNING.md
 - RELEASE_NOTES.md
 - dev.sh script
-- stop
+- Domain 2: AGSL Shaders (Android 13+)
+- Move
+- Code and configuration patterns
+- Compose slot API pattern
+- Adaptation Strategies
+- TraktFeeds
+- Compose state and effects
+- TestDiagnosticsContracts
 
 ## God Nodes (most connected - your core abstractions)
 1. `Icon` - 121 edges
-2. `MobileUi` - 101 edges
+2. `MobileUi` - 105 edges
 3. `StremioCore` - 93 edges
 4. `Config` - 69 edges
-5. `Tracker` - 61 edges
-6. `DownloadsActivity` - 49 edges
-7. `DownloadsCore` - 49 edges
-8. `LibraryIndex` - 49 edges
+5. `Tracker` - 63 edges
+6. `LibraryIndex` - 54 edges
+7. `DownloadsActivity` - 49 edges
+8. `DownloadsCore` - 49 edges
 9. `MediaSettingsActivity` - 44 edges
-10. `PickCore` - 41 edges
+10. `Choice` - 41 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Procedure` --references--> `State`  [INFERRED]
-  .claude/skills/compose-animations/SKILL.md → app/src/main/java/com/aurel/home/DownloadsCore.kt
-- `B. Extract repeated state reads into local variables` --references--> `State`  [INFERRED]
-  .claude/skills/jetpack-compose-performance/references/state-and-stability.md → app/src/main/java/com/aurel/home/DownloadsCore.kt
-- `Require explicit calculation keys on `remember`` --references--> `State`  [INFERRED]
-  .claude/skills/jetpack-compose-performance/references/state-and-stability.md → app/src/main/java/com/aurel/home/DownloadsCore.kt
-- `1. State, snapshots, and stability ([references/state-and-stability.md](references/state-and-stability.md))` --references--> `State`  [INFERRED]
-  .claude/skills/jetpack-compose-performance/SKILL.md → app/src/main/java/com/aurel/home/DownloadsCore.kt
-- ``derivedStateOf` for Derived Values` --references--> `State`  [INFERRED]
-  .claude/skills/_jutsu/compose-motion/references/recomposition-and-anim.md → app/src/main/java/com/aurel/home/DownloadsCore.kt
+- `2. Keyboard, focus & landmarks (`A-02`, `A-03`, `A-04`)` --references--> `Tab`  [INFERRED]
+  .claude/skills/unprompted-a11y/SKILL.md → app/src/main/java/com/aurel/home/Pages.kt
+- `Controls` --references--> `Toggle`  [INFERRED]
+  .claude/skills/unslop-anything/reference/ios.md → app/src/main/java/com/aurel/home/UiWidgets.kt
+- `Releases` --references--> `UpdateUi`  [INFERRED]
+  CLAUDE.md → app/src/main/java/com/aurel/home/UpdateUi.kt
+- `Primitive arrays` --references--> `Release`  [INFERRED]
+  .claude/skills/android-jni-security/references/android/ndk/guides/jni-tips.md → app/src/main/java/com/aurel/home/ReleaseViewCore.kt
+- `Region calls` --references--> `Release`  [INFERRED]
+  .claude/skills/android-jni-security/references/android/ndk/guides/jni-tips.md → app/src/main/java/com/aurel/home/ReleaseViewCore.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (461 total, 99 thin omitted)
+## Communities (469 total, 102 thin omitted)
 
 ### Community 0 - "UiMotion.kt"
 Cohesion: 0.03
-Nodes (15): Architecture, IconDrawable, IconView, buildDial(), OnPreDrawListener, ArcRing, FlowBar, SpeedLine (+7 more)
+Nodes (22): Architecture, IconDrawable, Sample, OnPreDrawListener, Tab, DISCOVER, DOWNLOADS, HOME (+14 more)
 
 ### Community 1 - "MobileUi"
-Cohesion: 0.09
-Nodes (17): LookPicker, pickTitle(), plusOn(), poster(), posterCard(), posterLine(), posterRowWait(), titleLine() (+9 more)
+Cohesion: 0.12
+Nodes (11): LookPicker, pickTitle(), plusOn(), poster(), posterCard(), posterLine(), titleLine(), FrameLayout (+3 more)
 
 ### Community 2 - "Icon"
 Cohesion: 0.02
 Nodes (91): Icon, Apps, Battery, Bell, Bolt, Bookmark, Calendar, Camera (+83 more)
 
 ### Community 3 - "sys"
-Cohesion: 0.05
-Nodes (12): _check_file(), main(), _read_rows(), TestDiagnosticsContracts, TestReasoningMatch, _node_available(), read_rows(), build() (+4 more)
+Cohesion: 0.06
+Nodes (10): _check_file(), main(), _read_rows(), TestReasoningMatch, _node_available(), build(), fetch(), find_license() (+2 more)
 
 ### Community 4 - "LockActivity.kt"
 Cohesion: 0.05
@@ -530,63 +539,47 @@ Cohesion: 0.05
 Nodes (22): _attr(), _css_color(), _css_font(), format_preview_html(), _format_ratio(), _google_fonts_href(), _is_dark(), preview_destination() (+14 more)
 
 ### Community 8 - "audit.py"
-Cohesion: 0.07
-Nodes (31): _alpha(), _attr_values(), collect_fonts(), _css_blocks(), decls(), _cta_intent(), Element, element_tree() (+23 more)
+Cohesion: 0.06
+Nodes (37): _alpha(), _attr_values(), collect_fonts(), _css_blocks(), decls(), _cta_intent(), cta_labels(), Element (+29 more)
 
 ### Community 9 - "UiWidgets.kt"
-Cohesion: 0.06
-Nodes (13): Sample, NavBar, Segmented, Palette, FlowLayout, PageDots, SegmentedBar, Skeleton (+5 more)
-
-### Community 10 - "SeriesCore"
 Cohesion: 0.09
-Nodes (6): SeriesCore, CalendarEntry, Episode, Rules, Season, SeriesCoreTest
-
-### Community 12 - "MediaSettingsActivity"
-Cohesion: 0.08
-Nodes (3): MediaSettingsActivity, gigabytes(), sizeText()
-
-### Community 13 - "Pages.kt"
-Cohesion: 0.05
-Nodes (10): Slot, Pages, Tab, DISCOVER, DOWNLOADS, HOME, LIBRARY, SETTINGS (+2 more)
+Nodes (9): FlowLayout, PageDots, SegmentedBar, Skeleton, SnapRow, SwipeRow, Toggle, 3. Graphics `Path` performance and object reuse (+1 more)
 
 ### Community 14 - "Downloader.kt"
-Cohesion: 0.06
-Nodes (25): add(), addTorrent(), addTorrentFile(), attach(), close(), Details, entry(), fetch() (+17 more)
+Cohesion: 0.07
+Nodes (20): add(), addTorrent(), addTorrentFile(), attach(), close(), Details, entry(), fetch() (+12 more)
 
 ### Community 15 - "MobileUi.kt"
 Cohesion: 0.04
-Nodes (21): ButtonKind, Danger, DangerText, Filled, Outlined, Text, Tonal, Haptic (+13 more)
+Nodes (12): Slot, Haptic, Confirm, Reject, Tick, ToggleOff, ToggleOn, Trailing (+4 more)
 
 ### Community 16 - "test_data_contracts.py"
-Cohesion: 0.06
-Nodes (12): apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action(), read_rows(), split_values(), style_identities(), TestGeneratedCatalogContract (+4 more)
+Cohesion: 0.07
+Nodes (11): apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action(), read_rows(), split_values(), style_identities(), TestGeneratedCatalogContract (+3 more)
 
 ### Community 17 - "DownloadsActivity"
-Cohesion: 0.11
-Nodes (3): DownloadsActivity, Row, background()
-
-### Community 18 - "Trakt"
-Cohesion: 0.10
-Nodes (4): Trakt, Failure, TraktActivity, TraktCallbackActivity
+Cohesion: 0.09
+Nodes (7): DownloadsActivity, Row, drawDial(), leftText(), sizeLabel(), speedLabel(), stateText()
 
 ### Community 19 - "Decorative filler"
 Cohesion: 0.04
 Nodes (47): Bento with an empty cell, Blurred blobs, Decorative filler, Decorative grids and crosshairs, Decorative status dots, Display face by reflex, Fake build status, Fake heritage (+39 more)
 
 ### Community 20 - "room.mjs"
-Cohesion: 0.12
-Nodes (43): ACTIONS, APP, APP_SCRIPTS, APP_STYLES, cmdCheck(), cmdClose(), cmdDemo(), cmdImpeccable() (+35 more)
+Cohesion: 0.11
+Nodes (48): ACTIONS, APP, APP_SCRIPTS, APP_STYLES, cmdCheck(), cmdClose(), cmdDemo(), cmdImpeccable() (+40 more)
 
-### Community 21 - "os"
-Cohesion: 0.05
-Nodes (27): 1. Setup, 2. Generate proto, 3. Remove existing files, 4. Generate the Configuration Analyzer report, 5. Convert to JSON, 6. Analyze, 7. Report high-impact rules, 8. Revert the settings change (+19 more)
+### Community 21 - "analyze.py"
+Cohesion: 0.24
+Nodes (4): analyze(), describe_rule(), main(), rule_origin()
 
 ### Community 22 - "skills/ui-ux-pro-max/scripts/validate_data.py"
 Cohesion: 0.09
-Nodes (37): _catalog_date(), _check_app_interface_contract(), _check_catalog_contract(), _check_catalog_summary(), _check_chart_contract(), _check_color_contract(), _check_core_data_contract(), _check_file() (+29 more)
+Nodes (38): _catalog_date(), _check_app_interface_contract(), _check_catalog_contract(), _check_catalog_summary(), _check_chart_contract(), _check_color_contract(), _check_core_data_contract(), _check_file() (+30 more)
 
 ### Community 23 - "ServerAccounts"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (7): array(), drop(), JsonFile, objects(), ServerAccounts, Person, SubtitleQueue
 
 ### Community 24 - "Choice"
@@ -594,12 +587,12 @@ Cohesion: 0.13
 Nodes (3): Choice, Size, PickCoreTest
 
 ### Community 25 - "SeriesTracker.kt"
-Cohesion: 0.19
-Nodes (37): add(), addFrom(), addSeasons(), aheadJson(), apart(), calendarJson(), change(), checkDelay() (+29 more)
+Cohesion: 0.18
+Nodes (40): add(), addFrom(), addSeasons(), aheadJson(), airedEpisodes(), apart(), calendarJson(), change() (+32 more)
 
 ### Community 26 - "DownloadsCore"
 Cohesion: 0.08
-Nodes (30): DownloadsCore, Filter, ACTIVE, ALL, DONE, FAILED, PAUSED, Item (+22 more)
+Nodes (29): DownloadsCore, Filter, ACTIVE, ALL, DONE, FAILED, PAUSED, Item (+21 more)
 
 ### Community 27 - "motion.js"
 Cohesion: 0.14
@@ -611,14 +604,14 @@ Nodes (7): TestAntiPatternGating, TestEndToEndCoherence, TestHexToAnsi, TestLigh
 
 ### Community 29 - "Stremio"
 Cohesion: 0.10
-Nodes (8): Told, Stremio, Addon, CatalogRef, HttpError, Page, StreamResult, Subtitle
+Nodes (7): Stremio, Addon, CatalogRef, HttpError, Page, StreamResult, Subtitle
 
 ### Community 30 - "LibraryIndex"
-Cohesion: 0.09
-Nodes (10): changed(), find(), items(), named(), remove(), requireOwn(), size(), LibraryIndex (+2 more)
+Cohesion: 0.08
+Nodes (13): elsewhere(), find(), items(), moveToOwn(), named(), norm(), remove(), requireOwn() (+5 more)
 
 ### Community 31 - "SecretStore.kt"
-Cohesion: 0.09
+Cohesion: 0.08
 Nodes (7): KeystoreSealer, SecretEnvelope, Sealer, SecretStore, SecretEnvelopeTest, Sealer, JceSealer
 
 ### Community 32 - "UI/UX Pro Max - Design Intelligence"
@@ -627,27 +620,23 @@ Nodes (41): 1. Accessibility (CRITICAL), 2. Touch & Interaction (CRITICAL), 3. P
 
 ### Community 33 - "MediaUi.kt"
 Cohesion: 0.09
-Nodes (15): cardHeight(), GridItem, logBox(), posterFit(), posterGrid(), posterRow(), HorizontalScrollView, Posters (+7 more)
-
-### Community 34 - "jsonarray"
-Cohesion: 0.07
-Nodes (5): Live, MediaListener, Snap, onCreate(), TraktFeeds
+Nodes (16): cardHeight(), GridItem, logBox(), posterFit(), posterGrid(), posterRow(), HorizontalScrollView, posterRowWait() (+8 more)
 
 ### Community 35 - "MediaEngine.kt"
 Cohesion: 0.16
-Nodes (33): Torrent, again(), another(), chooseFiles(), discard(), diskFine(), dropRequest(), follow() (+25 more)
+Nodes (32): Torrent, again(), another(), chooseFiles(), discard(), dropRequest(), follow(), giveUp() (+24 more)
 
-### Community 36 - "MediaNameCore.kt"
-Cohesion: 0.10
-Nodes (16): LocaleCore, extension(), groups(), isSubtitle(), isVideo(), Marker, Pack, pack() (+8 more)
+### Community 36 - ".wrap"
+Cohesion: 0.20
+Nodes (3): LocaleCore, AppLocale, LocaleCoreTest
 
 ### Community 37 - "Request"
-Cohesion: 0.12
-Nodes (6): jsonArray(), Request, Response, FileServe, LibraryAddon, MediaRoutes
+Cohesion: 0.15
+Nodes (6): jsonArray(), Request, Response, Told, FileServe, MediaRoutes
 
 ### Community 38 - "TraktLists"
-Cohesion: 0.09
-Nodes (10): TraktLists, TraktListsCore, Item, Why, GENRE, LANGUAGE, NEW, OLD (+2 more)
+Cohesion: 0.13
+Nodes (3): TraktLists, TraktListsCore, Item
 
 ### Community 39 - "StremioCore"
 Cohesion: 0.11
@@ -658,96 +647,92 @@ Cohesion: 0.06
 Nodes (33): runs-on, steps, concurrency, cancel-in-progress, group, AURELSERVER_KEY_ALIAS, AURELSERVER_KEY_PASSWORD, AURELSERVER_KEYSTORE_PASSWORD (+25 more)
 
 ### Community 41 - "ServerHost"
-Cohesion: 0.09
-Nodes (5): Library server, watched(), watchedOf(), ServerHost, RegistrationListener
+Cohesion: 0.08
+Nodes (5): Aurelio agent standards, Checks, Library server, ServerHost, RegistrationListener
 
 ### Community 42 - "TitleActivity.kt"
-Cohesion: 0.16
-Nodes (30): statusIcon(), statusText(), askSaga(), body(), dates(), drawAhead(), drawHead(), drawLibrary() (+22 more)
+Cohesion: 0.15
+Nodes (32): statusIcon(), statusText(), askSaga(), body(), dates(), drawAhead(), drawHead(), drawLibrary() (+24 more)
 
 ### Community 43 - "View"
-Cohesion: 0.08
-Nodes (10): View, ALL, FOLLOWED, HERE, MISSING, SOON, OnAttachStateChangeListener, Ladder (+2 more)
+Cohesion: 0.07
+Nodes (10): View, ALL, FOLLOWED, HERE, MISSING, SOON, OnAttachStateChangeListener, AccessibilityDelegate (+2 more)
 
 ### Community 44 - "TrackCore"
 Cohesion: 0.16
 Nodes (6): TrackCore, Element, NotYet, Source, Track, TrackCoreTest
 
 ### Community 45 - "skills/ui-ux-pro-max/scripts/core.py"
-Cohesion: 0.10
-Nodes (19): _contains_phrase(), detect_domain(), _exact_match_diagnostic(), _exact_stack_identifier(), _legacy_successor_guidance(), _normalize(), _normalize_rtl_level(), _passes_threshold() (+11 more)
+Cohesion: 0.12
+Nodes (15): _exact_match_diagnostic(), _exact_stack_identifier(), _load_rows_or_empty(), _normalize_rtl_level(), _passes_threshold(), _project_row(), _query_coverage(), _rtl_row_filter() (+7 more)
 
 ### Community 46 - "TraktCore"
 Cohesion: 0.11
 Nodes (10): TraktCore, Act, PAUSE, START, STOP, Play, Playing, Shelf (+2 more)
 
 ### Community 47 - "animate.md"
-Cohesion: 0.06
-Nodes (29): Adaptation Strategies, Assess Adaptation Challenge, Implement & Verify, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app), Accessibility and control (+21 more)
+Cohesion: 0.09
+Nodes (20): Accessibility and control, Choose material by meaning, Find the job, Hover, Implement to the runtime, Set the motion thesis, Timing and easing, Verify (+12 more)
 
 ### Community 48 - "CHANGELOG.md"
 Cohesion: 0.06
-Nodes (34): Aurel 1.0.0 | Android 9+ · ARM64, Aurel 1.1.0 · Android 9+ · ARM64, Aurelio 1.1.36 | Android 9+ · ARM64, Aurelio 1.1.37 | Android 9+ · ARM64, Aurelio 1.1.41 | Android 9+ · ARM64, Aurelio 1.1.42 | Android 9+ · ARM64, Aurelio 1.1.43 | Android 9+ · ARM64, Aurelio 1.1.4 | Android 9+ · ARM64 (+26 more)
+Nodes (35): Aurel 1.0.0 | Android 9+ · ARM64, Aurel 1.1.0 · Android 9+ · ARM64, Aurelio 1.1.36 | Android 9+ · ARM64, Aurelio 1.1.37 | Android 9+ · ARM64, Aurelio 1.1.41 | Android 9+ · ARM64, Aurelio 1.1.42 | Android 9+ · ARM64, Aurelio 1.1.43 | Android 9+ · ARM64, Aurelio 1.1.4 | Android 9+ · ARM64 (+27 more)
 
-### Community 49 - "new-work.md"
-Cohesion: 0.06
-Nodes (26): Impeccable Documenter, Input Contract, Output Contract, Workflow, Comps, Directions, Operate, Comps (+18 more)
+### Community 49 - "new-work-world.md"
+Cohesion: 0.13
+Nodes (11): Comps, Directions, Operate, Comps, Directions, Persuade and Experience, Comps, Directions (+3 more)
 
 ### Community 50 - "live.md"
-Cohesion: 0.06
-Nodes (31): Step 1: Parse the request, Step 2: Reuse the page, then start, Step 3: Generate, Step 4: Accept and close, Apply, Live-mode signature params, Set the spatial thesis, Two isolated assessments (+23 more)
+Cohesion: 0.07
+Nodes (25): Step 1: Parse the request, Step 2: Reuse the page, then start, Step 3: Generate, Step 4: Accept and close, Cleanup, Exit, Handle `accept`, Handle `discard` (+17 more)
 
 ### Community 51 - "detect.js"
 Cohesion: 0.08
 Nodes (26): composeColors(), CSS_NUM_LENGTH, CSS_TPL_LENGTH, cssFunctionColors(), fs, glowLayers(), hexColors(), hexToHsl() (+18 more)
 
 ### Community 52 - "AddonPool.kt"
-Cohesion: 0.12
-Nodes (11): all(), answer(), ask(), failed(), Health, health(), Kept, rested() (+3 more)
+Cohesion: 0.09
+Nodes (9): all(), answer(), ask(), failed(), Health, health(), Kept, rested() (+1 more)
 
 ### Community 53 - "LinkServer"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (4): LinkServer, ServerDeck, TitleInfo, Shelf
 
 ### Community 54 - "mediaCall"
-Cohesion: 0.15
-Nodes (10): kindText(), openTitle(), partOf(), refusalText(), requestState(), timeText(), utcDay(), whyText() (+2 more)
+Cohesion: 0.20
+Nodes (3): utcDay(), mediaCall(), MonitoredActivity
 
 ### Community 55 - "AurelApi"
 Cohesion: 0.20
 Nodes (3): AurelApi, Refused, AurelBackend
 
-### Community 57 - "LibraryActivity"
-Cohesion: 0.11
-Nodes (4): LibraryActivity, TextWatcher, holdText(), inDays()
+### Community 56 - "Http.kt"
+Cohesion: 0.10
+Nodes (3): Http, LibraryAddon, HttpBindTest
 
 ### Community 58 - "Entry"
 Cohesion: 0.12
 Nodes (11): LibraryCore, Entry, Part, LATER, MONTH, NO_DAY, TODAY, TOMORROW (+3 more)
 
-### Community 59 - "MovieTracker"
-Cohesion: 0.15
-Nodes (3): MovieCore, MovieTracker, Have
-
 ### Community 60 - "UpdaterTest"
-Cohesion: 0.12
-Nodes (3): UpdateCore, OutputStream, UpdaterTest
+Cohesion: 0.07
+Nodes (8): BackupCore, Addon, Restored, ImportCore, UpdateCore, OutputStream, BackupCoreTest, UpdaterTest
 
 ### Community 61 - "build"
-Cohesion: 0.15
-Nodes (12): as_markdown(), discover_roots(), _inventory_values(), main(), run_check(), run_inventory(), walk(), build() (+4 more)
+Cohesion: 0.13
+Nodes (14): as_markdown(), discover_roots(), _evidence(), _inventory_values(), main(), Result, run_check(), run_inventory() (+6 more)
 
 ### Community 62 - "test_audit.py"
-Cohesion: 0.08
-Nodes (9): audit_it(), EmDashSpellings, EveryCheckCanFire, MarkupSurface, NotApplicableIsNotAPass, OutputShape, StructuralTells, TellsAreReportedApart (+1 more)
+Cohesion: 0.11
+Nodes (8): audit_it(), build(), EmDashSpellings, EveryCheckCanFire, NotApplicableIsNotAPass, RootDiscovery, StructuralTells, TellsGroup
 
 ### Community 63 - "DownloadActivity"
-Cohesion: 0.14
-Nodes (3): DownloadActivity, SwitchHolder, SpeedLog
+Cohesion: 0.17
+Nodes (3): DownloadActivity, SwitchHolder, background()
 
 ### Community 64 - "ServerService"
-Cohesion: 0.11
-Nodes (4): Network, ServerService, NetworkCallback, ServerTile
+Cohesion: 0.14
+Nodes (3): Network, ServerService, NetworkCallback
 
 ### Community 65 - "scrollshot.mjs"
 Cohesion: 0.08
@@ -755,19 +740,19 @@ Nodes (23): argv, blocking, notes, only, outDir, pad(), pause(), positional (+15
 
 ### Community 66 - "Media"
 Cohesion: 0.10
-Nodes (14): Aurelio agent standards, Checks, Media, AheadCore, Speed, Why, ASKED, NOFIT (+6 more)
+Nodes (13): AheadCore, Speed, Why, ASKED, NOFIT, SIZE, SPACE, TIME (+5 more)
 
 ### Community 67 - "DownloadsCoreTest"
-Cohesion: 0.11
-Nodes (9): LinkType, HTTP, INFO_HASH, INVALID, MAGNET, TORRENT_URL, ParsedLink, ParsedLinks (+1 more)
+Cohesion: 0.10
+Nodes (10): LinkType, HTTP, INFO_HASH, INVALID, MAGNET, TORRENT_URL, ParsedLink, ParsedLinks (+2 more)
 
 ### Community 68 - ".parseReleased"
-Cohesion: 0.17
-Nodes (6): episodeCode(), ReleaseCore, Dates, ReleaseDates, Kept, ReleaseCoreTest
+Cohesion: 0.18
+Nodes (5): ReleaseCore, Dates, ReleaseDates, Kept, ReleaseCoreTest
 
 ### Community 69 - "OrganizerCore"
-Cohesion: 0.22
-Nodes (6): OrganizerCore, Candidate, Identity, Plan, OrganizerCoreTest, FakeLib
+Cohesion: 0.18
+Nodes (7): OrganizerCore, Candidate, Identity, Library, Plan, OrganizerCoreTest, FakeLib
 
 ### Community 70 - "_jutsu/ui-ux-pro-max/scripts/design_system.py"
 Cohesion: 0.10
@@ -777,29 +762,25 @@ Nodes (12): ansi_ljust(), _detect_page_type(), format_ascii_box(), format_markdo
 Cohesion: 0.12
 Nodes (4): DownloadHub, AddResult, Snapshot, AddOptions
 
-### Community 72 - "Status"
-Cohesion: 0.09
-Nodes (10): browse(), Made, Status, DOWNLOADING, HAVE, UNAIRED, UNMONITORED, UPGRADABLE (+2 more)
-
 ### Community 73 - "ParallelDownloaderTest"
-Cohesion: 0.17
+Cohesion: 0.13
 Nodes (4): ParallelDownloader, Probe, Progress, ParallelDownloaderTest
 
 ### Community 74 - "Request permissions"
 Cohesion: 0.07
-Nodes (28): Additional resources, Allow the system to manage the permission request code, App process terminates when permission revoked, Auto-reset permissions of unused apps, Background location, Basic principles, Determine whether your app was already granted the permission, Explain why your app needs the permission (+20 more)
+Nodes (27): Additional resources, Allow the system to manage the permission request code, App process terminates when permission revoked, Auto-reset permissions of unused apps, Background location, Basic principles, Determine whether your app was already granted the permission, Explain why your app needs the permission (+19 more)
 
 ### Community 75 - "Pipeline"
 Cohesion: 0.07
-Nodes (28): 0. READ - the project, the brief, the host, 10. REFINE - the loop, 11. SEAL - document, audit, report, 1. SUMMON - the first gate, 2. HARVEST - the real material, 3. RESEARCH - four clones, then a synthesis, 4. DIRECTION - the second gate, 5. MATERIAL - by evidence, not by reflex (+20 more)
+Nodes (27): 0. READ - the project, the brief, the host, 10. REFINE - the loop, 11. SEAL - document, audit, report, 1. SUMMON - the first gate, 2. HARVEST - the real material, 3. RESEARCH - four clones, then a synthesis, 4. DIRECTION - the second gate, 5. MATERIAL - by evidence, not by reflex (+19 more)
 
 ### Community 76 - "Picking Test Doubles — Prefer Fakes; Mocks for Interactions Only"
 Cohesion: 0.07
 Nodes (28): Concrete Android examples, Decision matrix, Dummy — passed but never used, Dummy — placeholder argument, Fake — `FakeUserRepository` with in-memory map, Fake — preferred, Mandatory rules, Mock — for interaction verification (+20 more)
 
 ### Community 77 - "Kind"
-Cohesion: 0.10
-Nodes (18): NoticeCore, Group, CLEANUP, DOWNLOADS, PROBLEMS, SEARCHES, Kind, AHEAD (+10 more)
+Cohesion: 0.07
+Nodes (20): NoticeCore, Group, CLEANUP, DOWNLOADS, PROBLEMS, SEARCHES, Kind, AHEAD (+12 more)
 
 ### Community 79 - "agp-9-upgrade/SKILL.md"
 Cohesion: 0.07
@@ -810,11 +791,11 @@ Cohesion: 0.14
 Nodes (19): copyOf(), frame(), hex(), labelOf(), lum(), ratio(), rgb(), view() (+11 more)
 
 ### Community 81 - "Organizer"
-Cohesion: 0.15
-Nodes (5): mediaDirs(), Organizer, Resolved, Result, Tracked
+Cohesion: 0.13
+Nodes (5): Organizer, DiskLibrary, Resolved, Result, Tracked
 
 ### Community 82 - ".volumes"
-Cohesion: 0.19
+Cohesion: 0.17
 Nodes (3): StorageCore, VolumeCandidate, StorageCoreTest
 
 ### Community 83 - "state-and-stability.md"
@@ -845,9 +826,9 @@ Nodes (25): 1. Intent routing comparison, 1. Safe intent redirection (manual ver
 Cohesion: 0.08
 Nodes (25): Assess Adaptation Challenge, Breakpoints: Content-Driven, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Detect Input Method, Not Just Screen Size, Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Patterns (+17 more)
 
-### Community 91 - "impeccable/SKILL.md"
-Cohesion: 0.08
-Nodes (20): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Craft (deprecated alias), Build for the emotional moment, Define one delight thesis (+12 more)
+### Community 91 - "Extract Flow"
+Cohesion: 0.09
+Nodes (17): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns (+9 more)
 
 ### Community 92 - "Hooks"
 Cohesion: 0.08
@@ -874,8 +855,8 @@ Cohesion: 0.13
 Nodes (5): PickCore, Preset, BALANCED, BEST, SMALL
 
 ### Community 98 - "TypeStyle"
-Cohesion: 0.10
-Nodes (16): Space, TypeStyle, BodyLarge, BodyMedium, BodySmall, DisplaySmall, HeadlineMedium, HeadlineSmall (+8 more)
+Cohesion: 0.12
+Nodes (14): Space, TypeStyle, BodyLarge, BodyMedium, BodySmall, DisplaySmall, HeadlineMedium, HeadlineSmall (+6 more)
 
 ### Community 99 - "SwiftUI Gestures deep-dive"
 Cohesion: 0.08
@@ -885,25 +866,21 @@ Nodes (24): Common patterns, Composition operators, Conflict resolution patterns
 Cohesion: 0.12
 Nodes (3): DesignSystemGenerator, _filter_anti_patterns_for_mode(), _resolve_dial()
 
-### Community 101 - "DiscoverUi"
-Cohesion: 0.14
-Nodes (3): DiscoverUi, FollowUi, Title
-
-### Community 102 - "FeedbackCore"
-Cohesion: 0.13
-Nodes (10): FeedbackCore, Device, Phone, Sent, FAILED, LIMIT, OK, QualityCore (+2 more)
+### Community 102 - "Usage.kt"
+Cohesion: 0.05
+Nodes (17): CollectionCore, Collection, Part, Collections, FeedbackCore, Device, Phone, Sent (+9 more)
 
 ### Community 104 - "Updater.kt"
-Cohesion: 0.16
-Nodes (10): AppLocale, autoDownload(), installed(), kept(), newer(), newest(), notifyReady(), open() (+2 more)
+Cohesion: 0.12
+Nodes (10): Config, autoDownload(), installed(), kept(), newer(), newest(), notifyReady(), open() (+2 more)
 
 ### Community 106 - "jni-tips.md"
 Cohesion: 0.08
 Nodes (23): 64-bit considerations, Exceptions, Extended checking, FAQ: How do I share raw data with native code?, FAQ: Why didn't `FindClass` find my class?, FAQ: Why do I get `UnsatisfiedLinkError`?, Faster native calls with `@FastNative` and `@CriticalNative`, General tips (+15 more)
 
 ### Community 107 - "Compose Graphics"
-Cohesion: 0.08
-Nodes (23): 1. Expressive Everywhere, 2. RuntimeShader Without API Gate, 3. Canvas Reading State Directly Each Frame, 4. Chaining 4 AGSL Shaders in Series, 5. Allocating in DrawScope, Anti-Patterns, Canvas API, Compose Graphics (+15 more)
+Cohesion: 0.12
+Nodes (16): 1. Expressive Everywhere, 2. RuntimeShader Without API Gate, 3. Canvas Reading State Directly Each Frame, 4. Chaining 4 AGSL Shaders in Series, 5. Allocating in DrawScope, Anti-Patterns, Canvas API, Compose Graphics (+8 more)
 
 ### Community 108 - "Browser Support Tables"
 Cohesion: 0.08
@@ -918,8 +895,8 @@ Cohesion: 0.08
 Nodes (23): Canonical MainDispatcherRule (androidx), Dispatchers.setMain / resetMain — required for ViewModels, Mandatory rules, Migration from runBlockingTest, Pattern: the "two schedulers" trap, Pattern: WRONG — assert before advancing, Pattern: WRONG — collect on TestScope (test hangs), Pattern: WRONG — `runBlocking` to test a suspend function (+15 more)
 
 ### Community 111 - "Refusal"
-Cohesion: 0.09
-Nodes (16): Refusal, AUDIO, BLOCKED, CAMERA, CODEC, DUBBED, FAKE, HDR (+8 more)
+Cohesion: 0.06
+Nodes (18): MovieCore, Refusal, AUDIO, BLOCKED, CAMERA, CODEC, DUBBED, FAKE (+10 more)
 
 ### Community 112 - "onboard.md"
 Cohesion: 0.09
@@ -934,11 +911,11 @@ Cohesion: 0.09
 Nodes (21): DISPOSITION, FINDING, FINDINGS, finish, FINISH_IMPECCABLE, FINISH_PLAIN, inline, lensCall() (+13 more)
 
 ### Community 115 - ".rank"
-Cohesion: 0.19
+Cohesion: 0.17
 Nodes (3): Prefs, Taste, StremioCoreTest
 
 ### Community 116 - "TmdbCore"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (4): Tmdb, TmdbCore, Hit, TmdbCoreTest
 
 ### Community 117 - "CSS Native - Zero-Dependency Animations & Visual Techniques"
@@ -950,12 +927,12 @@ Cohesion: 0.09
 Nodes (21): Basic pattern with uniforms, Common Utility Functions, Displacement, Distortion (heat haze, underwater), Drei's shaderMaterial helper, FBM (Fractal Brownian Motion), Fresnel Effect, Gradient Mapping (+13 more)
 
 ### Community 121 - "TraktSyncCore"
-Cohesion: 0.16
-Nodes (3): TraktSyncCore, Play, TraktSyncCoreTest
+Cohesion: 0.14
+Nodes (4): TraktSyncCore, Play, Watched, TraktSyncCoreTest
 
 ### Community 122 - ".settings"
-Cohesion: 0.21
-Nodes (3): UpdateUi, Runnable, Runnable
+Cohesion: 0.12
+Nodes (12): FollowUi, Title, ButtonKind, Danger, DangerText, Filled, Outlined, Text (+4 more)
 
 ### Community 123 - "Choosing What to Test — Cover State, Skip Framework Entry Points"
 Cohesion: 0.10
@@ -993,53 +970,53 @@ Nodes (20): @Config — sdk, qualifiers, application, Looper draining — the mo
 Cohesion: 0.15
 Nodes (5): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons, TestCurrentReactGuidance, TestSemanticColors
 
-### Community 133 - ".parse"
-Cohesion: 0.20
-Nodes (5): BackupCore, Addon, Restored, ImportCore, BackupCoreTest
+### Community 133 - "impeccable/SKILL.md"
+Cohesion: 0.07
+Nodes (29): Assess Adaptation Challenge, Implement & Verify, Craft (deprecated alias), Impeccable Documenter, Input Contract, Output Contract, Workflow, Seed mode (+21 more)
 
 ### Community 134 - ".start"
 Cohesion: 0.16
 Nodes (4): Jobs, LogRing, PortsCore, PortsCoreTest
 
 ### Community 135 - "PickEditor"
-Cohesion: 0.24
+Cohesion: 0.23
 Nodes (3): megabytes(), PickEditor, AnimeSources
+
+### Community 136 - "Trakt"
+Cohesion: 0.15
+Nodes (3): watchedKnown(), Trakt, Failure
 
 ### Community 138 - "Operate mode depth (and Read notes)"
 Cohesion: 0.10
 Nodes (17): Craft floor, Refuse, Verify, Constraints and failure modes, Flow, /impeccable hooks, Routing, Triage findings (+9 more)
 
 ### Community 139 - "_tokens"
-Cohesion: 0.13
-Nodes (8): cta_labels(), displayed_text_lines(), _is_void(), _strip_expressions(), Token, _tokens(), flush(), ComponentsAreNotVoid
+Cohesion: 0.25
+Nodes (3): displayed_text_lines(), _strip_expressions(), ComponentsAreNotVoid
 
 ### Community 140 - "Designer Reference Profiles"
 Cohesion: 0.10
 Nodes (19): Designer Reference Profiles, Emil Kowalski, How to Read the Table, Jakub Krehel, Jhey Tompkins, Key Principle, Key Principle, Key Principle (+11 more)
 
 ### Community 141 - "shoot.mjs"
-Cohesion: 0.14
-Nodes (11): briefs(), fake(), splitMeta(), findChrome(), resolveFile(), selfTest(), shoot(), SIGNALS (+3 more)
+Cohesion: 0.13
+Nodes (12): 7. CLONES - the pages, in parallel, briefs(), fake(), splitMeta(), findChrome(), resolveFile(), selfTest(), shoot() (+4 more)
 
 ### Community 142 - "INSPECT-RULES.md"
 Cohesion: 0.10
 Nodes (19): Blanket coroutine library rules, Blanket library preservation, Case: Android components, Case: Global keep rules, Case: Gson, Case: Kotlin coroutines, Case: Official Android and Kotlin libraries, Case: Parcelable and enums (+11 more)
 
-### Community 143 - "Section"
-Cohesion: 0.17
-Nodes (7): Section, DONE, FAILED, NEXT, NOW, PAUSED, DownloadsLookTest
-
 ### Community 144 - "editProfile"
-Cohesion: 0.19
-Nodes (9): ListRow, SwitchRow, chooseLanguages(), chooseProfile(), editProfile(), profileSummary(), resolutionName(), tongueName() (+1 more)
+Cohesion: 0.17
+Nodes (3): changed(), ListRow, SwitchRow
 
 ### Community 145 - "ProfileCore"
-Cohesion: 0.25
-Nodes (3): ProfileCore, Profile, ProfileCoreTest
+Cohesion: 0.14
+Nodes (8): Media, ProfileCore, Profile, SeriesCore, CalendarEntry, Rules, Season, ProfileCoreTest
 
 ### Community 146 - "ReleaseViewCore"
-Cohesion: 0.22
-Nodes (4): ReleaseViewCore, Release, ReleaseViewCoreTest, Interaction state tests
+Cohesion: 0.26
+Nodes (3): ReleaseViewCore, Release, ReleaseViewCoreTest
 
 ### Community 148 - "M3 Compliance Audit"
 Cohesion: 0.11
@@ -1062,12 +1039,8 @@ Cohesion: 0.11
 Nodes (18): Before Delivering App UI, Example Workflow, If a search returns 0 results, Output Formats, Query Contract, Rule Categories by Priority, Running the search tool, Step 1: Analyze User Requirements (+10 more)
 
 ### Community 154 - "MediaFolders"
-Cohesion: 0.17
-Nodes (6): MediaFolders, Kind, DL_MOVIES, DL_SHOWS, MOVIES, SHOWS
-
-### Community 156 - "MainActivity.kt"
-Cohesion: 0.17
-Nodes (7): Line, onCreate(), onToggle(), refresh(), sentence(), Storage, Volume
+Cohesion: 0.11
+Nodes (8): MediaFolders, Kind, DL_MOVIES, DL_SHOWS, MOVIES, SHOWS, Storage, Volume
 
 ### Community 157 - "Pipeline"
 Cohesion: 0.11
@@ -1097,9 +1070,9 @@ Nodes (17): byCode(), compileIgnorePath(), formatText(), ignoredPath(), listRule
 Cohesion: 0.12
 Nodes (4): format_output(), format_output(), _require_design_system(), validate_args()
 
-### Community 166 - "Tone"
-Cohesion: 0.25
-Nodes (8): Banner, Pill, Tone, Error, Neutral, Primary, Success, Warning
+### Community 166 - "MobileUi"
+Cohesion: 0.07
+Nodes (22): IconView, MobileUi, Banner, Bars, Dial, Field, GroupLayout, NavBar (+14 more)
 
 ### Community 168 - "edge-to-edge/SKILL.md"
 Cohesion: 0.12
@@ -1121,17 +1094,17 @@ Nodes (16): AGP and R8 version behavior changes, Android skills, Enable optimiza
 Cohesion: 0.12
 Nodes (16): description, label, options, placeholder, render, value, body, attributes (+8 more)
 
-### Community 175 - "Collections"
-Cohesion: 0.23
-Nodes (5): CollectionCore, Collection, Part, Collections, CollectionCoreTest
-
 ### Community 177 - "Era"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (13): Era, ANY, NEW, NOUGHTS, OLDER, TENS, Filters, Sort (+5 more)
 
 ### Community 178 - ".read"
 Cohesion: 0.25
 Nodes (3): LanguageCore, Said, LanguageCoreTest
+
+### Community 180 - "editProfile"
+Cohesion: 0.20
+Nodes (11): ltr(), sizeText(), MoveUi, chooseLanguages(), chooseProfile(), editProfile(), profileSummary(), resolutionName() (+3 more)
 
 ### Community 181 - "Generate Report"
 Cohesion: 0.12
@@ -1146,7 +1119,7 @@ Cohesion: 0.12
 Nodes (15): Common Patterns, Conflict Resolution Patterns, Custom Gesture Detector with `awaitPointerEventScope`, Fling and Decay, Gestures in Compose, Modifier-Based Gestures (the simple path), `NestedScrollConnection`, Pinch-to-zoom image (+7 more)
 
 ### Community 184 - ".run_one"
-Cohesion: 0.18
+Cohesion: 0.20
 Nodes (5): Check, select_checks(), CheckMechanics, SurfaceDispatch, fn()
 
 ### Community 185 - "Motion Principles"
@@ -1170,12 +1143,20 @@ Cohesion: 0.12
 Nodes (15): Access — A-01 to A-12, Audit split, Check status and verdict, Direction — D-01 to D-12, Direction report, Evidence — E-01 to E-11, Motion & Media — M-01 to M-10, Structure — S-01 to S-12 (+7 more)
 
 ### Community 190 - "Cleanup"
-Cohesion: 0.26
-Nodes (4): Cleanup, CleanupCore, Ahead, Doomed
+Cohesion: 0.15
+Nodes (12): Cleanup, CleanupCore, Ahead, Doomed, Fate, Keep, FAVORITE, NEWER (+4 more)
 
 ### Community 192 - "DownloadGuard"
-Cohesion: 0.17
-Nodes (4): DownloadGuard, HoldCore, Limits, host()
+Cohesion: 0.15
+Nodes (6): DownloadGuard, HoldCore, Limits, diskFine(), host(), mediaDirs()
+
+### Community 193 - "MediaNameCore.kt"
+Cohesion: 0.21
+Nodes (14): extension(), groups(), isSubtitle(), isVideo(), Marker, Pack, pack(), parse() (+6 more)
+
+### Community 194 - "MediaDirs"
+Cohesion: 0.16
+Nodes (3): MediaDirs, MediaFoldersCore, TrackersCore
 
 ### Community 196 - "risk_analysis_guide.md"
 Cohesion: 0.13
@@ -1210,16 +1191,16 @@ Cohesion: 0.13
 Nodes (14): description, label, placeholder, render, value, body, attributes, id (+6 more)
 
 ### Community 208 - "MediaText.kt"
-Cohesion: 0.27
-Nodes (10): drawDial(), aheadWhy(), leftText(), ltr(), outText(), partText(), sizeLabel(), speedLabel() (+2 more)
+Cohesion: 0.18
+Nodes (14): episodeCode(), gigabytes(), holdText(), inDays(), kindText(), openTitle(), outText(), partOf() (+6 more)
 
 ### Community 209 - "HttpDownload"
-Cohesion: 0.30
+Cohesion: 0.22
 Nodes (3): HttpDownload, Info, Throttle
 
-### Community 212 - "ReleaseFilters"
-Cohesion: 0.18
-Nodes (7): ReleaseFilters, Order, BEST, LARGEST, QUALITY, SEEDERS, SMALLEST
+### Community 212 - "Order"
+Cohesion: 0.29
+Nodes (6): Order, BEST, LARGEST, QUALITY, SEEDERS, SMALLEST
 
 ### Community 215 - "Configuring JUnit4 on Android — The Right Runner, Registry, and Matrix"
 Cohesion: 0.14
@@ -1257,21 +1238,25 @@ Nodes (13): Final touches, Step 10: Navigation tests, Step 11: Simulate differen
 Cohesion: 0.15
 Nodes (14): bindingRegion(), callEnd(), closeIndex(), closeOf(), continuesLine(), declaresParameter(), expressionEnd(), flutterColors() (+6 more)
 
+### Community 227 - "LookCore"
+Cohesion: 0.27
+Nodes (3): LookCore, Scheme, Tint
+
 ### Community 228 - "android-jni-security/SKILL.md"
-Cohesion: 0.15
-Nodes (12): Antipatterns, Best practices, Code and configuration patterns, Error handling, Glossary, Limitations, Pattern 1: Kotlin wrapper validation and C++ bounds-checked region copy, Pattern 2: Descriptor-bound file reading with ParcelFileDescriptor (+4 more)
+Cohesion: 0.14
+Nodes (13): 1. JNI parameter mapping and release requirements, 2. Boundary input validation and buffer bounds logic, 3. TOCTOU-safe file access across JNI, 4. Cryptographic keys and native memory scrubbing, 5. Cross-thread reference lifecycles and pending JVM exceptions, Antipatterns, Best practices, Error handling (+5 more)
 
 ### Community 229 - "compose-state-and-effects/SKILL.md"
-Cohesion: 0.21
-Nodes (8): Compose side effects, Core principle, Exceptions, Procedure, Compose state and effects, Core principle, Procedure, Topic router
+Cohesion: 0.25
+Nodes (5): Compose side effects, Core principle, Exceptions, Procedure, Interaction state tests
 
 ### Community 230 - "Impeccable Asset Producer"
-Cohesion: 0.15
-Nodes (11): Act on the receipt, Assemble and review, Plan and asset review, Plan, capture, serve, Core Rule, Decision Comps, Impeccable Asset Producer, Input Contract (+3 more)
+Cohesion: 0.07
+Nodes (22): Act on the receipt, Assemble and review, Plan and asset review, Plan, capture, serve, Core Rule, Decision Comps, Impeccable Asset Producer, Input Contract (+14 more)
 
 ### Community 231 - "document.md"
-Cohesion: 0.15
-Nodes (12): Scan mode, Seed mode, Step 1: Find the design assets, Step 2: Auto-extract tokens and stage frontmatter, Step 3: Ask the user for qualitative language, Step 4: Write DESIGN.md, Step 4b: Write `.impeccable/design.json` sidecar (extensions only), Step 5: Confirm and refine (+4 more)
+Cohesion: 0.29
+Nodes (7): Scan mode, Step 1: Find the design assets, Step 2: Auto-extract tokens and stage frontmatter, Step 3: Ask the user for qualitative language, Step 4: Write DESIGN.md, Step 4b: Write `.impeccable/design.json` sidecar (extensions only), Step 5: Confirm and refine
 
 ### Community 232 - "Common situations using `Modifier.Node`"
 Cohesion: 0.15
@@ -1325,9 +1310,21 @@ Nodes (3): read_rows(), RtlDataContractTest, RtlFilterTest
 Cohesion: 0.18
 Nodes (3): read_rows(), TestTextLayoutDataContracts, TestTextLayoutRetrieval
 
+### Community 246 - "PairDesk"
+Cohesion: 0.36
+Nodes (3): PairDesk, Ask, PairCoreTest
+
+### Community 248 - "build"
+Cohesion: 0.16
+Nodes (7): buildDial(), Line, onCreate(), onToggle(), refresh(), sentence(), Metrics
+
+### Community 249 - "Scrobbler.kt"
+Cohesion: 0.18
+Nodes (3): Live, MediaListener, Snap
+
 ### Community 250 - "compose-component-design/SKILL.md"
 Cohesion: 0.18
-Nodes (9): Compose slot API pattern, Core principle, Exceptions, Procedure, Related, Compose component design, Core principle, Procedure (+1 more)
+Nodes (9): Compose modifier and layout style, Core principle, Exceptions, Procedure, Related, Compose component design, Core principle, Procedure (+1 more)
 
 ### Community 251 - "critique.md"
 Cohesion: 0.17
@@ -1354,12 +1351,12 @@ Cohesion: 0.17
 Nodes (11): App lifecycle, App-specific (creative apps), Canonical shortcuts by domain, Chord shortcuts (multi-step), Conflicts to avoid, Cross-platform detection, Discoverability, Editing (+3 more)
 
 ### Community 257 - "impeccable.mjs"
-Cohesion: 0.21
-Nodes (10): FACT, htmlViewport(), impeccableAnswer(), KICKER, localFile(), payloadRoots(), sheetFromImpeccable(), VERDICT_WORD (+2 more)
+Cohesion: 0.27
+Nodes (8): FACT, htmlViewport(), KICKER, localFile(), payloadRoots(), sheetFromImpeccable(), VERDICT_WORD, wireframeViewport()
 
 ### Community 258 - "serve"
-Cohesion: 0.21
-Nodes (12): cleanAnswer(), dataURI(), escapeHTML(), favicon(), fontFaces(), readJSON(), renderStatic(), scriptJSON() (+4 more)
+Cohesion: 0.28
+Nodes (9): impeccableAnswer(), answerForAgent(), cleanAnswer(), favicon(), readJSON(), serve(), handle(), shutdown() (+1 more)
 
 ### Community 259 - "Canvas (SwiftUI Native Drawing)"
 Cohesion: 0.17
@@ -1378,8 +1375,12 @@ Cohesion: 0.18
 Nodes (11): Look, AURORA, DAWN, MONO, OASIS, PURE, ROSE, SAND (+3 more)
 
 ### Community 266 - "Facet"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (11): Facet, ADDON, AUDIO, CODEC, GROUP, HDR, QUALITY, SITE (+3 more)
+
+### Community 267 - "r8-analyzer/SKILL.md"
+Cohesion: 0.20
+Nodes (8): 1. App modules (`com.android.application`), 2. `gradle.properties` flags, Constraints, Path A: Standalone Gradle task (AGP \>= 9.3.0), Path B: Invoke R8 release build (AGP \< 9.3.0), Step 1. Setup and configuration check, Step 2. Analysis path selection, Step 3. Report generation
 
 ### Community 268 - "clarify.md"
 Cohesion: 0.18
@@ -1474,8 +1475,8 @@ Cohesion: 0.20
 Nodes (9): 1. Make the frames, 2. Load coarse to fine, 3. Paint the nearest frame, cropped around the subject, 4. Map scroll to film time, with speed ramps, 5. Wire it up, 6. Hold the page until the film can scrub, Checks, Keep the subject in view (+1 more)
 
 ### Community 297 - "_domain_keywords"
-Cohesion: 0.22
-Nodes (6): _domain_keywords(), _file_signature(), _load_csv(), _load_csv_snapshot(), _load_product_keywords(), _load_rows_or_empty()
+Cohesion: 0.18
+Nodes (8): _contains_phrase(), detect_domain(), _domain_keywords(), _file_signature(), _load_csv(), _load_csv_snapshot(), _load_product_keywords(), _rewrite_query_for_domain()
 
 ### Community 299 - "1. Curated Tinted Palettes (Zero Neon Slop)"
 Cohesion: 0.20
@@ -1613,9 +1614,9 @@ Nodes (7): Apply at system scale, Audit before choosing, Choose a strategy, Cont
 Cohesion: 0.25
 Nodes (8): 1. Impatient Power User: "Alex", 2. Confused First-Timer: "Jordan", 3. Accessibility-Dependent User: "Sam", 4. Deliberate Stress Tester: "Riley", 5. Distracted Mobile User: "Casey", Persona-Based Design Testing, Project-Specific Personas, Selecting Personas
 
-### Community 336 - "Extract Flow"
-Cohesion: 0.25
-Nodes (7): Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns, Step 3: Plan Extraction, Step 4: Extract & Enrich, Step 5: Migrate, Step 6: Document
+### Community 336 - "FULL_BUILD_CONFIG_ANALYZER.md"
+Cohesion: 0.22
+Nodes (8): 1. Setup, 2. Generate proto, 3. Remove existing files, 4. Generate the Configuration Analyzer report, 5. Convert to JSON, 6. Analyze, 7. Report high-impact rules, 8. Revert the settings change
 
 ### Community 337 - "Init flow"
 Cohesion: 0.25
@@ -1685,10 +1686,6 @@ Nodes (6): Checks, Entry Atomicity, Impeccable Manual Edit Applier, Input Contra
 Cohesion: 0.29
 Nodes (6): Algorithms Reference, Complete Flow Field, L-System Renderer, Lorenz Attractor, Particle System with Pool, Simplex Noise 2D/3D
 
-### Community 357 - "Result"
-Cohesion: 0.43
-Nodes (3): _evidence(), Result, PageFixtures
-
 ### Community 358 - "Evidence: captures and tests without a dev server"
 Cohesion: 0.29
 Nodes (6): Evidence: captures and tests without a dev server, Functional tests, shoot.mjs, The standard shot list, Traps observed in the run this pipeline comes from, When the host has a browser tool instead
@@ -1737,13 +1734,17 @@ Nodes (7): Adding a style, How a style is applied, Names, Platforms, Styles, The
 Cohesion: 0.33
 Nodes (7): collectIgnoredTagRanges(), containsNestedTag(), enclosingElementTags(), hasUnexpectedOpenAngle(), skipExpressionLiteral(), skipTypeArguments(), tagEnd()
 
-### Community 373 - "Verdict"
-Cohesion: 0.33
-Nodes (6): Verdict, ERROR, MISSING, NOBODY, OK, STALLED
+### Community 373 - "Status"
+Cohesion: 0.14
+Nodes (13): Status, DOWNLOADING, HAVE, UNAIRED, UNMONITORED, UPGRADABLE, WANTED, Verdict (+5 more)
 
-### Community 375 - "JNI boundary security logic and decisions"
-Cohesion: 0.33
-Nodes (6): 1. JNI parameter mapping and release requirements, 2. Boundary input validation and buffer bounds logic, 3. TOCTOU-safe file access across JNI, 4. Cryptographic keys and native memory scrubbing, 5. Cross-thread reference lifecycles and pending JVM exceptions, JNI boundary security logic and decisions
+### Community 374 - ".accounts"
+Cohesion: 0.32
+Nodes (6): harvest(), housekeeping(), movieWatched(), settleSeen(), watched(), watchedOf()
+
+### Community 375 - "REPORT_FORMAT.md"
+Cohesion: 0.25
+Nodes (7): 1. Configuration, 2. Global disable rules, 3. Optimization summary, 4. Keep rules evaluation, 5. Subsumed keep rules, \[Redundant rules\], \[Rule text\]
 
 ### Community 376 - "Gradle Build Performance"
 Cohesion: 0.33
@@ -1801,13 +1802,13 @@ Nodes (5): blank_issues_enabled, contact_links, about, name, url
 Cohesion: 0.33
 Nodes (5): Aurelio, Build, Credits, Install, What it does
 
-### Community 395 - "YtsTor: Android standards"
-Cohesion: 0.40
-Nodes (4): Before saying it is done, The stack is fixed, Which skill to load, YtsTor: Android standards
+### Community 395 - "Section"
+Cohesion: 0.29
+Nodes (6): Section, DONE, FAILED, NEXT, NOW, PAUSED
 
-### Community 396 - "Compose modifier and layout style"
-Cohesion: 0.40
-Nodes (5): Compose modifier and layout style, Core principle, Exceptions, Procedure, Related
+### Community 396 - "Why"
+Cohesion: 0.29
+Nodes (7): Why, GENRE, LANGUAGE, NEW, OLD, RATING, WATCHED
 
 ### Community 397 - "Compose state authoring"
 Cohesion: 0.40
@@ -1864,6 +1865,10 @@ Nodes (5): 1. Enable experimental flags, 2. Configure the test suite in the `bui
 ### Community 410 - "Build configuration DSL comparison"
 Cohesion: 0.40
 Nodes (5): AGP test suites (recommended), Build configuration DSL comparison, Legacy standalone plugin (deprecated), Migrate from the legacy standalone plugin, Tasks and paths mapping
+
+### Community 411 - "_normalize"
+Cohesion: 0.22
+Nodes (4): _legacy_successor_guidance(), _normalize(), _stack_query_requests_legacy(), _stack_row_filter()
 
 ### Community 417 - "Layouts & Micro-Interactions Reference"
 Cohesion: 0.40
@@ -1945,25 +1950,49 @@ Nodes (3): **Compose UI behavior tests**, Step 9: UI Behavior tests, **Views (XM
 Cohesion: 0.67
 Nodes (3): **Refactor for UI tests**, **Refactor for unit tests**, Step 4: Refactor and create fakes for testing
 
+### Community 454 - "Domain 2: AGSL Shaders (Android 13+)"
+Cohesion: 0.29
+Nodes (7): Domain 2: AGSL Shaders (Android 13+), Performance Notes, Recipe: Holographic Gradient, Recipe: Liquid Glass / Glassmorphism, Recipe: Touch Ripple, Setup, What It Is
+
+### Community 462 - "Move"
+Cohesion: 0.40
+Nodes (5): Move, BOTTOM, DOWN, TOP, UP
+
+### Community 463 - "Code and configuration patterns"
+Cohesion: 0.40
+Nodes (5): Code and configuration patterns, Pattern 1: Kotlin wrapper validation and C++ bounds-checked region copy, Pattern 2: Descriptor-bound file reading with ParcelFileDescriptor, Pattern 3: AndroidKeyStore encryption and native buffer zeroing, Pattern 4: Thread-safe callbacks with NewGlobalRef and AttachCurrentThread
+
+### Community 464 - "Compose slot API pattern"
+Cohesion: 0.40
+Nodes (5): Compose slot API pattern, Core principle, Exceptions, Procedure, Related
+
+### Community 465 - "Adaptation Strategies"
+Cohesion: 0.40
+Nodes (5): Adaptation Strategies, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app)
+
+### Community 467 - "Compose state and effects"
+Cohesion: 0.50
+Nodes (4): Compose state and effects, Core principle, Procedure, Topic router
+
 ## Knowledge Gaps
-- **298 isolated node(s):** `PATH`, `SPACE`, `TIME`, `SIZE`, `NOFIT` (+293 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3501 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **99 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **304 isolated node(s):** `OFF`, `PART_WAY`, `FAVORITE`, `NEWER`, `SHARED` (+299 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3513 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **102 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Media` connect `Media` to `SeriesCore`, `MediaSettingsActivity`, `DownloadsActivity`, `ServerAccounts`, `Choice`, `SeriesTracker.kt`, `DownloadsCore`, `LibraryIndex`, `jsonarray`, `MediaEngine.kt`, `MediaNameCore.kt`, `Request`, `TrackCore`, `LinkServer`, `mediaCall`, `LibraryActivity`, `Entry`, `MovieTracker`, `DownloadActivity`, `.parseReleased`, `OrganizerCore`, `DownloadHub`, `Kind`, `Organizer`, `AnimeCore`, `FakeCore`, `PickCore`, `DiscoverUi`, `MediaNotices`, `Updater.kt`, `.rank`, `PickEditor`, `NotificationsActivity`, `ProfileCore`, `ReleaseViewCore`, `MediaFolders`, `.schedule`, `DiscoverCore`, `DownloaderTest.kt`, `Collections`, `.read`, `StreamCore`, `Cleanup`, `DiscoverShelvesTest`, `MediaDirs`, `Library`, `ReleaseFilters`, `Watch`, `Config`, `ParserCorpusTest`?**
-  _High betweenness centrality (0.119) - this node is a cross-community bridge._
+- **Why does `Media` connect `ProfileCore` to `MobileUi`, `SeriesCore`, `MediaSettingsActivity`, `DownloadsActivity`, `ServerAccounts`, `Choice`, `SeriesTracker.kt`, `DownloadsCore`, `LibraryIndex`, `MediaEngine.kt`, `Request`, `ServerHost`, `TrackCore`, `TraktCore`, `LinkServer`, `mediaCall`, `Http.kt`, `LibraryActivity`, `Entry`, `MovieTracker`, `DownloadActivity`, `Media`, `.parseReleased`, `OrganizerCore`, `DownloadHub`, `Kind`, `Organizer`, `AnimeCore`, `FakeCore`, `PickCore`, `Usage.kt`, `MediaNotices`, `Updater.kt`, `.rank`, `.settings`, `PickEditor`, `ReleaseViewCore`, `MediaFolders`, `.schedule`, `DiscoverCore`, `DownloaderTest.kt`, `Seen`, `.read`, `StreamCore`, `editProfile`, `Cleanup`, `DiscoverShelvesTest`, `MediaNameCore.kt`, `MediaDirs`, `WatchesActivity`, `Watch`, `ParserCorpusTest`, `SeenCoreTest`, `TraktFeeds`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `MobileUi` (e.g. with `Architecture` and `.onCreate()`) actually correct?**
   _`MobileUi` has 4 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `PATH`, `SPACE`, `TIME` to the rest of the system?**
-  _298 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **What connects `OFF`, `PART_WAY`, `FAVORITE` to the rest of the system?**
+  _304 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `UiMotion.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.031626235399820304 - nodes in this community are weakly interconnected._
-- **Why does `Organizer` connect `Organizer` to `Tracker`, `ServerAccounts`, `Stremio`, `MediaEngine.kt`, `Media`, `OrganizerCore`, `.start`, `.sizeText`, `MediaDirs`, `Library`, `.place`, `Config`, `.of`?**
-  _High betweenness centrality (0.086) - this node is a cross-community bridge._
-- **Are the 80 inferred relationships involving `Media` (e.g. with `AheadCore` and `AnimeCore`) actually correct?**
-  _`Media` has 80 INFERRED edges - model-reasoned connections that need verification._
+  _Cohesion score 0.02908545727136432 - nodes in this community are weakly interconnected._
+- **Why does `Organizer` connect `Organizer` to `Tracker`, `ServerAccounts`, `Stremio`, `MediaEngine.kt`, `Updater.kt`, `.start`, `ProfileCore`, `.sizeText`, `.place`, `.of`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Are the 88 inferred relationships involving `Media` (e.g. with `AheadCore` and `AnimeCore`) actually correct?**
+  _`Media` has 88 INFERRED edges - model-reasoned connections that need verification._
 - **Should `MobileUi` be split into smaller, more focused modules?**
-  _Cohesion score 0.0877939529675252 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11935208866155157 - nodes in this community are weakly interconnected._

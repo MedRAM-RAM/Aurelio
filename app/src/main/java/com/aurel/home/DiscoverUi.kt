@@ -12,6 +12,12 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
     var have: Set<String> = emptySet()
         private set
     private var monitored: Set<String> = emptySet()
+    /** Those watched in full, and those begun. */
+    private var watched: Set<String> = emptySet()
+    private var begun: Set<String> = emptySet()
+
+    fun seen(id: String) = when (id) { in watched -> 2; in begun -> 1; else -> 0 }
+    fun follows(id: String) = id in monitored
 
     /** Titles left out of lists: those in the library, when the user wants it so. */
     val hidden get() = if (cfg.discoverHideOwned) have else emptySet()
@@ -20,7 +26,8 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
     fun refresh(changed: () -> Unit) = screen.mediaCall("GET", "library/known") { r ->
         r.onSuccess { o ->
             val h = o.strings("have").toSet(); val m = o.strings("monitored").toSet()
-            if (h != have || m != monitored) { have = h; monitored = m; changed() }
+            val w = o.strings("watched").toSet(); val b = o.strings("begun").toSet()
+            if (h != have || m != monitored || w != watched || b != begun) { have = h; monitored = m; watched = w; begun = b; changed() }
         }
     }
 
@@ -38,9 +45,9 @@ class DiscoverUi(private val screen: MobileActivity, private val design: MobileU
     fun facts(m: StremioCore.MetaPreview) = listOfNotNull(m.year?.toString(), m.rating?.let { "★ " + String.format(java.util.Locale.ROOT, "%.1f", it) }).joinToString("  ").ifEmpty { null }
 
     fun item(m: StremioCore.MetaPreview, opened: () -> Unit = {}): GridItem {
-        val badge = when (m.id) { in have -> Icon.Check to R.string.title_in_library; in monitored -> Icon.Bookmark to R.string.series_monitored; else -> null }
-        return GridItem(m.name, line(m), m.poster, badge?.first, badge?.second?.let(screen::getString), more = { quick(m) },
-            add = if (badge != null || !OrganizerCore.IMDB.matches(m.id)) null else { done -> opened(); follow(m, done) }) { opened(); open(m) }
+        val here = m.id in have; val followed = m.id in monitored
+        return GridItem(m.name, line(m), m.poster, Icon.Check.takeIf { here }, if (here) screen.getString(R.string.title_in_library) else null, more = { quick(m) },
+            add = if (here || followed || !OrganizerCore.IMDB.matches(m.id)) null else { done -> opened(); follow(m, done) }, followed = followed, seen = seen(m.id)) { opened(); open(m) }
     }
 
     /** What can be done with a title without opening it. */
