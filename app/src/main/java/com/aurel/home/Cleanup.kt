@@ -5,13 +5,30 @@ class Cleanup(private val engine: MediaEngine, private val cfg: Config, private 
     /** What would be deleted now with these periods. */
     fun plan(movieDays: Int = cfg.cleanMovieDays, episodeDays: Int = cfg.cleanEpisodeDays, now: Long = System.currentTimeMillis()): List<CleanupCore.Doomed> {
         if (movieDays <= 0 && episodeDays <= 0) return emptyList()
-        return CleanupCore.pick(engine.library.items(0), accounts.allWatch(), movieDays, episodeDays, now)
+        return due(movieDays, episodeDays, now, null)
+    }
+
+    private fun ahead(afterMs: Long) = if (!cfg.cleanAhead) null else engine.series.ahead().takeIf { it.isNotEmpty() }?.let { CleanupCore.Ahead(it, afterMs) }
+
+    private fun due(movieDays: Int, episodeDays: Int, now: Long, ahead: CleanupCore.Ahead?) =
+        CleanupCore.pick(engine.library.items(0), accounts.allWatch(), movieDays, episodeDays, now, ahead)
             .filter { runCatching { engine.library.requireOwn(it.item, it.season, it.episode) }.isSuccess }
+
+    /**
+     * Makes room for the next episode of a show that comes a few at a time: what was watched of such shows goes now, the one
+     * finished longest ago first, until [enough] is true. The last minutes of an episode may still be playing: half an hour stays.
+     */
+    @Synchronized fun makeRoom(enough: () -> Boolean): List<String> {
+        val files = due(0, 0, System.currentTimeMillis(), ahead(30 * 60_000L) ?: return emptyList()).groupBy { it.file }.values.sortedBy { f -> f.maxOf { it.last } }
+        val gone = mutableListOf<String>()
+        for (f in files) { if (enough()) break; gone += delete(f) }
+        return gone
     }
 
     /** Deletes what is due; returns the names of what went. */
-    @Synchronized fun run(): List<String> {
-        val due = plan()
+    @Synchronized fun run(): List<String> = delete(due(cfg.cleanMovieDays, cfg.cleanEpisodeDays, System.currentTimeMillis(), ahead(SeriesCore.DAY)))
+
+    private fun delete(due: List<CleanupCore.Doomed>): List<String> {
         // Nothing of it is to be fetched again, by its tracker or by a followed list: all are let go of before the first file goes.
         for (d in due) {
             val id = d.item.imdb ?: continue

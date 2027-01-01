@@ -68,6 +68,7 @@ fun statusIcon(st: String?): Icon? = when (st) {
 
 /** Why the last search of a movie or an episode took nothing. */
 fun Context.whyText(o: JSONObject): String {
+    if (o.optBoolean("later")) return getString(R.string.ahead_later)
     val until = o.optLong("holdUntil")
     if (o.optString("last") == "waiting" && until > 0) return getString(R.string.series_last_waiting, o.optString("holdFor"), timeText(until))
     o.text("why")?.takeIf { o.optString("last") == "unsuitable" }?.let { return getString(R.string.series_last_unsuitable_why, refusalText(it)) }
@@ -125,6 +126,12 @@ fun holdText(reason: String): Int = when (reason) {
 fun ltr(s: String) = "\u2066$s\u2069"
 fun sizeLabel(bytes: Long) = ltr(DownloadsCore.sizeText(bytes))
 fun speedLabel(bytes: Long) = ltr(DownloadsCore.speedText(bytes))
+
+/** Why a season does not come whole, in a sentence. */
+fun Context.aheadWhy(why: AheadCore.Why, bytes: Long, seconds: Long): String = when (why) {
+    AheadCore.Why.SPACE -> getString(R.string.ahead_why_space, sizeLabel(bytes)); AheadCore.Why.TIME -> getString(R.string.ahead_why_time, sizeLabel(bytes), leftText(seconds) ?: getString(R.string.ahead_long))
+    AheadCore.Why.SIZE -> getString(R.string.ahead_why_size, sizeLabel(bytes)); AheadCore.Why.NOFIT -> getString(R.string.ahead_why_nofit); AheadCore.Why.ASKED -> getString(R.string.ahead_why_asked)
+}
 
 /** The state of a download. */
 fun Context.stateText(s: DownloadsCore.State): String = getString(when (s) {

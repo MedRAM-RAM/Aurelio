@@ -186,6 +186,16 @@ object SeriesCore {
         StremioCore.rank(if (pack == null) streams else streams.filter { it.seasonPack }, rules.prefs(pack)).filter { refusal(it, rules, blocked, haveScore, pack) == null }
             .let { ok -> if (pack == null) ok else ok.sortedBy { it.guessedPack } }
 
+    /** The smallest release that is only refused for being larger than the settings like; null when none is. */
+    fun smallest(streams: List<StremioCore.Stream>, rules: Rules, blocked: Set<String>): StremioCore.Stream? =
+        acceptable(streams, rules.copy(choice = rules.choice.upToGb(0)), blocked).filter { it.seeders != 0 && it.sizeBytes != null }.minByOrNull { it.sizeBytes!! }
+
+    /** What [wanted] of the [episodes] in a season's torrent take: an addon gives the size of one episode when it names a file, else that of the whole. 0: not known. */
+    fun packBytes(s: StremioCore.Stream, episodes: Int, wanted: Int): Long {
+        val size = s.sizeBytes ?: return 0
+        return if (s.fileIdx != null) size * maxOf(wanted, 1) else if (episodes > 0 && wanted in 1 until episodes) size / episodes * wanted else size
+    }
+
     /** A file in the library below the user's goal may be replaced by a better release. */
     fun needsUpgrade(haveScore: Int?, rules: Rules): Boolean = rules.choice.needsUpgrade(haveScore)
 

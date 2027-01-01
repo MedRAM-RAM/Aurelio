@@ -268,6 +268,16 @@ class Config(ctx: Context) {
         get() = prefs.getInt("clean_episode_days", 0)
         set(v) = prefs.edit().putInt("clean_episode_days", v).apply()
 
+    /** Shows that come a few episodes at a time ([AheadCore]): what was watched of them goes after a day, or sooner when the next one needs the room. */
+    var cleanAhead: Boolean
+        get() = prefs.getBoolean("clean_ahead", true)
+        set(v) = prefs.edit().putBoolean("clean_ahead", v).apply()
+
+    /** The usual download speed here, as measured ([AheadCore.Speed]). */
+    var usualSpeed: String
+        get() = prefs.getString("usual_speed", "")!!
+        set(v) = prefs.edit().putString("usual_speed", v).apply()
+
     var releaseNoHdr: Boolean
         get() = prefs.getBoolean("release_no_hdr", false)
         set(v) = prefs.edit().putBoolean("release_no_hdr", v).apply()
