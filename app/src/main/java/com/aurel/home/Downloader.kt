@@ -586,6 +586,40 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
             status?.numPeers() ?: 0, status?.numSeeds() ?: 0, job.o.optLong("limit"), status?.numConnections() ?: 0)
     }
 
+    // --- looking inside -----------------------------------------------------------------------
+
+    /**
+     * [length] bytes at [offset] of file [index] of download [key], for a look at what it holds; null while they have not
+     * arrived, and then they are fetched before the rest. Of a direct link only once it is whole.
+     */
+    @Synchronized fun peek(key: String, index: Int, offset: Long, length: Int): ByteArray? {
+        val job = jobs.firstOrNull { it.key == key } ?: return null
+        if (!job.torrent) {
+            val name = job.o.optString("name")
+            return if (job.done && name.isNotEmpty()) slice(File(job.folder, name), offset, length) else null
+        }
+        val handle = job.handle?.takeIf { it.isValid } ?: return null
+        val info = handle.torrentFile() ?: return null
+        if (index !in 0 until info.numFiles()) return null
+        val files = info.files()
+        val want = minOf(length.toLong(), files.fileSize(index) - offset).toInt()
+        if (want <= 0) return ByteArray(0)
+        val start = files.fileOffset(index) + offset
+        val missing = (start / info.pieceLength()..(start + want - 1) / info.pieceLength()).map { it.toInt() }.filter { !handle.havePiece(it) }
+        if (missing.isNotEmpty()) {
+            missing.forEach { handle.setPieceDeadline(it, 0) }
+            return null
+        }
+        return slice(File(job.folder, files.filePath(index)), offset, want)
+    }
+
+    private fun slice(f: File, offset: Long, length: Int): ByteArray? = runCatching {
+        java.io.RandomAccessFile(f, "r").use { file ->
+            val out = ByteArray(minOf(length.toLong(), file.length() - offset).toInt().coerceAtLeast(0))
+            file.seek(offset); file.readFully(out); out
+        }
+    }.getOrNull()
+
     // --- controls -----------------------------------------------------------------------------
 
     private fun job(key: String) = jobs.firstOrNull { it.key == key } ?: throw IOException("That download is no longer in the list")

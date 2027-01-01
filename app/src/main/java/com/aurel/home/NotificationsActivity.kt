@@ -52,7 +52,7 @@ class NotificationsActivity : MobileActivity() {
 
     private fun icon(k: NoticeCore.Kind?) = when (k) {
         NoticeCore.Kind.DOWNLOADED -> Icon.Download; NoticeCore.Kind.FILED -> Icon.Folder; NoticeCore.Kind.CLEANED -> Icon.Trash
-        NoticeCore.Kind.NOFIT -> Icon.Search; NoticeCore.Kind.SPACE -> Icon.Storage; NoticeCore.Kind.REVIEW -> Icon.Info; else -> Icon.Warning
+        NoticeCore.Kind.NOFIT -> Icon.Search; NoticeCore.Kind.SOUND -> Icon.Mic; NoticeCore.Kind.SPACE -> Icon.Storage; NoticeCore.Kind.REVIEW -> Icon.Info; else -> Icon.Warning
     }
 
     private fun phoneSheet() {

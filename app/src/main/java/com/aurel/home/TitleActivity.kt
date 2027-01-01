@@ -258,7 +258,7 @@ class TitleActivity : MobileActivity() {
         val cfg = Config(this); val now = cfg.profileOf(id)
         val g = design.group(parts)
         (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
-        g.item(design.listRow(Icon.Tune, now?.let { getString(R.string.profile_title_named, it.name) } ?: getString(R.string.profile_title), now?.let { profileSummary(it) } ?: getString(R.string.profile_none)) {
+        g.item(design.listRow(Icon.Tune, now?.let { if (it.name == profileSummary(it).take(40)) null else getString(R.string.profile_title_named, it.name) } ?: getString(R.string.profile_title), now?.let { profileSummary(it) } ?: getString(R.string.profile_none)) {
             design.chooseProfile(cfg, id) { drawParts() }
         }.view)
     }

@@ -23,6 +23,17 @@ class ProfileCoreTest {
         assertEquals(PickCore.Refusal.AUDIO, why(french, release("Film.2020.VOSTFR.1080p.WEB.x264")))
     }
 
+    @Test fun flagsBesideManySubtitlesAreNotADub() {
+        val need = rules(french).need!!
+        val flagged = release("[Trix] Show - 01 (BD 1080p AV1) [Dual Audio] [Multi Subs]").copy(title = "Multi Subs / Dual Audio / 🇬🇧 / 🇫🇷")
+        assertEquals("Japanese and English", 0, need.copy(anime = true).sound(flagged))
+        assertEquals(2, need.sound(release("Show - 01 MULTi BD 1080p x265")))
+        assertEquals("maybe: the file will tell", 1, need.sound(release("Show.1080p.WEB.Multi-Audio").copy(title = "Multi Audio / Multi Subs / 🇫🇷")))
+        val sure = release("Show.1080p.FRENCH.WEB", seeders = 30)
+        val maybe = release("Show.1080p.WEB-DL.Multi-Audio", seeders = 900).copy(title = "Multi Audio / 🇫🇷")
+        assertEquals(sure, SeriesCore.acceptable(listOf(maybe, sure), rules(french), emptySet()).first())
+    }
+
     @Test fun aReleaseThatNamesNoSoundHasTheOriginal() {
         val english = ProfileCore.Need(listOf("en"), emptyList(), false, anime = false)
         assertTrue(english.hasAudio(release("Film.2020.1080p.WEB-DL.x264-NTb")))

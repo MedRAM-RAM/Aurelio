@@ -124,7 +124,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         }
         val why = ranked.associateWith { SeriesCore.refusal(it, rules, pack = whole) }
         // After a search on its own found nothing as asked: the wanted sound first, then the best shared.
-        if (r.query["near"] == "1") ranked = ranked.sortedWith(compareByDescending<StremioCore.Stream> { why[it] == null }.thenByDescending { rules.need?.hasAudio(it) ?: true }.thenByDescending { it.seeders ?: 0 })
+        if (r.query["near"] == "1") ranked = ranked.sortedWith(compareByDescending<StremioCore.Stream> { why[it] == null }.thenByDescending { rules.need?.sound(it) ?: 2 }.thenByDescending { it.seeders ?: 0 })
         return Response.json(JSONObject()
             .put("streams", JSONArray(ranked.take(if (r.query["all"] == "1") 300 else 80).mapIndexed { i, s -> s.json(i).put("downloadable", usable(s)).put("fits", why[s] == null).put("why", why[s]?.key ?: JSONObject.NULL) }))
             .put("fakes", fakes.size).put("addons", found.addons).put("failed", JSONArray(found.failed)).put("client", Downloader.ID)

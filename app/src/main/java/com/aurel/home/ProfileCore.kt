@@ -64,17 +64,26 @@ object ProfileCore {
         private fun values(s: StremioCore.Stream, facet: ReleaseViewCore.Facet) = ReleaseViewCore.read(0, s, KNOWN).values[facet].orEmpty()
 
         /**
+         * 2: the names say a wanted sound; 1: it may well have it (a flag beside several sounds, or flags alone); 0: no.
          * A release that names no language has the original sound, taken to be English (Japanese of anime); so does one
-         * that says it has several, beside those it names. One that only says "dubbed" could be anything.
+         * that says it has several. Of anime "dual audio" is those two and no third one. One that only says "dubbed"
+         * could be anything. What the file itself holds is looked at once it arrives ([TrackCore]).
          */
-        fun hasAudio(s: StremioCore.Stream): Boolean {
-            if (audio.isEmpty()) return true
-            val said = values(s, ReleaseViewCore.Facet.AUDIO)
-            val codes = said.filter { it !in GENERIC }
+        fun sound(s: StremioCore.Stream): Int {
+            if (audio.isEmpty()) return 2
+            val values = values(s, ReleaseViewCore.Facet.AUDIO)
+            val codes = values.filter { it !in GENERIC }
+            val said = LanguageCore.read("${s.release}\n${s.name}\n${s.title}")
+            val animeDual = anime && said.dual && !said.multiAudio
+            val sure = codes.filter { it in said.named || it !in said.flags || animeDual && (it == "ja" || it == "en") }
             val original = if (anime) "ja" else "en"
-            val several = ReleaseViewCore.MULTI in said || ReleaseViewCore.DUAL in said
-            return audio.any { it in codes || it == original && (several || codes.isEmpty() && ReleaseViewCore.DUB !in said) }
+            val several = ReleaseViewCore.MULTI in values || ReleaseViewCore.DUAL in values
+            if (audio.any { it in sure || it == original && (several || codes.isEmpty() && ReleaseViewCore.DUB !in values) }) return 2
+            if (animeDual) return 0
+            return if (audio.any { it in codes || it in said.flags && (said.multiAudio || said.dual) }) 1 else 0
         }
+
+        fun hasAudio(s: StremioCore.Stream) = sound(s) > 0
 
         /** 2: a wanted subtitle is named, 1: only "multi subs", 0: neither, or none are wanted. */
         fun subs(s: StremioCore.Stream): Int {
