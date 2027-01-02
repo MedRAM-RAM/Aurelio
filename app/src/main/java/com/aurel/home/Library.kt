@@ -20,6 +20,8 @@ import java.util.concurrent.Executors
 class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = null,
               /** Movies and shows folders of another server on this phone ([AurelServerCore]), read only. */
               private val others: (MediaDirs) -> List<Pair<File?, File?>> = { emptyList() },
+              /** Titles that lie anywhere else on the phone ([Finder]). */
+              private val anywhere: () -> List<LibraryIndex.Item> = { emptyList() },
               private val identify: ((type: String, name: String, year: Int?) -> Triple<String, String, Int?>?)? = null) {
     private val lookups = Executors.newSingleThreadExecutor { r -> Thread(r, "identify").apply { isDaemon = true } }
     private val asked = ConcurrentHashMap.newKeySet<String>()
@@ -37,8 +39,10 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
                 val at = System.currentTimeMillis()
                 val keys = { f: File -> names.getOrPut(f.path) { LibraryIndex.episodeKeys(f) } }
                 // Aurelio's own first: of a movie both have, its own copy is the one listed.
-                val found = LibraryIndex.scan(d.movies, d.shows, keys) + others(d).flatMap { (movies, shows) -> LibraryIndex.scan(movies, shows, keys) }
-                found.let(::named).let(LibraryIndex::merge).sortedByDescending { it.added }.also { cache = Triple(at, d, it) }
+                val listed = LibraryIndex.scan(d.movies, d.shows, keys) + others(d).flatMap { (movies, shows) -> LibraryIndex.scan(movies, shows, keys) }
+                val here = listed.flatMapTo(HashSet()) { it.videos.values }
+                val loose = anywhere().mapNotNull { i -> i.videos.filterValues { it !in here }.takeIf { it.isNotEmpty() }?.let { i.copy(videos = it) } }
+                LibraryIndex.share(listed + loose, listOfNotNull(d.movies, d.shows) + otherFolders()).let(::named).let(LibraryIndex::merge).sortedByDescending { it.added }.also { cache = Triple(at, d, it) }
             }
         }
     }
@@ -46,14 +50,23 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
     /** The folders of [others] as they are now. */
     fun otherFolders(): List<File> = others(dirs()).flatMap { listOfNotNull(it.first, it.second) }
 
-    /** Throws when the title, or the part of it named, has files that belong to the other server. */
+    private fun norm(f: File) = f.absoluteFile.normalize()
+    private fun own() = dirs().let { d -> listOf(d.movies, d.shows).map(::norm) }
+
+    /** Whether [f] may be opened by a player: a file of a library folder, or one found elsewhere that the library lists. */
+    fun holds(f: File): Boolean {
+        val at = f.canonicalFile
+        if ((own() + otherFolders()).any { at.startsWith(it.canonicalFile) }) return true
+        return items().any { i -> i.found && i.videos.values.any { v -> v.canonicalFile == at || v.parentFile?.let { at.startsWith(it.canonicalFile) } == true && LibraryIndex.subtitles(v).any { it.canonicalFile == at } } }
+    }
+
+    /** Throws when the title, or the part of it named, has files outside Aurelio's own folders. */
     fun requireOwn(item: LibraryIndex.Item, season: Int? = null, episode: Int? = null) {
-        val d = dirs()
-        val own = listOf(d.movies, d.shows).map { it.absoluteFile.normalize() }
-        val folders = if (season == null) listOf(item.folder) + item.more else item.videos.filterKeys { k ->
+        val own = own()
+        val files = if (season == null) listOf(item.folder) + item.more else item.videos.filterKeys { k ->
             k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode")
-        }.values.map { f -> generateSequence(f.absoluteFile.normalize().parentFile) { it.parentFile }.firstOrNull { it.parentFile in own } ?: f }
-        if (folders.any { it.absoluteFile.normalize().parentFile !in own }) throw Told(R.string.err_aurel_server_files)
+        }.values
+        if (files.any { f -> own.none { norm(f).startsWith(it) } }) throw Told(R.string.err_aurel_server_files)
     }
 
     /** Whether files of [item] lie in another server's folders. */
@@ -65,20 +78,21 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
      */
     fun moveToOwn(item: LibraryIndex.Item): Int {
         val d = dirs()
-        fun norm(f: File) = f.absoluteFile.normalize()
         val own = norm(if (item.type == "series") d.shows else d.movies)
         val folders = (listOf(item.folder) + item.more).map(::norm)
         val videos = item.videos.values.map(::norm).toSet()
         // Its folder here, when it has one already: the parts come together.
-        val home = folders.firstOrNull { it.parentFile == own }
+        val home = folders.firstOrNull { it.parentFile == own && !item.sharedFolder(it) }
         var left = 0
         try {
             for (folder in folders.filter { it.parentFile != own }) {
-                val target = home ?: File(own, folder.name)
+                // A folder of many titles has a name that fits none of them.
+                val many = item.sharedFolder(folder)
+                val target = home ?: File(own, if (many) OrganizerCore.folderName(item.identity) else folder.name)
                 val mine = videos.filter { it.startsWith(folder) }.toSet()
                 val largest = mine.maxOfOrNull { it.length() } ?: continue
-                val files = folder.walkTopDown().filter { it.isFile }.toList()
-                val shared = files.any { MediaNameCore.isVideo(it.name) && it !in mine && it.length() > largest / 10 }
+                val files = if (many) mine.flatMap { LibraryIndex.companions(it) + it }.map(::norm).distinct() else folder.walkTopDown().filter { it.isFile }.toList()
+                val shared = !many && files.any { MediaNameCore.isVideo(it.name) && it !in mine && it.length() > largest / 10 }
                 val take = if (!shared) files else {
                     val stems = mine.map { it.parentFile to it.name.substringBeforeLast('.') + "." }
                     files.filter { f -> f in mine || !MediaNameCore.isVideo(f.name) && stems.any { (dir, stem) -> f.parentFile == dir && f.name.startsWith(stem) } }
@@ -93,7 +107,7 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
                         if (!f.delete()) { dest.delete(); throw IOException("Could not move ${f.name}") }
                     }
                 }
-                for (dir in folder.walkBottomUp().filter { it.isDirectory }.toList()) if (dir.list()?.isEmpty() == true) dir.delete()
+                if (!many) for (dir in folder.walkBottomUp().filter { it.isDirectory }.toList()) if (dir.list()?.isEmpty() == true) dir.delete()
             }
         } finally { changed() }
         return left
@@ -104,6 +118,8 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
         val known = store.peek()
         val missing = mutableListOf<Pair<String, LibraryIndex.Item>>()
         val out = items.map { item ->
+            // What the user said of a folder that is not to be renamed comes before everything.
+            known.optJSONObject(place(item))?.let { o -> return@map item.copy(imdb = o.text("id"), name = o.optString("name"), year = o.optInt("year").takeIf { it > 0 }) }
             if (item.imdb != null) return@map item
             val key = item.type + ":" + MediaNameCore.normalize(item.name) + ":" + (item.year ?: "")
             val hit = known.optJSONObject(key)
@@ -128,20 +144,29 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
         return out
     }
 
+    /** One folder, or one file where many share it. */
+    private fun place(item: LibraryIndex.Item) = "place:" + if (item.sharedFolder(item.folder)) item.videos.values.first().path else item.folder.path
+
+    /** Remembers which title [item] is, for files that keep their names. Its own id stays, and with it what was watched. */
+    fun name(item: LibraryIndex.Item, to: OrganizerCore.Identity) {
+        val store = found ?: return
+        store.edit { s -> s.put(place(item), JSONObject().put("id", to.imdb.orEmpty()).put("name", to.name).put("year", to.year ?: 0)) }
+        changed()
+    }
+
     fun find(type: String, id: String, name: String = "", year: Int? = null): LibraryIndex.Item? = LibraryIndex.find(items(), type, id, name, year)
 
     /**
-     * Deletes a movie or a show, or one season or episode of it, with the subtitles beside each video. Returns the
+     * Deletes a movie or a show, or one season or episode of it, with the subtitles of each video. Returns the
      * bytes freed. Files of the other server go too: this is only for what the user asked; whatever deletes on its own
      * checks [requireOwn] first.
      */
     fun delete(item: LibraryIndex.Item, season: Int? = null, episode: Int? = null): Long {
-        val d = dirs(); val series = item.type == "series"
-        fun norm(f: File) = f.absoluteFile.normalize()
-        val own = norm(if (series) d.shows else d.movies)
-        val tops = others(d).mapNotNull { if (series) it.second else it.first }.map(::norm).toSet() + own
-        val folders = listOf(item.folder) + item.more
-        for (f in folders) if (norm(f).parentFile !in tops) throw IOException("Not a library folder: ${f.path}")
+        val own = own()
+        val tops = otherFolders().map(::norm).toSet() + own
+        val folders = (listOf(item.folder) + item.more).map(::norm)
+        // A title's whole folder goes only when it is its own, and lies inside a library.
+        val whole = folders.filter { f -> !item.sharedFolder(f) && tops.any { f != it && f.startsWith(it) } }
         val videos = item.videos.filterKeys { k -> season == null || k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode") }.values.distinct()
         fun size(folder: File) = folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
         fun remove(folder: File): Long {
@@ -150,22 +175,23 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
             return bytes
         }
         fun removeVideo(f: File): Long {
-            val bytes = f.length(); val stem = f.name.substringBeforeLast('.') + "."
+            val bytes = f.length(); val with = LibraryIndex.companions(f); val places = LibraryIndex.places(f) - f.absoluteFile.parentFile!!
             if (!f.delete()) throw IOException("Could not delete ${f.name}")
-            f.parentFile?.listFiles { x -> x.isFile && x.name.startsWith(stem) && !MediaNameCore.isVideo(x.name) }?.forEach { it.delete() }
+            with.forEach { it.delete() }
+            for (d in places) if (d.list()?.isEmpty() == true) d.delete()
             return bytes
         }
         try {
             // Aurelio made its own folders, one to a title. In another server's library a folder may hold more than the
             // title: only its videos go, and the folder only when no other film or episode is left in it.
-            if (season == null && folders.all { norm(it).parentFile == own }) return folders.sumOf(::remove)
+            if (season == null && folders.all { it in whole && own.any(it::startsWith) }) return folders.sumOf(::remove)
             val largest = videos.maxOfOrNull { it.length() } ?: 0
             var freed = 0L
             for (f in videos) {
                 freed += removeVideo(f)
                 LibraryFiles.pruneParents(f, tops)
             }
-            if (season == null) for (folder in folders) if (folder.isDirectory && folder.walkTopDown().none {
+            if (season == null) for (folder in whole) if (folder.isDirectory && folder.walkTopDown().none {
                     it.isFile && MediaNameCore.isVideo(it.name) && it.length() > largest / 10
                 }) freed += remove(folder)
             return freed
@@ -175,6 +201,7 @@ class Library(private val dirs: () -> MediaDirs, private val found: JsonFile? = 
     /** Gives a title's folder the name of what it really is, which is what Jellyfin goes by. Returns the new folder. */
     fun rename(item: LibraryIndex.Item, id: OrganizerCore.Identity): File {
         requireOwn(item)
+        if (item.sharedFolder(item.folder)) throw Told(R.string.err_shared_folder)
         val to = File(item.folder.parentFile, OrganizerCore.folderName(id))
         if (to == item.folder) return to
         if (to.exists()) throw Told(R.string.err_in_library, to.name)

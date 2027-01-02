@@ -23,7 +23,8 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
     private fun permitted() = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** [key]: what makes it the same news again. [extra] goes with the entry, and says where a tap leads ([open]). */
-    private fun post(kind: NoticeCore.Kind, id: Int, title: String, text: String, extra: JSONObject = JSONObject(), key: String = "${kind.key}:$title:$text") {
+    private fun post(kind: NoticeCore.Kind, id: Int, title: String, text: String, extra: JSONObject = JSONObject(), key: String = "${kind.key}:$title:$text",
+                     action: Notification.Action? = null) {
         val entry = extra.put("kind", kind.key).put("key", key).put("title", title).put("text", text).put("at", System.currentTimeMillis())
         if (!runCatching { Notices.add(ctx, entry) }.getOrDefault(true)) return
         if (!cfg.mediaNotices || !cfg.noticeOn(kind.group) || !permitted()) return
@@ -33,9 +34,35 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or if (tab) Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0
         val open = PendingIntent.getActivity(ctx, id, screen.addFlags(flags), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
+            .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).apply { action?.let(::addAction) }.build()
         runCatching { nm.notify(id, n) }
     }
+
+    /** Titles that lay somewhere on the phone are in the library now. */
+    fun found(names: List<String>) = post(NoticeCore.Kind.FOUND, ID_FOUND, strings.resources.getQuantityString(R.plurals.notice_found, names.size, names.size), lines(names))
+
+    /** [new] need a yes; [all] with those from before. [sayYes]: the proposals can be taken from the notification. */
+    fun confirm(new: List<String>, all: Int, sayYes: Boolean) {
+        val yes = PendingIntent.getBroadcast(ctx, ID_CONFIRM, Intent(ctx, FoundActivity.Yes::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        post(NoticeCore.Kind.CONFIRM, ID_CONFIRM, strings.resources.getQuantityString(R.plurals.notice_confirm, all, all), lines(new),
+            action = if (sayYes) Notification.Action.Builder(null, strings.getString(R.string.found_yes_all), yes).build() else null)
+    }
+
+    /** [left] titles still wait: with none the question goes. */
+    fun confirmed(left: Int) { if (left == 0) nm.cancel(ID_CONFIRM) }
+
+    private fun lines(names: List<String>) = (names.take(6) + listOfNotNull(if (names.size > 6) "+" + (names.size - 6) else null)).joinToString("\n")
+
+    /** How far a long job on the library is; quiet, and gone with [worked]. */
+    fun working(title: String, name: String, done: Int, total: Int) {
+        if (!permitted()) return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_WORK, strings.getString(R.string.notice_work_channel), NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(ctx, ID_WORK, Intent(ctx, FoundActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        runCatching { nm.notify(ID_WORK, Notification.Builder(ctx, CHANNEL_WORK).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(name)
+            .setProgress(total, done, total == 0).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).build()) }
+    }
+
+    fun worked() = nm.cancel(ID_WORK)
 
     /** A player on the home network waits to be let in. Shown whatever the switches say: somebody is waiting in front of it. */
     fun signIn(ask: PairDesk.Ask) {
@@ -114,7 +141,11 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
     companion object {
         private const val CHANNEL = "media"
         private const val CHANNEL_SIGN_IN = "sign_in"
+        private const val CHANNEL_WORK = "work"
         private const val ID_SIGN_IN = 7097
+        private const val ID_FOUND = 7106
+        private const val ID_CONFIRM = 7107
+        private const val ID_WORK = 7108
         private const val ID_FILED = 7101
         private const val ID_REVIEW = 7102
         private const val ID_SPACE = 7103
@@ -129,6 +160,7 @@ class MediaNotices(private val ctx: Context, private val cfg: Config) {
         /** The screen an entry of the list is about. */
         fun open(ctx: Context, entry: JSONObject): Intent = when (NoticeCore.Kind.of(entry.optString("kind"))) {
             NoticeCore.Kind.FILED, NoticeCore.Kind.CLEANED -> Intent(ctx, LibraryActivity::class.java)
+            NoticeCore.Kind.FOUND, NoticeCore.Kind.CONFIRM -> Intent(ctx, FoundActivity::class.java)
             NoticeCore.Kind.REVIEW, NoticeCore.Kind.ERROR -> Intent(ctx, OrganizerActivity::class.java)
             NoticeCore.Kind.NOFIT, NoticeCore.Kind.SOUND -> Intent(ctx, TitleActivity::class.java).putExtra("type", entry.optString("type")).putExtra("id", entry.optString("imdb"))
                 .putExtra("name", entry.optString("name")).putExtra("pick", true)

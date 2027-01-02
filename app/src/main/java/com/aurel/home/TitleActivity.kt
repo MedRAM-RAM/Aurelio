@@ -64,6 +64,9 @@ class TitleActivity : MobileActivity() {
     override fun onResumeUnlocked() = refresh()
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); super.onDestroy() }
 
+    private var faces = emptyList<JSONObject>()
+    private var askedFaces = false
+
     private fun loadMeta() = mediaCall("GET", "discover/meta", mapOf("type" to type, "id" to id)) { r ->
         r.onFailure { metaError = it.text() }
         r.onSuccess {
@@ -122,10 +125,17 @@ class TitleActivity : MobileActivity() {
         head.addView(picture, LinearLayout.LayoutParams(-1, tall).apply { marginStart = -design.dp(Space.GUTTER); marginEnd = -design.dp(Space.GUTTER) })
 
         people.removeAllViews()
-        val who = listOf(R.string.title_directors to m.strings("directors").take(4).joinToString(", "), R.string.title_cast to m.strings("cast").take(8).joinToString(", "), R.string.title_country to m.words("country").orEmpty())
+        val who = listOf(R.string.title_directors to m.strings("directors").take(4).joinToString(", "), R.string.title_cast to if (faces.isEmpty()) m.strings("cast").take(8).joinToString(", ") else "", R.string.title_country to m.words("country").orEmpty())
         for ((label, value) in who) if (value.isNotEmpty()) {
             people.addView(design.text(getString(label), TypeStyle.TitleSmall), design.lp(top = Space.LG))
             people.addView(design.text(value, TypeStyle.BodyMedium, p.onSurfaceVariant))
+        }
+        if (faces.isNotEmpty()) {
+            people.addView(design.text(getString(R.string.title_cast), TypeStyle.TitleSmall), design.lp(top = Space.LG, bottom = Space.SM))
+            people.addView(design.faces(faces))
+        } else if (known && !askedFaces && meta != null) {
+            askedFaces = true
+            mediaCall("GET", "discover/people", mapOf("type" to type, "id" to id)) { r -> faces = r.getOrNull()?.objects("people").orEmpty(); if (faces.isNotEmpty()) drawHead() }
         }
     }
 
@@ -501,7 +511,7 @@ class TitleActivity : MobileActivity() {
             val g = group(R.string.title_in_library)
             g.row(Icon.Globe, getString(R.string.title_find_subs)) { subtitles(null, null) }
             g.row(Icon.Edit, getString(R.string.title_fix), o.optString("folder")) { fixMatch() }
-            if (o.optBoolean("elsewhere")) g.row(Icon.Copy, getString(R.string.move_title), getString(R.string.move_one_body)) { MoveUi(this, design) { refresh() }.show(type to o.optString("id")) }
+            if (o.optBoolean("elsewhere")) g.row(Icon.Copy, getString(R.string.move_title), getString(if (o.optBoolean("found")) R.string.move_found_body else R.string.move_one_body)) { MoveUi(this, design) { refresh() }.show(type to o.optString("id")) }
             g.row(Icon.Trash, getString(R.string.title_delete), value = sizeText(o.optLong("size"))) { delete(null, null) }
         }
         s.done(); s.show()
@@ -597,7 +607,7 @@ class TitleActivity : MobileActivity() {
     }
 
     private fun fixMatch() = design.pickTitle(type, name) { m ->
-        design.confirm(getString(R.string.title_fix_ask, m.name + m.year?.let { " ($it)" }.orEmpty()), getString(R.string.title_fix_body), getString(R.string.title_fix_do)) {
+        design.confirm(getString(R.string.title_fix_ask, m.name + m.year?.let { " ($it)" }.orEmpty()), getString(if (owned?.optBoolean("elsewhere") == true) R.string.title_fix_keeps else R.string.title_fix_body), getString(R.string.title_fix_do)) {
             val to = JSONObject().put("type", type).put("name", m.name).put("year", m.year ?: 0).put("imdb", m.id)
             mediaCall("POST", "library/rematch", body = part(null, null).put("to", to)) { r ->
                 r.onSuccess { finish(); openTitle(type, m.id, m.name, m.year ?: 0, m.poster.orEmpty()) }.onFailure { design.snackbar(it.text(), long = true) }

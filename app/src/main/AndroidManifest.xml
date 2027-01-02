@@ -103,6 +103,9 @@
             android:label="@string/dl_details" android:parentActivityName=".DownloadsActivity" />
         <activity android:name=".OrganizerActivity" android:theme="@style/AppTheme.Page" android:exported="false"
             android:label="@string/org_title" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".FoundActivity" android:theme="@style/AppTheme.Page" android:exported="false"
+            android:label="@string/found_title" android:parentActivityName=".LibraryActivity" />
+        <receiver android:name=".FoundActivity$Yes" android:exported="false" />
         <activity android:name=".MediaSettingsActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:parentActivityName=".SettingsActivity" />
         <activity android:name=".AddonsActivity" android:theme="@style/AppTheme.Page" android:exported="true"
             android:label="@string/addons_title" android:parentActivityName=".SettingsActivity" android:launchMode="singleTop">

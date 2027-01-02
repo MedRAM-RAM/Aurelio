@@ -192,6 +192,16 @@ object StremioCore {
     fun parseCalendar(o: JSONObject): Map<String, List<Video>> =
         o.objects("metasDetailed").ifEmpty { o.objects("metas") }.associate { m -> m.optString("id").ifEmpty { m.optString("imdb_id") } to videos(m) }
 
+    data class Person(val name: String, val role: String?, val photo: String?) {
+        fun json(): JSONObject = JSONObject().put("name", name).put("role", role.orEmpty()).put("photo", photo.orEmpty())
+    }
+
+    /** Who plays in a title, as the addons write it: Cinemeta Live's "credits_cast" and The Movie Database's "app_extras". */
+    fun people(meta: JSONObject): List<Person> = (meta.objects("credits_cast").ifEmpty { meta.optJSONObject("app_extras")?.objects("cast").orEmpty() }).mapNotNull { c ->
+        val photo = c.text("photo") ?: c.text("profile_path")
+        Person(c.text("name") ?: return@mapNotNull null, c.text("character"), if (photo != null && photo.startsWith("/")) "https://image.tmdb.org/t/p/w185$photo" else httpsOrNull(photo))
+    }.distinctBy { it.name }
+
     fun parseMeta(o: JSONObject): Meta? {
         val m = o.optJSONObject("meta") ?: return null
         val videos = videos(m)
@@ -200,7 +210,7 @@ object StremioCore {
             httpsOrNull(m.optString("background")), m.optString("description").ifEmpty { null },
             (m.optJSONArray("genres") ?: m.optJSONArray("genre"))?.strings().orEmpty(), m.optString("runtime").ifEmpty { null }, videos,
             m.optString("imdbRating").ifEmpty { null }, m.optString("released").ifEmpty { null }?.take(10),
-            (m.optJSONArray("cast") ?: m.optJSONObject("app_extras")?.optJSONArray("cast"))?.strings().orEmpty(),
+            (m.optJSONArray("cast") ?: m.optJSONObject("app_extras")?.optJSONArray("cast"))?.strings().orEmpty().ifEmpty { people(m).map { it.name } },
             (m.optJSONArray("director") ?: m.optJSONArray("directors"))?.strings().orEmpty(), m.optString("country").ifEmpty { null }, DiscoverCore.trailerUrl(m), m.text("status"),
         )
     }

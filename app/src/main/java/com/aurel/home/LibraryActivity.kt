@@ -92,6 +92,8 @@ class LibraryActivity : MobileActivity() {
         if (items.orEmpty().any { it.lacks }) row(Icon.Search, R.string.lib_search_missing) { searchMissing() }
         row(Icon.Layers, if (cfg.libraryLines) R.string.lib_as_wall else R.string.lib_as_list, "") { cfg.libraryLines = !cfg.libraryLines; draw(true) }
         row(Icon.Folder, R.string.org_title) { startActivity(Intent(this, OrganizerActivity::class.java)) }
+        row(Icon.Phone, R.string.found_title) { startActivity(Intent(this, FoundActivity::class.java)) }
+        row(Icon.Layers, R.string.arrange_title) { ArrangeUi(this, design) { load() }.show() }
         row(Icon.Copy, R.string.move_title) { MoveUi(this, design) { load() }.show() }
         row(Icon.Eye, R.string.watches_title) { startActivity(Intent(this, WatchesActivity::class.java)) }
         row(Icon.Calendar, R.string.series_chip_calendar) { monitored(0) }

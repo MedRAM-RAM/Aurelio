@@ -85,40 +85,14 @@ class OrganizerActivity : MobileActivity() {
     }
 
     private fun fileSheet(e: JSONObject) {
-        val guess = e.optJSONObject("guess")
-        val s = design.sheet(getString(R.string.lib_file_it), e.optString("path"))
-        var series = guess?.optString("type") == "series"
-        var nameOf: () -> String = { "" }
-        var fill: (StremioCore.MetaPreview) -> Unit = {}
-        val seasonRow = design.row()
-        val seg = design.segmented(listOf(getString(R.string.discover_movie), getString(R.string.discover_show)), if (series) 1 else 0) { series = it == 1; seasonRow.visibility = if (series) android.view.View.VISIBLE else android.view.View.GONE }
-        s.body.addView(seg.view, design.lp(top = Space.MD))
-        s.body.addView(design.button(getString(R.string.pick_title), ButtonKind.Tonal, Icon.Search) {
-            design.pickTitle(if (series) "series" else "movie", nameOf()) { m -> fill(m) }
-        }, design.lp(top = Space.MD))
-        val name = design.field(s.body, getString(R.string.lib_title), guess?.optString("name").orEmpty())
-        val year = design.field(s.body, getString(R.string.lib_year), guess?.optInt("year", 0)?.takeIf { it > 0 }?.toString().orEmpty(), numeric = true)
-        val imdb = design.field(s.body, getString(R.string.lib_imdb), guess?.optString("imdb").orEmpty().takeIf { it != "null" }.orEmpty(), hint = "tt0133093")
-        nameOf = { name.value }
-        fill = { m -> name.edit.setText(m.name); year.edit.setText(m.year?.toString().orEmpty()); imdb.edit.setText(m.id) }
-        val season = design.field(seasonRow, getString(R.string.title_season_label), guess?.optInt("season", -1)?.takeIf { it >= 0 }?.toString().orEmpty(), numeric = true)
-        val episode = design.field(seasonRow, getString(R.string.lib_episode), guess?.optJSONArray("episodes")?.optInt(0, -1)?.takeIf { it >= 0 }?.toString().orEmpty(), numeric = true)
-        season.view.layoutParams = design.lp(0, -2, 1f, top = Space.LG, end = Space.SM)
-        episode.view.layoutParams = design.lp(0, -2, 1f, top = Space.LG)
-        s.body.addView(seasonRow); seasonRow.visibility = if (series) android.view.View.VISIBLE else android.view.View.GONE
         var replace = false
-        s.body.addView(design.switchRow(null, getString(R.string.lib_replace), getString(R.string.lib_replace_body), false) { replace = it }.row.view, design.lp(top = Space.MD))
-        s.actions(getString(R.string.lib_file_it)) {
-            name.error(null)
-            if (name.value.isBlank()) { name.error(getString(R.string.lib_title_missing)); return@actions false }
-            val body = JSONObject().put("type", if (series) "series" else "movie").put("name", name.value.trim()).put("year", year.value.toIntOrNull() ?: 0)
-                .put("imdb", imdb.value.trim()).put("season", season.value.toIntOrNull() ?: -1).put("episode", episode.value.toIntOrNull() ?: -1).put("replace", replace)
-            mediaCall("POST", "library/review/${e.getString("id")}", body = body) { r ->
+        design.identitySheet(getString(R.string.lib_file_it), e.optString("path"), e.optJSONObject("guess"), getString(R.string.lib_file_it), more = { s ->
+            s.body.addView(design.switchRow(null, getString(R.string.lib_replace), getString(R.string.lib_replace_body), false) { replace = it }.row.view, design.lp(top = Space.MD))
+        }) { body ->
+            mediaCall("POST", "library/review/${e.getString("id")}", body = body.put("replace", replace)) { r ->
                 r.onSuccess { design.snackbar(getString(R.string.lib_filed, it.optString("destination"))); signature = ""; refresh() }.onFailure { design.snackbar(it.text(), long = true) }
             }
-            true
         }
-        s.show()
     }
 
     private fun runRow(r: JSONObject): LinearLayout {

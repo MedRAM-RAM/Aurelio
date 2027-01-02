@@ -177,7 +177,7 @@ class Organizer(
             val action = if (plan.action == Action.LOWER && t != null && !t.auto) Action.REVIEW else plan.action
             when (action) {
                 Action.IMPORT, Action.UPGRADE -> {
-                    val item = runCatching { place(f, plan, dirs, runId, fd.subs, r, fd.videosInRoot, beforeMove) }
+                    val item = runCatching { place(f, plan, dirs, runId, fd.subs, r, fd.videosInRoot, beforeMove = beforeMove) }
                         .getOrElse { e -> log.add("Could not file ${f.name}: ${e.message}"); errors += "${f.name}: ${e.message}"; null } ?: continue
                     items.put(item); imported += plan.destination!!; bySource[f.path] = plan.destination
                     qualities.put(plan.destination, plan.quality.score)
@@ -225,7 +225,8 @@ class Organizer(
         val key = (if (cfg.tmdbKey.isNotBlank()) "tmdb:" else "") + guess.type + ":" + MediaNameCore.normalize(guess.name) + ":" + (guess.year ?: "")
         val hit = cache.optJSONObject(key)
         val meta = if (hit != null) hit.takeIf { it.has("id") } else {
-            val m = runCatching { stremio.identify(guess.name, guess.year, guess.type) }.getOrNull()
+            // Without a network nothing is remembered: it is asked again at the next run.
+            val m = runCatching { stremio.identify(guess.name, guess.year, guess.type) }.getOrElse { return null }
             (m?.let { JSONObject().put("id", it.id).put("name", it.name).put("year", it.year ?: JSONObject.NULL) } ?: JSONObject()).also { cache.put(key, it) }
                 .takeIf { it.has("id") }
         } ?: return null
@@ -243,13 +244,14 @@ class Organizer(
     }
 
     /** Puts one file (and its subtitles) in the library; returns the journal entry. */
-    private fun place(src: File, plan: OrganizerCore.Plan, dirs: MediaDirs, runId: String, subs: Map<String, File>, srcRel: String, videosInRoot: Int, beforeMove: (File) -> Unit): JSONObject {
+    private fun place(src: File, plan: OrganizerCore.Plan, dirs: MediaDirs, runId: String, subs: Map<String, File>, srcRel: String, videosInRoot: Int,
+                      how: String = method(src, dirs), beforeMove: (File) -> Unit): JSONObject {
         val dest = dirs.lib(plan.destination!!)
         dest.parentFile!!.mkdirs()
         val item = JSONObject().put("source", src.path).put("dest", dest.path).put("action", plan.action.name.lowercase())
         fun install(): String {
             if (dest.exists()) throw IOException("Already exists: $dest")
-            return transfer(src, dest, method(src, dirs), beforeMove)
+            return transfer(src, dest, how, beforeMove)
         }
         val method = if (plan.action == Action.UPGRADE && plan.replaces != null && dirs.lib(plan.replaces).isFile) {
             val old = dirs.lib(plan.replaces)
@@ -265,10 +267,9 @@ class Organizer(
         val mine = OrganizerCore.subtitlesFor(srcRel, subs.keys.toList(), videosInRoot).mapNotNull { subs[it] }
         for (s in mine) runCatching {
             val info = OrganizerCore.subtitleInfo(s.name, src.name.substringBeforeLast('.'))
-            val name = OrganizerCore.subtitleName(base, info, MediaNameCore.extension(s.name)) { File(dest.parentFile, it).exists() }
-            val d = File(dest.parentFile, name)
-            val how = transfer(s, d, if (method(src, dirs) == "move") "move" else "copy") {}
-            placed.put(JSONObject().put("source", s.path).put("dest", d.path).put("method", how)
+            val d = subtitleFile(dest, info, MediaNameCore.extension(s.name))
+            val done = transfer(s, d, if (how == "move") "move" else "copy") {}
+            placed.put(JSONObject().put("source", s.path).put("dest", d.path).put("method", done)
                 .put("size", d.length()).put("modified", d.lastModified()))
         }
         item.put("subs", placed)
@@ -349,10 +350,10 @@ class Organizer(
                     if (old.exists() || !trash.renameTo(old)) throw IOException("Could not restore $old")
                     item.put("restored", true)
                 }
-                item.optJSONArray("subs")?.let { subs -> for (j in 0 until subs.length()) reverse(subs.getJSONObject(j)) }
+                val dirs = mediaDirs(); val tops = setOf(dirs.movies, dirs.shows).map { it.absoluteFile.normalize() }.toSet()
+                item.optJSONArray("subs")?.let { subs -> for (j in 0 until subs.length()) { reverse(subs.getJSONObject(j)); LibraryFiles.pruneParents(File(subs.getJSONObject(j).getString("dest")), tops) } }
                 item.put("undone", true)
-                val dirs = mediaDirs()
-                LibraryFiles.pruneParents(dest, setOf(dirs.movies, dirs.shows).map { it.absoluteFile.normalize() }.toSet())
+                LibraryFiles.pruneParents(dest, tops)
                 n++
             }
         } catch (e: IOException) {
@@ -390,7 +391,7 @@ class Organizer(
         val subs = mutableListOf<File>()
         if (loose(f, dirs)) subs += ownSubtitles(f) else walk(f.parentFile!!, mutableListOf(), subs)
         val size = f.length()
-        val item = place(f, plan, dirs, runId, subs.associateBy { it.path.removePrefix(above.path).trimStart('/') }, rel, 1, beforeMove)
+        val item = place(f, plan, dirs, runId, subs.associateBy { it.path.removePrefix(above.path).trimStart('/') }, rel, 1, beforeMove = beforeMove)
         val destination = requireNotNull(plan.destination)
         qualities.put(destination, plan.quality.score)
         state.child("done").put("${f.path}|$size", plan.destination)
@@ -413,13 +414,98 @@ class Organizer(
         review.remove(idx); store.save(state); e.getString("path")
     }
 
+    // --- bringing in and tidying up ----------------------------------------------------------
+
+    /** [moved]: where each video was and where it is now. [left]: what stayed, and why. */
+    class Adopted(val moved: Map<String, String>, val left: Map<String, String>)
+
+    /**
+     * Brings videos from anywhere on the phone into the library, each as what it is known to be, with its subtitles. They are
+     * moved whatever the setting for downloads says, and the whole of it can be undone as one run: calls with the same [runId] are one. [keep]: folders that stay when empty.
+     */
+    fun adopt(files: List<Pair<File, Identity>>, keep: Set<File>, runId: String = newRun()): Adopted = synchronized(lock) {
+        val dirs = mediaDirs(); val state = store.copy(); val qualities = state.child("quality"); val lib = DiskLibrary(dirs, qualities)
+        val now = System.currentTimeMillis()
+        val items = JSONArray(); val moved = LinkedHashMap<String, String>(); val left = LinkedHashMap<String, String>()
+        for ((f, id) in files) try {
+            if (!f.isFile) continue
+            val above = f.parentFile!!.parentFile ?: f.parentFile!!
+            fun rel(x: File) = x.path.removePrefix(above.path).trimStart('/')
+            val plan = OrganizerCore.planManual(OrganizerCore.Candidate(rel(f), f.length(), exact = true), id, lib, false)
+            if (plan.action !in setOf(Action.IMPORT, Action.UPGRADE)) { left[f.path] = plan.reason; continue }
+            // Alone in a folder of its own, everything there is its; in a folder of many only what has its name.
+            val alone = f.parentFile!!.listFiles { x -> MediaNameCore.isVideo(x.name) }.orEmpty().size == 1 &&
+                MediaNameCore.normalize(MediaNameCore.parse(f.parentFile!!.name).title) in setOf(MediaNameCore.normalize(MediaNameCore.parse(f.name).title), MediaNameCore.normalize(id.name))
+            val subs = LibraryIndex.places(f).flatMap { it.listFiles { x -> x.isFile && MediaNameCore.isSubtitle(x.name) }.orEmpty().toList() }.associateBy(::rel)
+            val item = place(f, plan, dirs, runId, subs, rel(f), if (alone) 1 else 2, "move") {}
+            items.put(item); moved[f.path] = item.getString("dest"); qualities.put(plan.destination!!, plan.quality.score)
+            LibraryFiles.pruneParents(f, keep)
+        } catch (e: Exception) { log.add("Could not move ${f.name}: ${e.message}"); left[f.path] = e.message.orEmpty() }
+        finish(state, runId, now, items)
+        log.add("Brought ${moved.size} files into the library")
+        Adopted(moved, left)
+    }
+
+    fun newRun(): String = System.currentTimeMillis().toString(36)
+
+    private fun finish(state: JSONObject, runId: String, now: Long, items: JSONArray) {
+        val same = state.objects("runs").firstOrNull { it.optString("id") == runId && !it.optBoolean("undone") }
+        if (same != null) same.getJSONArray("items").let { all -> for (i in 0 until items.length()) all.put(items.get(i)) }
+        else if (items.length() > 0) state.array("runs").let { runs -> runs.put(JSONObject().put("id", runId).put("at", now).put("items", items)); while (runs.length() > 30) runs.remove(0) }
+        store.save(state)
+    }
+
+    /** What the tidy layout would move in the folders of [item]: each file with its new place. */
+    fun untidy(item: LibraryIndex.Item): List<Pair<File, File>> {
+        val out = mutableListOf<Pair<File, File>>()
+        for (folder in (listOf(item.folder) + item.more).filter { !item.sharedFolder(it) }) {
+            val dirs = listOf(folder) + folder.listFiles { f -> f.isDirectory && !f.name.startsWith(".") && f.name.lowercase() !in OrganizerCore.SUBTITLE_DIRS + OrganizerCore.IMAGE_DIRS }.orEmpty()
+            for (d in dirs) for (f in d.listFiles { f -> f.isFile && !f.name.startsWith(".") }.orEmpty()) when {
+                MediaNameCore.isSubtitle(f.name) -> out += f to File(LibraryIndex.places(File(d, "x")).drop(1).firstOrNull() ?: File(d, OrganizerCore.SUBTITLES), f.name)
+                MediaNameCore.extension(f.name) in setOf("jpg", "jpeg", "png", "webp") -> out += f to File(File(folder, OrganizerCore.IMAGES), f.name)
+            }
+        }
+        return out.filter { !it.second.exists() }.distinctBy { it.second }
+    }
+
+    /** Puts the subtitles and pictures of Aurelio's own titles in folders of their own. Returns how many files moved. */
+    fun tidy(items: List<LibraryIndex.Item>, runId: String = newRun()): Int = synchronized(lock) {
+        val state = store.copy(); val now = System.currentTimeMillis(); val done = JSONArray()
+        for (item in items) for ((from, to) in untidy(item)) runCatching {
+            to.parentFile!!.mkdirs()
+            if (!from.renameTo(to)) throw IOException("Could not move ${from.name}")
+            done.put(JSONObject().put("source", from.path).put("dest", to.path).put("action", "tidy").put("method", "move").put("size", to.length()).put("modified", to.lastModified()))
+            if (to.parentFile!!.name == OrganizerCore.IMAGES) File(to.parentFile, ".nomedia").createNewFile()
+        }.onFailure { log.add("Tidying: ${it.message}") }
+        finish(state, runId, now, done)
+        if (done.length() > 0) log.add("Tidied ${done.length()} files")
+        done.length()
+    }
+
     // --- subtitles from addons ------------------------------------------------------------
 
-    /** The subtitle files beside [video] of each language. */
+    /** Where the subtitles of [video] go: a folder of their own in the library's tidy layout, beside it everywhere else. */
+    private fun subtitleDir(video: File): File {
+        val dir = video.absoluteFile.normalize().parentFile!!
+        if (!cfg.tidyFolders || mediaDirs().let { d -> listOf(d.movies, d.shows) }.none { dir.startsWith(it.absoluteFile.normalize()) }) return dir
+        return LibraryIndex.places(video).drop(1).firstOrNull() ?: File(dir, OrganizerCore.SUBTITLES)
+    }
+
+    /** A free name for one more subtitle of [video]; its folder is made. */
+    private fun subtitleFile(video: File, info: OrganizerCore.SubInfo, ext: String): File {
+        val dir = subtitleDir(video).also { it.mkdirs() }; val all = LibraryIndex.places(video) + dir
+        return File(dir, OrganizerCore.subtitleName(video.name.substringBeforeLast('.'), info, ext) { n -> all.any { File(it, n).exists() } })
+    }
+
+    private fun subtitleFiles(video: File): List<File> {
+        val base = video.name.substringBeforeLast('.')
+        return LibraryIndex.places(video).flatMap { it.listFiles().orEmpty().toList() }.filter { MediaNameCore.isSubtitle(it.name) && it.isFile && OrganizerCore.namedAfter(it.name, base) }
+    }
+
+    /** The subtitle files of [video] of each language. */
     private fun subtitlesBeside(video: File): Map<String, List<File>> {
         val base = video.name.substringBeforeLast('.')
-        return video.parentFile!!.listFiles().orEmpty().filter { MediaNameCore.isSubtitle(it.name) && OrganizerCore.namedAfter(it.name, base) }
-            .groupBy { OrganizerCore.subtitleInfo(it.name, base).lang.orEmpty() }
+        return subtitleFiles(video).groupBy { OrganizerCore.subtitleInfo(it.name, base).lang.orEmpty() }
     }
 
     /** The wanted languages with fewer than [atLeast] subtitle files beside [video], a file of the title [imdb]. */
@@ -444,8 +530,7 @@ class Organizer(
             .getOrElse { if (own.isEmpty()) throw it else emptyList() }
         val count = cfg.subtitleCount
         // The video's own subtitles, before any is added: what the new ones are timed against.
-        val references = if (!cfg.subtitleTiming) emptyList() else dest.parentFile!!.listFiles().orEmpty()
-            .filter { MediaNameCore.isSubtitle(it.name) && OrganizerCore.namedAfter(it.name, base) && it.length() <= 3 shl 20 }
+        val references = if (!cfg.subtitleTiming) emptyList() else subtitleFiles(dest).filter { it.length() <= 3 shl 20 }
             .map { SubtitleText.decode(it.readBytes(), OrganizerCore.subtitleInfo(it.name, base).lang) }
         val before = subtitlesBeside(dest)
         for (lang in missing.toList()) {
@@ -472,8 +557,7 @@ class Organizer(
             for (k in keep) {
                 val (bytes, ext) = got[k.index]
                 runCatching {
-                    val name = OrganizerCore.subtitleName(base, OrganizerCore.SubInfo(lang, false, false), ext) { File(dest.parentFile, it).exists() }
-                    File(dest.parentFile, name).writeBytes(if (k.offsetMs == 0L) bytes else SubtitleTimingCore.shift(texts[k.index], k.offsetMs).toByteArray())
+                    subtitleFile(dest, OrganizerCore.SubInfo(lang, false, false), ext).writeBytes(if (k.offsetMs == 0L) bytes else SubtitleTimingCore.shift(texts[k.index], k.offsetMs).toByteArray())
                     saved++
                 }
             }
@@ -499,8 +583,7 @@ class Organizer(
         val raw = sub.load()
         val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
         val ext = OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file")
-        val name = OrganizerCore.subtitleName(video.name.substringBeforeLast('.'), OrganizerCore.SubInfo(lang, false, false), ext) { File(video.parentFile, it).exists() }
-        File(video.parentFile, name).writeBytes(bytes)
+        subtitleFile(video, OrganizerCore.SubInfo(lang, false, false), ext).writeBytes(bytes)
         log.add("Subtitle ($lang) added for ${video.name}")
     }
 

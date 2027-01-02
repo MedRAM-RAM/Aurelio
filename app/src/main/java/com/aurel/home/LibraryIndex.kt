@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.util.Locale
 
 /** What the library holds, as Stremio sees it, and the addon's answers. Plain java.io: unit tested. */
 object LibraryIndex {
@@ -16,7 +17,14 @@ object LibraryIndex {
         val folder: File,
         /** More folders of the same show ("Show S01", "Show S02"), see [merge]. */
         val more: List<File> = emptyList(),
-    )
+        /** Those of its folders that hold something else too ([share]): never deleted, moved or renamed as a whole. */
+        val shared: Set<File> = emptySet(),
+        /** It lies somewhere on the phone, outside every library ([Finder]). */
+        val found: Boolean = false,
+    ) {
+        val identity get() = OrganizerCore.Identity(type, name, year, imdb)
+        fun sharedFolder(f: File) = f in shared
+    }
 
     fun scan(root: File): List<Item> = scan(File(root, OrganizerCore.MOVIES), File(root, OrganizerCore.SHOWS))
 
@@ -38,23 +46,132 @@ object LibraryIndex {
     }
 
     /** Every title on disk, newest first; [keys] can remember what [episodeKeys] said about a file. */
-    fun scan(movies: File?, shows: File?, keys: (File) -> List<String> = ::episodeKeys): List<Item> {
-        fun videos(d: File) = d.listFiles { f -> !f.name.startsWith(".") && MediaNameCore.isVideo(f.name) && f.isFile }.orEmpty()
-        fun titles(top: File?) = top?.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty()
+    fun scan(movies: File?, shows: File?, keys: (File) -> List<String> = ::episodeKeys): List<Item> =
+        Reader(keys).let { r -> movies?.let(r::movies); shows?.let(r::shows); share(r.out).sortedByDescending { it.added } }
+
+    /** Folders that are part of a title, not one. Jellyfin's "Specials" is a season. */
+    private val PARTS = OrganizerCore.EXTRAS.keys - "specials" + OrganizerCore.SUBTITLE_DIRS + OrganizerCore.IMAGE_DIRS + setOf("sample", "samples", "screens", "proof", "metadata")
+    private val DISC = Regex("""(?i)(?:cd|dvd|disc|disk|part)[ ._-]?\d{1,2}|video_ts|bdmv|stream""")
+    private val SEASON = Regex("""(?i)(?:season|saison|temporada|staffel|sezon|series|s|الموسم)[ ._-]?\d{1,4}|specials|\d{1,2}""")
+    private val COUNTRY = Regex("""(?:us|uk|au|nz|ca|tr)?(?:19|20)?(?:\d{2})?""")
+    private const val DEEP = 4
+
+    /** Reads folders that keep to no single layout: one title to a folder, many in one, loose files, folders in folders. */
+    private class Reader(private val keys: (File) -> List<String>) {
         val out = mutableListOf<Item>()
-        for (d in titles(movies)) {
-            val video = videos(d).maxByOrNull { it.length() } ?: continue
-            val (imdb, name, year) = folderTitle(d.name)
+
+        private fun list(d: File) = d.listFiles { f -> !f.name.startsWith(".") }.orEmpty().sortedBy { it.name }
+        private fun videos(d: File) = list(d).filter { MediaNameCore.isVideo(it.name) && it.isFile && !OrganizerCore.isSample(it.name, it.length()) }
+        private fun folders(d: File) = list(d).filter { it.isDirectory && it.name.lowercase(Locale.ROOT) !in PARTS }
+        private fun norm(s: String) = MediaNameCore.normalize(s)
+        /** "The Office" and "The Office US" are one show as far as file names go; "Star Trek" and "Star Trek Picard" are not. */
+        private fun alike(a: String, b: String) = a == b || a.isNotEmpty() && b.isNotEmpty() && (a.startsWith(b) && COUNTRY.matches(a.drop(b.length)) || b.startsWith(a) && COUNTRY.matches(b.drop(a.length)))
+
+        fun movies(top: File) { films(top, videos(top), loose = true); folders(top).forEach { film(it, 0) } }
+
+        private fun film(d: File, depth: Int) {
+            val own = videos(d); val inner = folders(d)
+            if (own.isEmpty()) {
+                val discs = inner.filter { DISC.matches(it.name) }.flatMap(::videos)
+                if (discs.isNotEmpty()) film(d, discs)
+                else if (depth < DEEP) inner.forEach { film(it, depth + 1) }
+                return
+            }
+            if (!films(d, own, loose = false) && depth < DEEP) inner.filter { !DISC.matches(it.name) }.forEach { film(it, depth + 1) }
+        }
+
+        /** The one film of folder [d]. */
+        private fun film(d: File, files: List<File>) {
+            val video = files.maxBy { it.length() }
+            var (imdb, name, year) = folderTitle(d.name)
+            // A folder that says less than its file: "New folder", "Action", or the name without the year.
+            if (imdb == null && year == null) MediaNameCore.parse(video.name).let { p -> if (p.year != null && p.title.isNotEmpty() && !p.isEpisode) { name = p.title; year = p.year } }
             out += Item(imdb ?: localId("m", d.name), "movie", name, year, imdb, video.lastModified(), mapOf("" to video), d)
         }
-        for (d in titles(shows)) {
-            val eps = LinkedHashMap<String, File>()
-            for (dir in listOf(d) + titles(d)) for (f in videos(dir)) keys(f).forEach { eps.putIfAbsent(it, f) }
-            if (eps.isEmpty()) continue
+
+        /** The films among [files], which lie directly in [d]. True when they are one and [d] is its folder. */
+        private fun films(d: File, files: List<File>, loose: Boolean): Boolean {
+            if (files.isEmpty()) return false
+            val (imdb, title, folderYear) = folderTitle(d.name)
+            val said = files.associateWith { MediaNameCore.parse(it.name) }
+            val episodes = files.filter { f -> said.getValue(f).let { it.season != null && it.episodes.isNotEmpty() } }
+            if (loose || imdb == null && episodes.size == files.size) episodes(d, episodes)
+            val rest = files - episodes.toSet()
+            if (rest.isEmpty()) return false
+            if (imdb != null && !loose) { film(d, rest); return true }
+            val largest = rest.maxOf { it.length() }
+            // Different cuts and discs of a film carry its title; a clip beside it has neither a year nor a film's size.
+            val groups = rest.groupBy { f -> norm(said.getValue(f).title) }
+            val mine = groups.keys.firstOrNull { it == norm(title) } ?: if (folderYear != null) norm(title) else null
+            val others = groups.filter { (t, fs) -> t.isNotEmpty() && t != mine && fs.any { f ->
+                if (mine == null) said.getValue(f).year != null || f.length() >= largest / 5 else said.getValue(f).let { it.year != null && it.year != folderYear } && f.length() >= largest / 10
+            } }
+            if (!loose && others.size <= (if (mine == null) 1 else 0)) { film(d, rest); return true }
+            for ((t, fs) in others) {
+                val f = fs.maxBy { it.length() }; val p = said.getValue(f)
+                out += Item(localId("m", "$t:${p.year ?: ""}"), "movie", p.title, p.year, null, f.lastModified(), mapOf("" to f), d)
+            }
+            if (!loose && mine in groups) film(d, groups.getValue(mine!!))
+            return false
+        }
+
+        fun shows(top: File) { episodes(top, videos(top)); looseFilms(top, videos(top)); folders(top).forEach { show(it, 0) } }
+
+        /** Films put among the shows: only those that say their year and no episode. */
+        private fun looseFilms(d: File, files: List<File>) {
+            for (f in files) MediaNameCore.parse(f.name).let { p ->
+                if (p.year != null && !p.isSeries && p.title.isNotEmpty()) out += Item(localId("m", "${norm(p.title)}:${p.year}"), "movie", p.title, p.year, null, f.lastModified(), mapOf("" to f), d)
+            }
+        }
+
+        private fun below(d: File, depth: Int = 0): List<File> = videos(d) + if (depth < DEEP) folders(d).flatMap { below(it, depth + 1) } else emptyList()
+
+        private fun show(d: File, depth: Int) {
             val (imdb, name, year) = folderTitle(d.name)
+            val direct = videos(d); val inner = folders(d)
+            if (imdb == null && year == null) {
+                // "Arabic shows/Name/…": the folder holds shows, it is not one.
+                val title = norm(name)
+                fun itself(sub: File): Boolean {
+                    if (SEASON.matches(sub.name)) return false
+                    val called = norm(folderTitle(sub.name).second)
+                    if (called.isEmpty() || alike(called, title)) return false
+                    return folders(sub).any { SEASON.matches(it.name) && videos(it).isNotEmpty() } ||
+                        videos(sub).any { f -> MediaNameCore.parse(f.name).let { p -> p.isEpisode && norm(p.title).let { it.isNotEmpty() && !alike(it, title) && alike(it, called) } } }
+                }
+                if (depth < DEEP && inner.any(::itself)) { episodes(d, direct); looseFilms(d, direct); inner.forEach { show(it, depth + 1) }; return }
+                val named = direct.mapNotNull { f -> MediaNameCore.parse(f.name).takeIf { it.season != null && it.episodes.isNotEmpty() && it.title.isNotEmpty() }?.let { norm(it.title) } }.distinct()
+                if (inner.isEmpty() && named.size > 1 && named.none { alike(it, title) } && named.any { a -> named.none { b -> a != b && alike(a, b) } }) { episodes(d, direct); return }
+            }
+            val eps = LinkedHashMap<String, File>()
+            for (f in below(d)) keys(f).forEach { eps.putIfAbsent(it, f) }
+            if (eps.isEmpty()) { looseFilms(d, direct); return }
             out += Item(imdb ?: localId("s", d.name), "series", name, year, imdb, eps.values.maxOf { it.lastModified() }, eps, d)
         }
-        return out.sortedByDescending { it.added }
+
+        /** Episodes of any number of shows side by side, told apart by their names. */
+        private fun episodes(d: File, files: List<File>) {
+            val named = files.mapNotNull { f -> MediaNameCore.parse(f.name).takeIf { it.isEpisode && it.title.isNotEmpty() }?.let { it to f } }
+            val shows = mutableListOf<Pair<String, MutableList<Pair<MediaNameCore.Parsed, File>>>>()
+            for (one in named.sortedBy { it.first.title.length }) {
+                val t = norm(one.first.title)
+                (shows.firstOrNull { alike(it.first, t) } ?: (t to mutableListOf<Pair<MediaNameCore.Parsed, File>>()).also { shows += it }).second += one
+            }
+            for ((t, all) in shows) {
+                val eps = LinkedHashMap<String, File>()
+                for ((_, f) in all.sortedBy { it.second.name }) keys(f).forEach { eps.putIfAbsent(it, f) }
+                if (eps.isEmpty()) continue
+                out += Item(localId("s", t), "series", all.first().first.title, all.firstNotNullOfOrNull { it.first.year }, null, eps.values.maxOf { it.lastModified() }, eps, d)
+            }
+        }
+    }
+
+    /** Notes on each title which of its folders hold something else as well. */
+    fun share(items: List<Item>, tops: Collection<File> = emptyList()): List<Item> {
+        val count = items.groupingBy { it.folder }.eachCount()
+        val around = HashSet(tops)
+        for (f in count.keys) { var up = f.parentFile; while (up != null && around.add(up)) up = up.parentFile }
+        return items.map { i -> if (i.folder in around || count.getValue(i.folder) > 1) i.copy(shared = i.shared + i.folder) else i }
     }
 
     /**
@@ -74,11 +191,11 @@ object LibraryIndex {
             val old = all.sortedWith(compareBy({ s -> s.videos.values.minOf { it.lastModified() } }, { it.folder.name }))
             val videos = LinkedHashMap<String, File>()
             for (s in old) for ((k, f) in s.videos) videos.putIfAbsent(k, f)
-            old.first().copy(added = all.maxOf { it.added }, videos = videos, more = old.drop(1).map { it.folder })
+            old.first().copy(added = all.maxOf { it.added }, videos = videos, more = old.drop(1).map { it.folder }.filter { it != old.first().folder }.distinct(), shared = all.flatMap { it.shared }.toSet())
         }
     }
 
-    private fun localId(kind: String, folder: String): String {
+    internal fun localId(kind: String, folder: String): String {
         val h = MessageDigest.getInstance("SHA-1").digest(folder.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
         return "aurel:$kind:$h"
     }
@@ -172,7 +289,7 @@ object LibraryIndex {
                 JSONObject().put("streams", JSONArray().put(JSONObject()
                     .put("name", "Aurelio library\n" + (q.label.ifEmpty { "?" }))
                     // "description" alone: Stremio refuses a stream that has a "title" too.
-                    .put("description", f.name + "\n" + "%.2f GB".format(java.util.Locale.ROOT, f.length() / 1073741824.0))
+                    .put("description", f.name + "\n" + "%.2f GB".format(Locale.ROOT, f.length() / 1073741824.0))
                     .put("url", "$base/file/${enc(id)}/${enc(f.name)}")
                     // Plain http is never "web ready", whatever the file: Stremio then plays it through its own server.
                     .put("behaviorHints", JSONObject().put("notWebReady", true)
@@ -193,15 +310,28 @@ object LibraryIndex {
 
     fun subtitles(video: File): List<File> = Beside().subtitles(video)
 
-    /** The subtitles beside many videos, each folder read once: a season's folder holds as many files as it has episodes. */
+    /** What goes with [video] when it goes: everything but videos that has its name, beside it or in its subtitle folder. */
+    fun companions(video: File): List<File> {
+        val stem = video.name.substringBeforeLast('.') + "."
+        return places(video).flatMap { d -> d.listFiles { f -> f.isFile && f.name.startsWith(stem) && !MediaNameCore.isVideo(f.name) }.orEmpty().toList() }
+    }
+
+    /** The video's own folder and the subtitle folders in it. */
+    fun places(video: File): List<File> {
+        val d = video.absoluteFile.parentFile ?: return emptyList()
+        return listOf(d) + d.listFiles { f -> f.name.lowercase(Locale.ROOT) in OrganizerCore.SUBTITLE_DIRS && f.isDirectory }.orEmpty()
+    }
+
+    /** The subtitles of many videos, each folder read once: a season's folder holds as many files as it has episodes. */
     class Beside {
         private val folders = HashMap<File, List<File>>()
 
         fun subtitles(video: File): List<File> {
             val base = video.name.substringBeforeLast('.')
             val dir = video.parentFile ?: return emptyList()
-            return folders.getOrPut(dir) { dir.listFiles { f -> MediaNameCore.extension(f.name) in KINDS && f.isFile }?.sortedWith(compareBy({ it.lastModified() }, { it.name })).orEmpty() }
-                .filter { OrganizerCore.namedAfter(it.name, base) }
+            return folders.getOrPut(dir) {
+                places(video).flatMap { d -> d.listFiles { f -> MediaNameCore.extension(f.name) in KINDS && f.isFile }.orEmpty().toList() }.sortedWith(compareBy({ it.lastModified() }, { it.name }))
+            }.filter { OrganizerCore.namedAfter(it.name, base) }
         }
 
         private companion object { val KINDS = setOf("srt", "vtt", "ass", "ssa") }

@@ -221,6 +221,16 @@ class MediaSettingsActivity : MobileActivity() {
     // --- the library and its folders ------------------------------------------------------------------
 
     private fun drawLibrary() {
+        val found = design.group(content, getString(R.string.found_title), getString(R.string.found_set_body))
+        found.pick(Icon.Search, R.string.found_mode, null, listOf("auto" to getString(R.string.found_auto), "ask" to getString(R.string.found_ask), "manual" to getString(R.string.found_manual)), cfg.findMode,
+            listOf(R.string.found_auto_body, R.string.found_ask_body, R.string.found_manual_body)) { cfg.findMode = it }
+        if (cfg.findMode != "manual") found.pick(Icon.Clock, R.string.found_every, null, listOf(6, 12, 24, 72, 168).map { it to if (it < 24) resources.getQuantityString(R.plurals.found_hours, it, it) else resources.getQuantityString(R.plurals.found_days, it / 24, it / 24) }, cfg.findHours) { cfg.findHours = it }
+        found.pick(Icon.Folder, R.string.found_after, null, listOf(false to getString(R.string.found_stay), true to getString(R.string.found_move)), cfg.findMove, listOf(R.string.found_stay_body, R.string.found_move_body)) { cfg.findMove = it }
+        found.item(design.listRow(Icon.Phone, getString(R.string.found_open), getString(R.string.found_open_body)) { startActivity(Intent(this, FoundActivity::class.java)) }.view)
+        val tidy = design.group(content, getString(R.string.tidy_title))
+        tidy.pick(Icon.Layers, R.string.tidy_layout, null, listOf(true to getString(R.string.tidy_folders), false to getString(R.string.tidy_beside)), cfg.tidyFolders, listOf(R.string.tidy_folders_body, R.string.tidy_beside_body)) { cfg.tidyFolders = it }
+        tidy.switch(Icon.Image, R.string.tidy_pictures, R.string.tidy_pictures_body, cfg.savePictures) { cfg.savePictures = it }
+        tidy.item(design.listRow(Icon.Sparkle, getString(R.string.arrange_title), getString(R.string.arrange_body)) { ArrangeUi(this, design) {}.show() }.view)
         val g = design.group(content, getString(R.string.lib_organizer))
         g.pick(Icon.Link, R.string.lib_method, null, listOf("move" to getString(R.string.lib_method_move), "link" to getString(R.string.lib_method_link)), cfg.organizeMethod,
             listOf(R.string.lib_method_move_body, R.string.lib_method_link_body)) { cfg.organizeMethod = it }
