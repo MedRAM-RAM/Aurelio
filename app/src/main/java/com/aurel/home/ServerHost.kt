@@ -52,7 +52,6 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         http = null
         nsd?.let { l -> runCatching { ctx.getSystemService(NsdManager::class.java).unregisterService(l) } }
         nsd = null
-        fetching.shutdownNow()
         warmer.shutdownNow()
     }
 
@@ -92,12 +91,15 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     override fun segments(imdb: String, season: Int, episode: Int): org.json.JSONArray? {
         if (!cfg.skipSegments || !OrganizerCore.IMDB.matches(imdb)) return null
         val saved = File(ctx.filesDir, "server/segments/$imdb-$season-$episode.json")
-        // New episodes get their times in the days after: an old answer is asked again, and serves when that fails.
-        if (!saved.isFile || System.currentTimeMillis() - saved.lastModified() > SeriesCore.DAY) runCatching {
-            val raw = Stremio.get("$SEGMENTS?imdb_id=$imdb&season=$season&episode=$episode", 4_000, 64 shl 10)
+        fun ask() {
+            val raw = Stremio.get("$SEGMENTS?imdb_id=$imdb&season=$season&episode=$episode", 8_000, 64 shl 10)
             saved.parentFile?.mkdirs()
             saved.writeText(PlaybackCore.segments(JSONObject(String(raw))).toString())
         }
+        // The episode is opened by this answer: it does not wait for a site that is slow or blocked.
+        if (!saved.isFile) extras.wait("segments:${saved.name}", SEGMENTS_MS, ::ask)
+        // New episodes get their times in the days after: an old answer is asked again, and serves meanwhile.
+        else if (System.currentTimeMillis() - saved.lastModified() > SeriesCore.DAY) extras.start("segments:${saved.name}", ::ask)
         return runCatching { org.json.JSONArray(saved.readText()) }.getOrNull()?.takeIf { it.length() > 0 }
     }
 
@@ -120,17 +122,9 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         return kept
     }
 
-    private var fetching = Executors.newFixedThreadPool(3)
+    private val extras = Soon(4)
+    private val posters = Soon(8)
     private val infos = ConcurrentHashMap<String, TitleInfo>()
-    private val asked = ConcurrentHashMap<String, Long>()
-
-    private fun later(key: String, block: () -> Unit) {
-        val now = System.currentTimeMillis()
-        if (now - (asked[key] ?: 0) < 10 * 60_000) return
-        asked[key] = now
-        if (fetching.isShutdown) fetching = Executors.newFixedThreadPool(3)
-        fetching.execute { runCatching(block) }
-    }
 
     private val infoDir = File(ctx.filesDir, "server/info")
 
@@ -139,8 +133,8 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         val saved = File(infoDir, "$id.json")
         val known = infos[id] ?: if (saved.isFile) runCatching { read(JSONObject(saved.readText())) }.getOrNull()?.also { infos[id] = it } else null
         // A show gets new episodes: its details are read again now and then, and the old ones serve meanwhile.
-        if (known == null || (item.type == "series" && System.currentTimeMillis() - saved.lastModified() > INFO_MS)) later("info:$id") {
-            val meta = engine.stremio.meta(item.type, id) ?: return@later
+        if (known == null || (item.type == "series" && System.currentTimeMillis() - saved.lastModified() > INFO_MS)) extras.start("info:$id") {
+            val meta = engine.stremio.meta(item.type, id) ?: return@start
             infoDir.mkdirs()
             saved.writeText(meta.json().toString())
             infos[id] = read(meta.json())
@@ -221,16 +215,14 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         val file = File(pictures, "$id-$type.jpg")
         if (file.isFile) return file
         val kind = if (type == "Backdrop") "background/medium" else "poster/medium"
-        // Asked for by the player that is waiting for it, so it is fetched now; one that failed is left alone for a while.
-        val now = System.currentTimeMillis()
-        if (now - (asked["picture:${file.name}"] ?: 0) < 10 * 60_000) return null
-        runCatching {
+        // The player waits for it, all episodes of a show for the same one: it is fetched once, and nobody waits for long.
+        posters.wait(file.name, PICTURE_MS) {
             val bytes = Stremio.get("https://images.metahub.space/$kind/$id/img", 8_000, 2 shl 20)
             pictures.mkdirs()
             val part = File.createTempFile(id, ".part", pictures)
             part.writeBytes(bytes)
             part.renameTo(file)
-        }.onFailure { asked["picture:${file.name}"] = now }
+        }
         return file.takeIf { it.isFile }
     }
 
@@ -255,10 +247,12 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
 
     override fun seen() { if (!cfg.playerSeen) cfg.playerSeen = true }
 
-    override fun wake() { asked.clear(); engine.online() }
+    override fun wake() { extras.forget(); posters.forget(); engine.online() }
 
     companion object {
         private const val SEGMENTS = "https://api.introdb.app/segments"
+        private const val SEGMENTS_MS = 1_200L
+        private const val PICTURE_MS = 5_000L
         private const val INFO_MS = 24 * 3_600_000L
 
         fun accounts(ctx: Context) = ServerAccounts(JsonFile.of(File(ctx.filesDir, "server.json"))) { Config(ctx).watchedPct }

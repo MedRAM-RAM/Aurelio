@@ -101,10 +101,39 @@ object FoundCore {
     fun group(id: Identity, path: String): String =
         if (id.series && id.episodes.isEmpty()) "file:" + path else id.type + ":" + MediaNameCore.normalize(id.name) + ":" + (id.year ?: "")
 
+    /** Which episodes of a show there are: "S01E03", "S01 · S02". */
+    fun parts(all: List<Identity>): String {
+        val eps = all.flatMap { i -> i.episodes.map { (i.season ?: 1) to it } }.distinct()
+        return if (eps.size == 1) "S%02dE%02d".format(Locale.ROOT, eps[0].first, eps[0].second) else eps.map { it.first }.distinct().sorted().joinToString(" · ") { "S%02d".format(Locale.ROOT, it) }
+    }
+
     // --- how certain --------------------------------------------------------------------------------------
 
-    /** What a search gave for a name: [exact] has the same name and year, [near] only looks like it. */
-    data class Match(val exact: StremioCore.MetaPreview?, val near: StremioCore.MetaPreview?)
+    /** What a search gave for a name: [exact] has the same name and year, [near] only looks like it. [certain]: more than its name says so. */
+    data class Match(val exact: StremioCore.MetaPreview?, val near: StremioCore.MetaPreview?, val certain: Boolean = false)
+
+    /** For comparing titles: as [MediaNameCore.normalize], and Arabic letters that are written one for the other are one. */
+    fun key(name: String) = MediaNameCore.normalize(name).replace("ـ", "").replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
+
+    private val AKA = Regex("""(?i)\s+(?:a\.?k\.?a\.?|aka)\s+""")
+    private val ARABIC = Regex("""[\u0600-\u06FF]""")
+    val String.arabic get() = ARABIC.containsMatchIn(this)
+
+    /** The names a title may have in a file name: the whole, both sides of "AKA", and the Arabic and the Latin half of one that has both. */
+    fun names(name: String): List<String> {
+        val out = linkedSetOf(name)
+        if (AKA.containsMatchIn(name)) out += name.split(AKA)
+        if (name.arabic && Regex("[A-Za-z]{2}").containsMatchIn(name)) {
+            val (arabic, latin) = name.split(' ').filter { it.isNotEmpty() }.partition { it.arabic }
+            out += arabic.joinToString(" "); out += latin.joinToString(" ")
+        }
+        return out.map { it.trim(' ', '-', '–', '|', ',', ':') }.filter { n -> n.count(Char::isLetterOrDigit) >= 2 }.ifEmpty { listOf(name) }
+    }
+
+    private val TAG = Regex("""(?<![A-Za-z0-9])tt\d{7,9}(?!\d)""")
+
+    /** The IMDb number somebody wrote into [text]: "Heat (1995) [imdbid-tt0113277]", or Kodi's file about the movie. */
+    fun tag(text: String): String? = TAG.findAll(text).map { it.value }.distinct().singleOrNull()
 
     private fun words(s: String) = MediaNameCore.spaced(s).lowercase(Locale.ROOT).split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() && it !in setOf("the", "a", "of", "and", "in") }.toSet()
 
@@ -116,14 +145,14 @@ object FoundCore {
     }
 
     /**
-     * An episode is certain by its number and the show's exact name, a movie by its exact name and year. Everything else is
-     * a proposal: names repeat, and a wrong title in the library is worse than a question.
+     * An episode is certain by its number and the show's exact name, a movie by its exact name and year, or by its name and
+     * how long it is ([Match.certain]). Everything else is a proposal: names repeat, and a wrong title in the library is worse than a question.
      */
     fun decide(id: Identity, said: Said, m: Match, askAll: Boolean): Pair<State, Identity> {
         val hit = m.exact ?: m.near ?: return State.ASK to id
         val named = id.copy(name = hit.name, year = hit.year ?: id.year, imdb = hit.id)
         val numbered = said.parsed.season != null && said.parsed.episodes.isNotEmpty()
-        val sure = m.exact != null && said.look == Look.YES && if (id.series) numbered else id.year != null && hit.year != null
+        val sure = m.exact != null && if (id.series) numbered && said.look == Look.YES else m.certain || said.look == Look.YES && id.year != null && hit.year != null
         return (if (sure && !askAll) State.SURE else State.ASK) to named
     }
 

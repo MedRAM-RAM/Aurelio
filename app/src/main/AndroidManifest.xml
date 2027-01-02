@@ -107,6 +107,7 @@
             android:label="@string/found_title" android:parentActivityName=".LibraryActivity" />
         <receiver android:name=".FoundActivity$Yes" android:exported="false" />
         <activity android:name=".MediaSettingsActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".AppSettingsActivity" android:theme="@style/AppTheme.Page" android:exported="false" android:parentActivityName=".SettingsActivity" />
         <activity android:name=".AddonsActivity" android:theme="@style/AppTheme.Page" android:exported="true"
             android:label="@string/addons_title" android:parentActivityName=".SettingsActivity" android:launchMode="singleTop">
             <!-- "Install" links on addon pages. The address is only shown; the user adds it. -->

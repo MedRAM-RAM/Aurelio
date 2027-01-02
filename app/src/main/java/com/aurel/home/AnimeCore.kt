@@ -17,7 +17,7 @@ object AnimeCore {
 
     /** Each season has an entry of its own in such a list: one title per IMDb id, and none without one. */
     fun titles(list: List<StremioCore.MetaPreview>): List<StremioCore.MetaPreview> = list.mapNotNull { m ->
-        val id = m.imdb?.takeIf { OrganizerCore.IMDB.matches(it) } ?: return@mapNotNull null
+        val id = (m.imdb ?: m.id).takeIf { OrganizerCore.IMDB.matches(it) } ?: return@mapNotNull null
         if (m.type != "movie" && m.type != "series") return@mapNotNull null
         m.copy(id = id, name = if (m.type == "series") showName(m.name) else m.name)
     }.distinctBy { it.type + ":" + it.id }

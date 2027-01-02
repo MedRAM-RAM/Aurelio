@@ -43,4 +43,15 @@ class OnlineCoreTest {
         // No room on the phone for it.
         assertEquals(listOf("https://example.org/v.mp4"), get(OnlineCore.Torrents.PHONE, room = 1000).map { it.getString("url") })
     }
+
+    @Test fun neverAnotherEpisodeThanAsked() {
+        class Other : Exception()
+        fun at(files: List<String>, season: Int, episode: Int) = OnlineCore.episodeIn(files, season, episode) { throw Other() }
+        val pack = listOf("Show.S01/Show.S01E01.1080p.mkv", "Show.S01/Show.S01E02.1080p.mkv")
+        assertEquals(1, at(pack, 1, 2))
+        assertTrue(runCatching { at(pack, 1, 3) }.exceptionOrNull() is Other)
+        assertEquals(1, at(listOf("[Group] Frieren - 04 [1080p].mkv", "[Group] Frieren - 05 [1080p].mkv"), 1, 5))
+        // Names that say nothing leave it to the largest file.
+        assertNull(at(listOf("video.mkv"), 1, 3))
+    }
 }

@@ -238,13 +238,13 @@ abstract class Tracker(
     private fun syncLists(now: Long) {
         for (l in store.peek().objects("lists").filter { now - it.optLong("syncedAt") >= LIST_MS }) {
             val url = l.optString("url"); val catalog = l.optString("catalog"); var added = 0
-            runCatching {
+            val read = runCatching {
                 // What the user removed is not brought back by the list it came from.
                 val known = titles().map { it.optString("id") }.toSet() + store.peek().strings("removed")
                 val fresh = engine.browse(url, type, catalog, 0, null).filter { it.id.startsWith("tt") }.take(l.optInt("limit", 25)).filter { it.id !in known }
                 for (m in fresh) if (runCatching { addFrom(m, l.optString("monitor")) }.isSuccess) added++
             }.onFailure { e -> log("List ${l.optString("name")} failed: ${e.message}") }
-            edit { r -> r.array("lists").objects().firstOrNull { sameList(it, url, catalog) }?.put("syncedAt", now) }
+            edit { r -> r.array("lists").objects().firstOrNull { sameList(it, url, catalog) }?.put("syncedAt", if (read.isSuccess) now else now - LIST_MS + 30 * 60_000L) }
             if (added > 0) log("List ${l.optString("name")}: added $added")
         }
     }

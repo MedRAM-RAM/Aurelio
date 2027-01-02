@@ -12,8 +12,8 @@ import java.io.File
 import java.util.Locale
 
 /**
- * The media settings, one page per subject ([intent]): the library and its folders, quality and the automatic
- * search, downloads, subtitles, and watching on other devices. A setting is in one place only and applies at once.
+ * The media settings, one page per subject ([intent]): what is taken, when it is looked for and downloaded, the library and
+ * what is found on the phone, and how it is watched. A setting is in one place only and applies at once.
  */
 class MediaSettingsActivity : MobileActivity() {
     private lateinit var cfg: Config
@@ -49,6 +49,11 @@ class MediaSettingsActivity : MobileActivity() {
         content.removeAllViews()
         when (section) {
             QUALITY -> drawQuality()
+            SEARCH -> drawSearch()
+            FOUND -> drawFound()
+            NAMES -> drawNames()
+            CLEAN -> drawClean()
+            PLAYBACK -> drawPlayback()
             PROFILES -> drawProfiles()
             TITLE -> drawTitle()
             DOWNLOADS -> drawDownloads()
@@ -100,10 +105,17 @@ class MediaSettingsActivity : MobileActivity() {
         taste.words(Icon.Star, R.string.set_preferred, R.string.set_preferred_body, "remux, atmos", cfg.releasePreferred) { cfg.releasePreferred = it }
         taste.words(Icon.Stop, R.string.set_blocked, R.string.set_blocked_body, "3d, hindi", cfg.releaseBlocked) { cfg.releaseBlocked = it }
 
-        val auto = design.group(content, getString(R.string.series_set_title), getString(R.string.series_set_body))
+        val more = design.group(content)
+        (more.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+        more.item(design.listRow(Icon.Sparkle, getString(R.string.profiles_title), getString(R.string.profiles_body)) { startActivity(intent(this, PROFILES)) }.view)
+    }
+
+    // --- the automatic search -----------------------------------------------------------------------
+
+    private fun drawSearch() {
+        val auto = design.group(content)
         auto.switch(Icon.Search, R.string.series_set_auto, R.string.series_set_auto_body, cfg.seriesAuto) { cfg.seriesAuto = it }
         auto.pick(Icon.Network, R.string.series_set_seeders, R.string.series_set_seeders_body, listOf(1, 2, 5, 10, 25).map { it to "$it" }, cfg.seriesMinSeeders) { cfg.seriesMinSeeders = it }
-        if (kind == "movie") return
         val seasons = design.group(content, getString(R.string.series_set_seasons))
         seasons.switch(Icon.Layers, R.string.series_set_packs, R.string.series_set_packs_body, cfg.seriesPacks) { cfg.seriesPacks = it; draw() }
         if (cfg.seriesPacks) seasons.pick(Icon.Network, R.string.series_set_pack_seeders, R.string.series_set_pack_seeders_body, listOf(1, 3, 5, 10, 25, 50).map { it to "$it" }, cfg.seriesPackMinSeeders) { cfg.seriesPackMinSeeders = it }
@@ -172,9 +184,6 @@ class MediaSettingsActivity : MobileActivity() {
         torrents.pick(Icon.Clock, R.string.series_set_stall, R.string.series_set_stall_body, listOf(2, 6, 12, 24, 48).map { it to getString(R.string.series_hours, it) }, cfg.seriesStallHours) { cfg.seriesStallHours = it }
         // Moving a file already takes its torrent away.
         if (cfg.organizeMethod == "link") torrents.switch(Icon.Trash, R.string.lib_remove_finished, R.string.lib_remove_finished_body, cfg.removeFinished) { cfg.removeFinished = it }
-        val more = design.group(content)
-        (more.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
-        more.item(design.listRow(Icon.Bell, getString(R.string.notices_title), getString(R.string.notices_body)) { startActivity(Intent(this, NotificationsActivity::class.java)) }.view)
     }
 
     // --- sorting profiles ------------------------------------------------------------------------------
@@ -221,31 +230,62 @@ class MediaSettingsActivity : MobileActivity() {
     // --- the library and its folders ------------------------------------------------------------------
 
     private fun drawLibrary() {
-        val found = design.group(content, getString(R.string.found_title), getString(R.string.found_set_body))
-        found.pick(Icon.Search, R.string.found_mode, null, listOf("auto" to getString(R.string.found_auto), "ask" to getString(R.string.found_ask), "manual" to getString(R.string.found_manual)), cfg.findMode,
-            listOf(R.string.found_auto_body, R.string.found_ask_body, R.string.found_manual_body)) { cfg.findMode = it }
-        if (cfg.findMode != "manual") found.pick(Icon.Clock, R.string.found_every, null, listOf(6, 12, 24, 72, 168).map { it to if (it < 24) resources.getQuantityString(R.plurals.found_hours, it, it) else resources.getQuantityString(R.plurals.found_days, it / 24, it / 24) }, cfg.findHours) { cfg.findHours = it }
-        found.pick(Icon.Folder, R.string.found_after, null, listOf(false to getString(R.string.found_stay), true to getString(R.string.found_move)), cfg.findMove, listOf(R.string.found_stay_body, R.string.found_move_body)) { cfg.findMove = it }
-        found.item(design.listRow(Icon.Phone, getString(R.string.found_open), getString(R.string.found_open_body)) { startActivity(Intent(this, FoundActivity::class.java)) }.view)
-        val tidy = design.group(content, getString(R.string.tidy_title))
-        tidy.pick(Icon.Layers, R.string.tidy_layout, null, listOf(true to getString(R.string.tidy_folders), false to getString(R.string.tidy_beside)), cfg.tidyFolders, listOf(R.string.tidy_folders_body, R.string.tidy_beside_body)) { cfg.tidyFolders = it }
-        tidy.switch(Icon.Image, R.string.tidy_pictures, R.string.tidy_pictures_body, cfg.savePictures) { cfg.savePictures = it }
-        tidy.item(design.listRow(Icon.Sparkle, getString(R.string.arrange_title), getString(R.string.arrange_body)) { ArrangeUi(this, design) {}.show() }.view)
+        val f = design.group(content, getString(R.string.lib_folders), getString(R.string.lib_folders_body))
+        for (k in MediaFolders.Kind.values())
+            f.item(design.listRow(if (k == MediaFolders.Kind.DL_MOVIES || k == MediaFolders.Kind.DL_SHOWS) Icon.Download else Icon.Folder, folderTitle(k), folders.current(k).path) { chooseFolder(k) }.view)
         val g = design.group(content, getString(R.string.lib_organizer))
         g.pick(Icon.Link, R.string.lib_method, null, listOf("move" to getString(R.string.lib_method_move), "link" to getString(R.string.lib_method_link)), cfg.organizeMethod,
             listOf(R.string.lib_method_move_body, R.string.lib_method_link_body)) { cfg.organizeMethod = it }
         g.switch(Icon.Refresh, R.string.lib_auto, R.string.lib_auto_body, cfg.organizeAuto) { cfg.organizeAuto = it }
-        g.switch(Icon.Search, R.string.lib_lookup, R.string.lib_lookup_body, cfg.organizeLookup) { cfg.organizeLookup = it }
+        val tidy = design.group(content, getString(R.string.tidy_title))
+        tidy.pick(Icon.Layers, R.string.tidy_layout, null, listOf(true to getString(R.string.tidy_folders), false to getString(R.string.tidy_beside)), cfg.tidyFolders, listOf(R.string.tidy_folders_body, R.string.tidy_beside_body)) { cfg.tidyFolders = it }
+        tidy.switch(Icon.Image, R.string.tidy_pictures, R.string.tidy_pictures_body, cfg.savePictures) { cfg.savePictures = it }
+    }
+
+    // --- videos found on the phone --------------------------------------------------------------------
+
+    private fun drawFound() {
+        val look = design.group(content)
+        look.item(design.listRow(Icon.Phone, getString(R.string.found_open), getString(R.string.found_open_body)) { startActivity(Intent(this, FoundActivity::class.java)) }.view)
+        val found = design.group(content, getString(R.string.found_how))
+        found.pick(Icon.Search, R.string.found_mode, null, listOf("auto" to getString(R.string.found_auto), "ask" to getString(R.string.found_ask), "manual" to getString(R.string.found_manual)), cfg.findMode,
+            listOf(R.string.found_auto_body, R.string.found_ask_body, R.string.found_manual_body)) { cfg.findMode = it }
+        if (cfg.findMode != "manual") found.pick(Icon.Clock, R.string.found_every, null, listOf(6, 12, 24, 72, 168).map { it to if (it < 24) resources.getQuantityString(R.plurals.found_hours, it, it) else resources.getQuantityString(R.plurals.found_days, it / 24, it / 24) }, cfg.findHours) { cfg.findHours = it }
+        found.pick(Icon.Folder, R.string.found_after, null, listOf(false to getString(R.string.found_stay), true to getString(R.string.found_move)), cfg.findMove, listOf(R.string.found_stay_body, R.string.found_move_body)) { cfg.findMove = it }
+    }
+
+    // --- recognizing titles ---------------------------------------------------------------------------
+
+    /** Everything that is asked what a name means, in the order it is asked. */
+    private fun drawNames() {
+        val g = design.group(content, getString(R.string.names_where), getString(R.string.names_where_body))
         g.item(design.listRow(Icon.Key, getString(R.string.lib_tmdb), getString(R.string.lib_tmdb_body), value = getString(if (cfg.tmdbKey.isBlank()) R.string.lib_off else R.string.lib_tmdb_on)) { tmdbSheet() }.view)
-        g.switch(Icon.Calendar, R.string.dates_title, R.string.dates_body, cfg.releaseDates) { cfg.releaseDates = it }
-        val watched = design.group(content, getString(R.string.clean_title), getString(R.string.clean_body))
+        val addons = MediaHost.engine(this).stremio.list().filter { it.enabled && it.manifest.searchCatalogs.isNotEmpty() }.map { it.manifest.name }
+        g.item(design.listRow(Icon.Plug, getString(R.string.addons_title), addons.joinToString(getString(R.string.list_comma)) { ltr(it) }.ifEmpty { getString(R.string.names_no_addon) }, value = addons.size.takeIf { it > 0 }?.toString()) { startActivity(Intent(this, AddonsActivity::class.java)) }.view)
+        g.switch(Icon.Globe, R.string.names_lists, R.string.names_lists_body, cfg.titleLists) { cfg.titleLists = it }
+        val more = design.group(content, getString(R.string.names_what))
+        more.switch(Icon.Download, R.string.lib_lookup, R.string.lib_lookup_body, cfg.organizeLookup) { cfg.organizeLookup = it }
+        more.switch(Icon.Calendar, R.string.dates_title, R.string.dates_body, cfg.releaseDates) { cfg.releaseDates = it }
+    }
+
+    // --- deleting what was watched --------------------------------------------------------------------
+
+    private fun drawClean() {
+        val watched = design.group(content, getString(R.string.clean_when), getString(R.string.clean_body))
         watched.cleanAfter(Icon.Video, R.string.discover_movies, cfg.cleanMovieDays) { cfg.cleanMovieDays = it }
         watched.cleanAfter(Icon.Layers, R.string.clean_episodes, cfg.cleanEpisodeDays) { cfg.cleanEpisodeDays = it }
         watched.switch(Icon.Storage, R.string.clean_ahead, R.string.clean_ahead_body, cfg.cleanAhead) { cfg.cleanAhead = it }
-        watched.item(design.listRow(Icon.Eye, getString(R.string.watches_title), getString(R.string.watches_body)) { startActivity(Intent(this, WatchesActivity::class.java)) }.view)
-        val f = design.group(content, getString(R.string.lib_folders), getString(R.string.lib_folders_body))
-        for (k in MediaFolders.Kind.values())
-            f.item(design.listRow(if (k == MediaFolders.Kind.DL_MOVIES || k == MediaFolders.Kind.DL_SHOWS) Icon.Download else Icon.Folder, folderTitle(k), folders.current(k).path) { chooseFolder(k) }.view)
+        val log = design.group(content)
+        (log.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
+        log.item(design.listRow(Icon.Eye, getString(R.string.watches_title), getString(R.string.watches_body)) { startActivity(Intent(this, WatchesActivity::class.java)) }.view)
+    }
+
+    // --- playback -------------------------------------------------------------------------------------
+
+    private fun drawPlayback() {
+        val g = design.group(content)
+        g.switch(Icon.Next, R.string.addons_skip, R.string.addons_skip_body, cfg.skipSegments) { cfg.skipSegments = it }
+        g.switch(Icon.Image, R.string.addons_previews, R.string.addons_previews_body, cfg.seekPictures) { cfg.seekPictures = it }
     }
 
     /** How long a watched file is kept. Turning it on says first what would go at once. */
@@ -501,10 +541,6 @@ class MediaSettingsActivity : MobileActivity() {
         val subs = design.group(content, getString(R.string.apps_subs), getString(R.string.apps_subs_body))
         subs.item(design.switchRow(Icon.Chat, getString(R.string.lib_stremio_on), null, cfg.addonSubs) { cfg.addonSubs = it; draw() }.row.view)
         if (cfg.addonSubs) {
-            val here = resources.configuration.locales[0]
-            subs.item(design.listRow(Icon.Globe, getString(R.string.lib_subtitles), o.languages.joinToString(getString(R.string.list_comma)) { c ->
-                Locale.forLanguageTag(OrganizerCore.languages.firstOrNull { it.first == c }?.second ?: c).getDisplayLanguage(here)
-            }) { startActivity(intent(this, SUBTITLES)) }.view)
             subs.pick(Icon.Layers, R.string.apps_subs_most, R.string.apps_subs_most_body, listOf(1, 2, 3, 5, 8, 10, 15, 20, 30, 40).map { it to "$it" }, o.most) { set(o.copy(most = it)) }
             subs.pick(Icon.Refresh, R.string.apps_subs_sync, null, listOf(FoundSubtitles.Sync.APPLY to getString(R.string.apps_sync_apply), FoundSubtitles.Sync.CHECK to getString(R.string.apps_sync_check), FoundSubtitles.Sync.OFF to getString(R.string.lib_off)),
                 o.sync, listOf(R.string.apps_sync_apply_body, R.string.apps_sync_check_body, R.string.apps_sync_off_body)) { set(o.copy(sync = it)) }
@@ -590,11 +626,12 @@ class MediaSettingsActivity : MobileActivity() {
 
     companion object {
         private val saves by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "title-choice").apply { isDaemon = true } } }
-        const val LIBRARY = "library"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"; const val PROFILES = "profiles"; const val APPS = "apps"
+        const val LIBRARY = "library"; const val SEARCH = "search"; const val FOUND = "found"; const val NAMES = "names"; const val CLEAN = "clean"; const val PLAYBACK = "playback"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"; const val PROFILES = "profiles"; const val APPS = "apps"
         private val STREMIO_APPS = listOf("com.stremio.one", "com.nuvio.app")
 
         fun titleOf(section: String) = when (section) {
-            QUALITY -> R.string.set_quality; PROFILES -> R.string.profiles_title; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; APPS -> R.string.apps_title; else -> R.string.set_library
+            QUALITY -> R.string.set_quality; SEARCH -> R.string.series_set_title; FOUND -> R.string.found_title; NAMES -> R.string.set_names; CLEAN -> R.string.clean_title; PLAYBACK -> R.string.addons_playback
+            PROFILES -> R.string.profiles_title; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; APPS -> R.string.apps_title; else -> R.string.set_library
         }
 
         /** The page of one monitored title's own choice of releases. */

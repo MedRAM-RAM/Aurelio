@@ -211,7 +211,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 Response.json(JSONObject().put("queued", engine.moveToMain(picks)))
             }
             get && seg == listOf("found") -> Response.json(foundJson())
-            post && seg == listOf("found", "scan") -> { engine.findNow(); Response.ok() }
+            post && seg == listOf("found", "scan") -> { engine.findNow(again = true); Response.ok() }
             post && seg.size == 2 && seg[0] == "found" -> {
                 val b = r.json(); val groups = b.strings("groups").toSet()
                 when (seg[1]) {

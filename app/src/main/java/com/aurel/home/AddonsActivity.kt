@@ -1,14 +1,10 @@
 package com.aurel.home
 
-import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.widget.LinearLayout
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** Settings > Addons: Stremio addons (Nuvio uses the same ones), sorted by what they give: sources, subtitles, catalogs and metadata. */
@@ -40,9 +36,8 @@ class AddonsActivity : MobileActivity() {
     private fun draw(o: JSONObject) {
         list.removeAllViews()
         builtInSubtitles()
-        playback()
         val all = o.objects("addons")
-        if (all.isEmpty()) { list.addView(design.state(Icon.Plug, getString(R.string.addons_none), getString(R.string.addons_none_body), getString(R.string.addons_add)) { addSheet() }, design.lp(top = Space.LG)); transfer(); return }
+        if (all.isEmpty()) { list.addView(design.state(Icon.Plug, getString(R.string.addons_none), getString(R.string.addons_none_body), getString(R.string.addons_add)) { addSheet() }, design.lp(top = Space.LG)); return }
         val sections = listOf("sources" to R.string.addons_sources, "subtitles" to R.string.addons_subtitles, "catalogs" to R.string.addons_catalogs)
         val bodies = mapOf("sources" to R.string.addons_sources_body, "subtitles" to R.string.addons_subtitles_body, "catalogs" to R.string.addons_catalogs_body)
         for ((kind, title) in sections) {
@@ -53,73 +48,6 @@ class AddonsActivity : MobileActivity() {
         }
         val other = all.filter { it.strings("kinds").isEmpty() }
         if (other.isNotEmpty()) { val g = design.group(list, getString(R.string.addons_other)); for (a in other) g.item(row(a, "")) }
-        transfer()
-    }
-
-    /** Everything set up here as one code, for another phone. */
-    private fun transfer() {
-        val g = design.group(list, getString(R.string.setup_title), getString(R.string.setup_body))
-        g.item(design.listRow(Icon.Copy, getString(R.string.setup_copy), getString(R.string.setup_copy_body)) { copyCode() }.view)
-        g.item(design.listRow(Icon.Download, getString(R.string.setup_paste), getString(R.string.setup_paste_body)) { codeSheet() }.view)
-    }
-
-    private fun copyCode() {
-        val cfg = Config(this)
-        background({
-            val addons = MediaHost.call(this, "GET", "discover/addons").objects("addons")
-                .map { BackupCore.Addon(it.optString("url"), it.optBoolean("enabled", true)) }
-            SetupCode.make(addons, cfg.backupValues(), SetupCode.SECRETS.associateWith(cfg::secret))
-        }) { r ->
-            r.onFailure { design.snackbar(it.text(), long = true) }
-            r.onSuccess { code ->
-                val clip = ClipData.newPlainText("Aurelio", code)
-                // The keys and passwords in it stay out of the clipboard's preview.
-                clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-                getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-                design.snackbar(getString(R.string.setup_copied), long = true)
-            }
-        }
-    }
-
-    private fun codeSheet() {
-        val s = design.sheet(getString(R.string.setup_paste), getString(R.string.setup_paste_sheet))
-        val code = design.field(s.body, getString(R.string.setup_code), "", hint = "${SetupCode.PREFIX}…")
-        s.body.addView(design.button(getString(R.string.addons_paste), ButtonKind.Text, Icon.Copy, compact = true) {
-            val clip = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
-            if (!clip.isNullOrBlank()) code.edit.setText(clip.trim())
-        }, design.lp(top = Space.SM))
-        s.actions(getString(R.string.setup_apply)) {
-            val text = code.value.trim()
-            if (!SetupCode.isCode(text)) { code.error(getString(R.string.err_setup_code)); return@actions false }
-            useCode(text); true
-        }
-        s.show()
-    }
-
-    /** Takes over what a code from another phone holds. What is here and not in it stays. */
-    private fun useCode(code: String) {
-        design.snackbar(getString(R.string.setup_working))
-        val cfg = Config(this)
-        background({
-            val setup = SetupCode.read(code)
-            cfg.restore(setup.prefs)
-            setup.secrets.forEach { (name, value) -> cfg.putSecret(name, value) }
-            // A token belongs to the account that was here before: sign in again with the one from the code.
-            if ("oscom_user" in setup.secrets) { cfg.oscomToken = ""; cfg.oscomHost = "" }
-            val have = MediaHost.call(this, "GET", "discover/addons").objects("addons").map { it.optString("url") }.toSet()
-            var failed = 0
-            for (a in setup.addons) runCatching {
-                if (a.url !in have) MediaHost.call(this, "POST", "discover/addons", body = JSONObject().put("url", a.url))
-                MediaHost.call(this, "POST", "discover/addons/toggle", body = JSONObject().put("url", a.url).put("enabled", a.enabled))
-            }.onFailure { failed++ }
-            MediaHost.call(this, "POST", "discover/addons/order", body = JSONObject().put("urls", JSONArray(setup.addons.map { it.url }))) to failed
-        }) { r ->
-            r.onFailure { design.snackbar(it.text(), long = true) }
-            r.onSuccess { (addons, failed) ->
-                draw(addons)
-                design.snackbar(if (failed == 0) getString(R.string.setup_done) else getString(R.string.setup_done_partly, failed), long = true)
-            }
-        }
     }
 
     /** The addons a list names: the user picks, and they are added one after the other. */
@@ -234,16 +162,6 @@ class AddonsActivity : MobileActivity() {
         s.done(); s.show()
     }
 
-    /** What comes with the app for playing, beside the Stremio addons: each can be switched off. */
-    private fun playback() {
-        val cfg = Config(this)
-        val g = design.group(list, getString(R.string.addons_playback), getString(R.string.addons_playback_body))
-        fun line(title: Int, body: Int, on: Boolean, set: (Boolean) -> Unit) =
-            g.item(design.switchRow(null, getString(title), getString(body), on) { set(it) }.row.view)
-        line(R.string.addons_skip, R.string.addons_skip_body, cfg.skipSegments) { cfg.skipSegments = it }
-        line(R.string.addons_previews, R.string.addons_previews_body, cfg.seekPictures) { cfg.seekPictures = it }
-    }
-
     private fun row(a: JSONObject, kind: String): LinearLayout {
         val about = a.strings("catalogs").take(3).takeIf { kind == "catalogs" && it.isNotEmpty() }?.joinToString(", ") ?: short(a.optString("description"))
         val detail = listOfNotNull(about.ifEmpty { null }, if (a.optBoolean("needsSetup")) getString(R.string.addons_needs_setup) else health(a)).joinToString("\n")
@@ -328,7 +246,7 @@ class AddonsActivity : MobileActivity() {
             val text = url.value.trim()
             when {
                 text.isEmpty() -> { url.error(getString(R.string.discover_addon_link_missing)); return@actions false }
-                SetupCode.isCode(text) -> useCode(text)
+                SetupCode.isCode(text) -> { url.error(getString(R.string.setup_elsewhere)); return@actions false }
                 RepoCore.isList(text) -> listSheet(text)
                 else -> mediaCall("POST", "discover/addons", body = JSONObject().put("url", text)) { r ->
                     r.onSuccess { draw(it); design.snackbar(getString(R.string.addons_added)) }.onFailure { e -> notAdded(listOf(StremioCore.host(StremioCore.normalizeUrl(text) ?: text) to e.text())) }

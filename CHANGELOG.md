@@ -1,3 +1,21 @@
+# Aurelio 1.1.9 | Android 9+ · ARM64
+
+- Fixed: episodes did not start, or started very late, in Aurel Player. Opening one waited for a site with the intro times, several times in a row. Episodes now open as fast as movies, and posters no longer hold up the list.
+- Settings have a new order: four groups, one page per subject and nothing in two places. Playback, Automatic search, Videos on this phone, Recognizing titles, Delete what was watched, App lock and Backup each have their own page. Organize everything is in the Library's menu.
+- Videos on this phone is redrawn: what to confirm, what is unknown and what was added are apart, with posters, the season and episode, and a search to correct a title.
+- Many more titles are recognized: Arabic file names ("الموسم الثاني الحلقة 5"), names in other languages, an IMDb number in the name, the folder or a .nfo file, and movies without a year by their length. What was unknown before is looked up again after the update.
+- New: public title lists (Radarr, Sonarr, TVmaze, IMDb) help where no addon knows a name, or none can be reached. They can be switched off under Recognizing titles. New built-in addon: Nami Catalogs, for anime.
+- Aurelio finds movies and shows in any folder of the phone and adds them to the library, and can organize them into folders of their own with subtitles and pictures.
+- Watch online is on the page of a show too, for the next episode. Another episode than the one you chose never plays any more, and anime that is numbered through is found in its torrent.
+- Watching a torrent online goes through TorrServer, which needs little space. Aurelio downloads it (66 MB) once watching online is switched on.
+- Adding addons works in more cases, and when one can't be added the reason is shown. Paste a link to a list (.json) to add several at once.
+- Copy your whole setup (addons, their settings, keys and passwords) as one code and paste it on another phone, under Settings, Backup and moving.
+- Quality has a "Custom" choice that keeps your own settings while you try the others.
+- Fixed: a show could lose the choice of its episodes when an addon answered without them. A followed list that could not be read is tried again after half an hour instead of twelve.
+- Fixed: a backup left out some settings, such as digital release dates and beta updates.
+- A calmer look: fewer boxes, clearer progress bars, and the coming days in one line.
+- Subtitle search in Aurel Player names the release each subtitle was made for.
+
 # Aurelio 1.1.85 | Android 9+ · ARM64
 
 - When addons can't be added, they are now listed one per line in a panel, each with the real reason, instead of one long message over the screen.

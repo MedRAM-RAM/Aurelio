@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   ".claude/settings.json": {
-    "mtime": 1798839383.7698107,
-    "seen": 1798893050.6879256,
-    "ast_hash": "ecd578af8c8a6d92505a99aad80458db",
+    "mtime": 1798919975.5365613,
+    "seen": 1798921887.3756478,
+    "ast_hash": "117618f049988fb662af20b30e552ad6",
     "semantic_hash": ""
   },
   ".claude/skills/_jutsu/design-audit/scripts/audit.py": {
@@ -546,8 +546,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/build.yml": {
-    "mtime": 1798890936.0491014,
-    "seen": 1798893050.6880655,
+    "mtime": 1798896364.753926,
+    "seen": 1798921887.3758032,
     "ast_hash": "a2173e9434d49339d1076c260f5d851e",
     "semantic_hash": ""
   },
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "app/build.gradle.kts": {
-    "mtime": 1798892829.9930146,
-    "seen": 1798893050.688068,
-    "ast_hash": "f18cfe80a8328f73ca2fae045c5a9359",
+    "mtime": 1798921473.0361116,
+    "seen": 1798921887.3758078,
+    "ast_hash": "14e2a39dbb1629a189709a2a92443e31",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AddonPool.kt": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AddonsActivity.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880727,
-    "ast_hash": "e0b1d5b51b36951f5d7d2905cd651fed",
+    "mtime": 1798920271.793583,
+    "seen": 1798921887.375815,
+    "ast_hash": "e8ab56252519bdc8955397c455a956f8",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AheadCore.kt": {
@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AnimeCore.kt": {
-    "mtime": 1798839383.8075352,
-    "seen": 1798893050.6880748,
-    "ast_hash": "d27e3f23a4c205d5bd854b9afbc70926",
+    "mtime": 1798920067.9791274,
+    "seen": 1798921887.3758178,
+    "ast_hash": "eca6e197369466fd5569c0812c95d028",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AppLock.kt": {
@@ -600,15 +600,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AurelServerCore.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880832,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758292,
     "ast_hash": "1e59fa91313969014652e52540d85304",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/BackupCore.kt": {
-    "mtime": 1798891714.6725004,
-    "seen": 1798893050.6880841,
-    "ast_hash": "29dab44a8aab48552280315749437738",
+    "mtime": 1798920503.8839378,
+    "seen": 1798921887.3758304,
+    "ast_hash": "fac717e239f4e71057d6726b161c90a5",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/BootReceiver.kt": {
@@ -630,14 +630,14 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Cleanup.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880882,
-    "ast_hash": "70069113583f5b76c32771c8570ea4ae",
+    "mtime": 1798920548.7581942,
+    "seen": 1798921887.3758366,
+    "ast_hash": "4996f5fa8a5e0482fd0bb569fd50aef4",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/CleanupCore.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.688089,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758388,
     "ast_hash": "92abae0fd270fd9f60553e07d91179d8",
     "semantic_hash": ""
   },
@@ -654,9 +654,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Config.kt": {
-    "mtime": 1798891647.601164,
-    "seen": 1798893050.6880925,
-    "ast_hash": "4f48fc724136b4e7b7509bea1e01e482",
+    "mtime": 1798920111.0218809,
+    "seen": 1798921887.3758435,
+    "ast_hash": "0cbddfe99deb5c0b5f14acbfb57ea455",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Device.kt": {
@@ -678,15 +678,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/DiscoverUi.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880956,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758504,
     "ast_hash": "61ae553f73ef94faae0b2ee09888c671",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/DownloadActivity.kt": {
-    "mtime": 1798839383.8075352,
-    "seen": 1798893050.6880963,
-    "ast_hash": "820c2c1b970b40ab1b9023e4dfb85c34",
+    "mtime": 1798904334.365675,
+    "seen": 1798921887.3758519,
+    "ast_hash": "464bdfad5d748a977c6ef3d5b1b83628",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/DownloadGuard.kt": {
@@ -696,8 +696,8 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Downloader.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880982,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758545,
     "ast_hash": "2f8f86a48bb6ff377dff57aff87c4ffa",
     "semantic_hash": ""
   },
@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/DownloadsActivity.kt": {
-    "mtime": 1798839383.8075352,
-    "seen": 1798893050.6881006,
-    "ast_hash": "338da71e704990ab94394be94a0f5042",
+    "mtime": 1798904334.3777232,
+    "seen": 1798921887.3758576,
+    "ast_hash": "c384499cde9d857b85466e6c605f74b7",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/DownloadsCore.kt": {
@@ -762,8 +762,8 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Icons.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.688117,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758774,
     "ast_hash": "2cd382a160b7f81d9457695405923f61",
     "semantic_hash": ""
   },
@@ -792,26 +792,26 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Library.kt": {
-    "mtime": 1798891450.4404016,
-    "seen": 1798893050.6881223,
+    "mtime": 1798904248.1387408,
+    "seen": 1798921887.3758845,
     "ast_hash": "354319f2abd7904f7f2dfea9bdd98705",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/LibraryActivity.kt": {
-    "mtime": 1798891807.4581592,
-    "seen": 1798893050.6881237,
+    "mtime": 1798904248.1387408,
+    "seen": 1798921887.3758857,
     "ast_hash": "ce4e5be166e7e2aac2836c8359f08632",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/LibraryAddon.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6881244,
+    "mtime": 1798904248.1427407,
+    "seen": 1798921887.3758872,
     "ast_hash": "dac684a2b86036f83d3264d73de39daf",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/LibraryCore.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6881254,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758886,
     "ast_hash": "cd0c99e9574db9169a72c44e5187dad9",
     "semantic_hash": ""
   },
@@ -822,14 +822,14 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/LibraryIndex.kt": {
-    "mtime": 1798892495.5710382,
-    "seen": 1798893050.6881275,
+    "mtime": 1798904248.1427407,
+    "seen": 1798921887.3758914,
     "ast_hash": "49b8ba0e813e97873874682d54012259",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/LinkServer.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6881285,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758924,
     "ast_hash": "ef3392fc3a34b0fe523b78a45ce5cad5",
     "semantic_hash": ""
   },
@@ -858,15 +858,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MainActivity.kt": {
-    "mtime": 1798891840.5160499,
-    "seen": 1798893050.688133,
-    "ast_hash": "d2d674513f3df315827304a46c30cab9",
+    "mtime": 1798904334.377379,
+    "seen": 1798921887.3758988,
+    "ast_hash": "e81718d028c28d5736cbbfcf778d9dbb",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaEngine.kt": {
-    "mtime": 1798893045.7330382,
-    "seen": 1798893050.6881342,
-    "ast_hash": "70e25a807e2aa6c1df43eba47282dbd5",
+    "mtime": 1798920548.757846,
+    "seen": 1798921887.3759003,
+    "ast_hash": "10e46cfa3a892b72e730ad0242316cad",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaFolders.kt": {
@@ -882,45 +882,45 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaHost.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6881382,
+    "mtime": 1798904248.1427407,
+    "seen": 1798921887.375904,
     "ast_hash": "b8b2385e5525655674a9b35850acfaf7",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaNameCore.kt": {
-    "mtime": 1798839383.8090148,
-    "seen": 1798893050.6881392,
-    "ast_hash": "ee93bd03a41bb5055a4fcd7a72511359",
+    "mtime": 1798920152.994652,
+    "seen": 1798921887.3759055,
+    "ast_hash": "6c43eab4311bc429bb6f63fa411f445b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaNotices.kt": {
-    "mtime": 1798891714.6753056,
-    "seen": 1798893050.6881404,
+    "mtime": 1798904248.1427407,
+    "seen": 1798921887.3759067,
     "ast_hash": "267efb03ebe38c74ab2d2d134ed30837",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaRoutes.kt": {
-    "mtime": 1798892686.4419417,
-    "seen": 1798893050.688141,
-    "ast_hash": "e4c72067ec62ec19f238e1031c7fbc27",
+    "mtime": 1798920349.0183601,
+    "seen": 1798921887.375908,
+    "ast_hash": "074259c0db56122ee68208b8ff151dac",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaSettingsActivity.kt": {
-    "mtime": 1798891807.4583914,
-    "seen": 1798893050.6881423,
-    "ast_hash": "7a19c9c326421b7998e2aa3357a7a864",
+    "mtime": 1798920496.842302,
+    "seen": 1798921887.3759093,
+    "ast_hash": "86663a18d651683d42a2e8f23efb81c1",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaText.kt": {
-    "mtime": 1798839383.8090148,
-    "seen": 1798893050.688143,
-    "ast_hash": "1d564cb60940b6aab8e7ea92bf8ddbe9",
+    "mtime": 1798904334.3758895,
+    "seen": 1798921887.375911,
+    "ast_hash": "f44692ae7f309df7bd06d21fd190d4af",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MediaUi.kt": {
-    "mtime": 1798891807.4568532,
-    "seen": 1798893050.6881444,
-    "ast_hash": "7af682d5d2fe41a90bc605b397f24f3c",
+    "mtime": 1798920349.0217667,
+    "seen": 1798921887.3759122,
+    "ast_hash": "24f4ead59d4604909890d53ecb7498e1",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Metrics.kt": {
@@ -930,15 +930,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MobileUi.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.688146,
-    "ast_hash": "c578fd54e35cda1847970143bf8e71a4",
+    "mtime": 1798904334.3768854,
+    "seen": 1798921887.3759148,
+    "ast_hash": "f12918ff71cd173b94b2f437bad00fa6",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MonitoredActivity.kt": {
-    "mtime": 1798839383.8090148,
-    "seen": 1798893050.6881468,
-    "ast_hash": "414b39fd14205cc7d3a4c1d161ccdf55",
+    "mtime": 1798920349.0144923,
+    "seen": 1798921887.3759158,
+    "ast_hash": "230a5436b8336df5887ee5e23a23148a",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MovieCore.kt": {
@@ -948,14 +948,14 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MovieTracker.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881516,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.3759217,
     "ast_hash": "cbf8aa6a1de77aa5ad4935c84ec1e435",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/NoticeCore.kt": {
-    "mtime": 1798891714.6750267,
-    "seen": 1798893050.6881523,
+    "mtime": 1798904248.1467407,
+    "seen": 1798921887.3759236,
     "ast_hash": "0efbac242ffc9a4d50dc522ceb1c3e94",
     "semantic_hash": ""
   },
@@ -966,32 +966,32 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/NotificationsActivity.kt": {
-    "mtime": 1798891714.6755652,
-    "seen": 1798893050.6881545,
+    "mtime": 1798904248.1467407,
+    "seen": 1798921887.375928,
     "ast_hash": "cde10f27aa69806d9b234f636ec02656",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Organizer.kt": {
-    "mtime": 1798892686.440701,
-    "seen": 1798893050.688158,
+    "mtime": 1798904248.2947407,
+    "seen": 1798921887.3759336,
     "ast_hash": "4cc7a32a793721686a44d4a842a23143",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/OrganizerActivity.kt": {
-    "mtime": 1798891807.4564524,
-    "seen": 1798893050.6881588,
+    "mtime": 1798904248.2947407,
+    "seen": 1798921887.3759356,
     "ast_hash": "d749b1c606be184249b24bdb7c281832",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/OrganizerCore.kt": {
-    "mtime": 1798891714.6703472,
-    "seen": 1798893050.6881595,
+    "mtime": 1798904248.2947407,
+    "seen": 1798921887.375937,
     "ast_hash": "1d21354d388617362e5a70543dcc3106",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Pages.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.688162,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.375942,
     "ast_hash": "66f11568127435aa081c7f08529b779a",
     "semantic_hash": ""
   },
@@ -1020,9 +1020,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/PickEditor.kt": {
-    "mtime": 1798839383.8090148,
-    "seen": 1798893050.6881664,
-    "ast_hash": "23e6c244881bff85a9d15445fd6f6ca3",
+    "mtime": 1798914440.2118282,
+    "seen": 1798921887.3759515,
+    "ast_hash": "5d6c8796e42f2525f0d127f0d51823e3",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/PlayerProvider.kt": {
@@ -1080,8 +1080,8 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Scrobbler.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881788,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.3759825,
     "ast_hash": "7b6c88a33e8249d06312235768eb1108",
     "semantic_hash": ""
   },
@@ -1098,21 +1098,21 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SeriesTracker.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881838,
-    "ast_hash": "674e18612c181939b19e5929b8fcac46",
+    "mtime": 1798920548.7565954,
+    "seen": 1798921887.3759923,
+    "ast_hash": "f2674c32f156ac9f1530ed02558f5617",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/ServerCore.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881847,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.375994,
     "ast_hash": "be688cbc9932745f41ea12a84d64731d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/ServerHost.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881857,
-    "ast_hash": "e08e23a64196d105ae90163b34df666d",
+    "mtime": 1798919975.6921809,
+    "seen": 1798921887.3759954,
+    "ast_hash": "68090674a9a5cfe65994abb610b09807",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/ServerService.kt": {
@@ -1128,9 +1128,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SettingsActivity.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.688188,
-    "ast_hash": "6a10a2b157b1e7469381b1fb853cc989",
+    "mtime": 1798920245.4421768,
+    "seen": 1798921887.3759997,
+    "ast_hash": "0eb23e1850fd2ebf36fbf4b38c016983",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SizeBar.kt": {
@@ -1158,15 +1158,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Stremio.kt": {
-    "mtime": 1798891647.6006567,
-    "seen": 1798893050.6881924,
-    "ast_hash": "10efd218182ae2ad9e17c9ec121ebac4",
+    "mtime": 1798920067.978873,
+    "seen": 1798921887.376009,
+    "ast_hash": "84960e1b224095d45928e91198978b05",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/StremioCore.kt": {
-    "mtime": 1798891565.1409702,
-    "seen": 1798893050.6881945,
-    "ast_hash": "593a629f403a520738d9ec6d5d9a5f68",
+    "mtime": 1798914699.2201111,
+    "seen": 1798921887.376012,
+    "ast_hash": "919a11d7e06a1fe0459b2ce6b172cc0e",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SubtitleQueue.kt": {
@@ -1188,14 +1188,14 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TitleActivity.kt": {
-    "mtime": 1798891807.4578826,
-    "seen": 1798893050.6882007,
-    "ast_hash": "dd190812caf480b70b63ab01d2be93f4",
+    "mtime": 1798920349.017006,
+    "seen": 1798921887.3760238,
+    "ast_hash": "fefe3d86bd0b23d70428e45e84c3f21b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Tmdb.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882017,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760264,
     "ast_hash": "2a1a67b19e7e423dcc6f6b3ee3064356",
     "semantic_hash": ""
   },
@@ -1206,69 +1206,69 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TrackCore.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882052,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760335,
     "ast_hash": "eba10b5d4acb2b1ac560e41281b61c6f",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Tracker.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882064,
-    "ast_hash": "b1c52f8d8526ed49ee3ae425faf94012",
+    "mtime": 1798920548.7571557,
+    "seen": 1798921887.376035,
+    "ast_hash": "c485b43e998f11c910846a2350ebebe3",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Trakt.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882071,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760364,
     "ast_hash": "e2a168af2f54b77545e1276d3979e566",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktActivity.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882079,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760376,
     "ast_hash": "4d36bf16ea7bb495c937a4e051084a64",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktCore.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882086,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760393,
     "ast_hash": "c608f5a704be62a0284827e0e9ae4773",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktFeeds.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882093,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760405,
     "ast_hash": "0116721e3138994a340fec353567b69f",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktLists.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882102,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.376042,
     "ast_hash": "94d825ca4867f95afe2f11e28f5901ac",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktListsCore.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882112,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760433,
     "ast_hash": "20504e95010a445e7cefe206e7d0229d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktSync.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.688212,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760445,
     "ast_hash": "3d9bc9cecd964da301e48e620902102f",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TraktSyncCore.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882126,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760455,
     "ast_hash": "d311b9f070eeaac67cc0bf7ee16dbf17",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/UiArcs.kt": {
-    "mtime": 1798839383.813015,
-    "seen": 1798893050.6882138,
-    "ast_hash": "0c9e1c5ddc7277701a8a3006fc64939c",
+    "mtime": 1798904334.364013,
+    "seen": 1798921887.376047,
+    "ast_hash": "b2b4833a3ed84c3afd468cb7baea423a",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/UiMotion.kt": {
@@ -1314,14 +1314,14 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Usage.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882203,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.376058,
     "ast_hash": "25fc512144a47a6d959ffabc0e30fa76",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/VideoProvider.kt": {
-    "mtime": 1798891714.6731074,
-    "seen": 1798893050.688221,
+    "mtime": 1798904248.2987406,
+    "seen": 1798921887.3760593,
     "ast_hash": "088afdec715c5b71ed6b5ed096de4d82",
     "semantic_hash": ""
   },
@@ -1356,8 +1356,8 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/AurelServerTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882308,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3760774,
     "ast_hash": "6d8f081e7a462281b8d8649d78a8b828",
     "semantic_hash": ""
   },
@@ -1368,8 +1368,8 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/CleanupCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882324,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3760798,
     "ast_hash": "ada32be9e719b3375d0bfa0815de8bcf",
     "semantic_hash": ""
   },
@@ -1440,8 +1440,8 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/LibraryAddonTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882455,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3760986,
     "ast_hash": "377ce97febb607c69f5c27c4ca47d5b6",
     "semantic_hash": ""
   },
@@ -1458,8 +1458,8 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/LibraryIndexTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882482,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761024,
     "ast_hash": "1ee45b9840009f4381862f16e8b09cc8",
     "semantic_hash": ""
   },
@@ -1590,9 +1590,9 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/StremioCoreTest.kt": {
-    "mtime": 1798839383.8302488,
-    "seen": 1798893050.6882715,
-    "ast_hash": "0523ab2db26c6a62ff2f905e8059aab1",
+    "mtime": 1798914699.2204382,
+    "seen": 1798921887.3761387,
+    "ast_hash": "0e32f340a1add12d82901cfbd18c252a",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/ThermalCoreTest.kt": {
@@ -1626,14 +1626,14 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/TraktCoreTest.kt": {
-    "mtime": 1798890936.0651014,
-    "seen": 1798893050.6882799,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761516,
     "ast_hash": "372a9af537efbce9ebec6d29122a3e6f",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/TraktSyncCoreTest.kt": {
-    "mtime": 1798890936.0651014,
-    "seen": 1798893050.6882806,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761528,
     "ast_hash": "9133982bc43fe5f6dd2d8761092837b3",
     "semantic_hash": ""
   },
@@ -3108,21 +3108,21 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1798893045.734442,
-    "seen": 1798893050.6884995,
-    "ast_hash": "376df6b7b508f69d07cc5a5c219a5fe4",
+    "mtime": 1798921399.620498,
+    "seen": 1798921887.3765197,
+    "ast_hash": "0b41e6fd577623dbbcf117fff41e0832",
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798893045.7341616,
-    "seen": 1798893050.6885002,
-    "ast_hash": "05ddadaa0f851de20bd7c3339793e9f6",
+    "mtime": 1798921483.8876483,
+    "seen": 1798921887.3765209,
+    "ast_hash": "313b14d47e2db3679f66591081d075af",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1798839383.8063643,
-    "seen": 1798893050.6885014,
-    "ast_hash": "013bc26646fc31176cfb13fea9b63bad",
+    "mtime": 1798919975.5388613,
+    "seen": 1798921887.3765223,
+    "ast_hash": "532f190a978f64719f4cce8136068bdc",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -3132,15 +3132,15 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6885028,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3765252,
     "ast_hash": "58c106076272ea228f4c598556c7833e",
     "semantic_hash": ""
   },
   "RELEASE_NOTES.md": {
-    "mtime": 1798893045.7336535,
-    "seen": 1798893050.6885037,
-    "ast_hash": "ba2db958cc87dccdee8d4df0ac3d3455",
+    "mtime": 1798921483.8872168,
+    "seen": 1798921887.376526,
+    "ast_hash": "d288887fb89a517ff5c23a47c8a4412d",
     "semantic_hash": ""
   },
   "THIRD_PARTY.md": {
@@ -3192,237 +3192,297 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/MoveUi.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881492,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.375918,
     "ast_hash": "cf7a03dd56238eaa28e11d44aa469e1e",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SeenCore.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881824,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.375989,
     "ast_hash": "d6e6be5e2f15e394d18d76da5a547fe5",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/WatchesActivity.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.688224,
-    "ast_hash": "ba9749ffc95d3bf5ae94e8c1c3562492",
+    "mtime": 1798920271.794792,
+    "seen": 1798921887.3760645,
+    "ast_hash": "6c6330fe2d4c24861e707a0fb6e2f6ad",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/SeenCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882663,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761294,
     "ast_hash": "4489f508778dfa85d0f115666e1d9676",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/PlaybackCore.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881688,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.3759563,
     "ast_hash": "b9db2e133c3c121d36159da8df35efc5",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SeekPictures.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881804,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.3759873,
     "ast_hash": "679f48f570a87a755085bdd5cea646d9",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SubtitleTimingCore.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881995,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760207,
     "ast_hash": "e3933ea5d5df3d092d6863a10d580bcd",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/PlaybackCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882596,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761203,
     "ast_hash": "4212ef3e62dedc1281a78740add7ce62",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/SubtitleTimingCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.688274,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761415,
     "ast_hash": "ed32411a934de9a64d4e9e8be9c4bde8",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SubtitleSources.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881967,
-    "ast_hash": "19b15a917239fbad7992ec67ab270894",
+    "mtime": 1798904624.4730742,
+    "seen": 1798921887.3760161,
+    "ast_hash": "0424ef64045b3ecbec80ecf8cbda17eb",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/SubtitleSourcesCore.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881976,
-    "ast_hash": "57125c0af7a446672b36036f79421f8c",
+    "mtime": 1798904624.4727488,
+    "seen": 1798921887.3760176,
+    "ast_hash": "396be9dd39376341d5a42a68773a999c",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/SubtitleSourcesCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.688273,
-    "ast_hash": "496611ff3b4a20a39c75e43316e95fec",
+    "mtime": 1798904630.9239821,
+    "seen": 1798921887.3761404,
+    "ast_hash": "aa165ccf60b416f90700f699b63af93a",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/ApiKeys.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880765,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758194,
     "ast_hash": "58bdce0f03d5e88a7831c4fc90fe24c7",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/OscomAccount.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881611,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.3759396,
     "ast_hash": "bf921f6282e511b3f90f42893c92805a",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/StremioApp.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881936,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760107,
     "ast_hash": "8ed67c4a89a3313266ea6164d89bd060",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/StremioAppTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882708,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761377,
     "ast_hash": "30607a3d54b0b8e8a24424332b0c4f3d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AddonHost.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6880703,
-    "ast_hash": "c722206d42fb6215285bfc4f3afdf9be",
+    "mtime": 1798920514.5874915,
+    "seen": 1798921887.3758104,
+    "ast_hash": "4334ad6e0bc37b161d5cccace8926958",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AppsCore.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.6880786,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758235,
     "ast_hash": "e846d23f99c2cc5450198e208babbc54",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/FoundSubtitles.kt": {
-    "mtime": 1798890936.0531015,
-    "seen": 1798893050.688111,
+    "mtime": 1798896364.757926,
+    "seen": 1798921887.3758707,
     "ast_hash": "2e91b5f052b6c3520c8c3ba510aae281",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/OnlineCore.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6881554,
-    "ast_hash": "d563475ecb423063259d88a023ce36ea",
+    "mtime": 1798920548.7585397,
+    "seen": 1798921887.3759294,
+    "ast_hash": "2065eced4566e913777cc7f1b076b024",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/OnlineTorrents.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6881568,
+    "mtime": 1798904248.1467407,
+    "seen": 1798921887.3759315,
     "ast_hash": "f356b6a174c1cce748765bf0ce54ef04",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Players.kt": {
-    "mtime": 1798890936.0571015,
-    "seen": 1798893050.6881707,
+    "mtime": 1798896364.7619262,
+    "seen": 1798921887.3759608,
     "ast_hash": "09331276d698d6fffb02ce70af99df74",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/WatchCore.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882226,
+    "mtime": 1798896364.7659261,
+    "seen": 1798921887.3760633,
     "ast_hash": "31751fe813bddda15f932e344b1a97bd",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/AppsCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882298,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3760757,
     "ast_hash": "e6b681de16c1b805e40936f6b4ce08fb",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/FoundSubtitlesTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.688241,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3760924,
     "ast_hash": "bb8cfdc5067610fd697d52d7dd9c40c7",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/OnlineCoreTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882539,
-    "ast_hash": "deee8d9597e4c780943cd57013c7769e",
+    "mtime": 1798920568.070391,
+    "seen": 1798921887.376111,
+    "ast_hash": "2987ff17e6773b7c63b62982bb289e77",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/OnlineTorrentsTest.kt": {
-    "mtime": 1798890936.0611014,
-    "seen": 1798893050.6882548,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761125,
     "ast_hash": "4a268cf401f43a1a5036cb5b2ad9403c",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/WatchCoreTest.kt": {
-    "mtime": 1798890936.0651014,
-    "seen": 1798893050.6882827,
+    "mtime": 1798896364.769926,
+    "seen": 1798921887.3761556,
     "ast_hash": "2e0f3f70a43d2a59760a2b459c029b7d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TorrServer.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6882036,
+    "mtime": 1798904248.2987406,
+    "seen": 1798921887.37603,
     "ast_hash": "7567cc9ad4f96abe28823f3e24faa21b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TorrServerInstall.kt": {
-    "mtime": 1798890953.8630755,
-    "seen": 1798893050.6882045,
+    "mtime": 1798904248.2987406,
+    "seen": 1798921887.376032,
     "ast_hash": "9e667074fd47485cc2cd3bcc74269afe",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/TorrServerTest.kt": {
-    "mtime": 1798890953.865102,
-    "seen": 1798893050.6882763,
+    "mtime": 1798904248.4187407,
+    "seen": 1798921887.3761463,
     "ast_hash": "1fb78d850df1536bc4d3763c7d2b6829",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/ArrangeUi.kt": {
-    "mtime": 1798892829.9885879,
-    "seen": 1798893050.6880808,
+    "mtime": 1798904247.9227407,
+    "seen": 1798921887.3758261,
     "ast_hash": "1fe8bf6304d44e766753da73bd668965",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Finder.kt": {
-    "mtime": 1798891565.1398115,
-    "seen": 1798893050.6881065,
-    "ast_hash": "8d11c8c7f962aad651dbe16345817935",
+    "mtime": 1798920349.0210507,
+    "seen": 1798921887.375864,
+    "ast_hash": "c4628ed5c1e6014b5c8957a3dfa6aa2d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/FoundActivity.kt": {
-    "mtime": 1798892794.1984482,
-    "seen": 1798893050.6881087,
-    "ast_hash": "86e3c72c4660d23ea5648db09552f8bb",
+    "mtime": 1798920496.845307,
+    "seen": 1798921887.3758674,
+    "ast_hash": "0ea463a514219e7b82f0db877f899ea3",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/FoundCore.kt": {
-    "mtime": 1798891525.2162194,
-    "seen": 1798893050.6881096,
-    "ast_hash": "6322d825a54c5c3b537cee4cf52e5a71",
+    "mtime": 1798920349.0214288,
+    "seen": 1798921887.3758686,
+    "ast_hash": "5888196bdcd5c139f6f349957ff52647",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Pictures.kt": {
-    "mtime": 1798891647.605068,
-    "seen": 1798893050.688167,
+    "mtime": 1798904248.2987406,
+    "seen": 1798921887.375954,
     "ast_hash": "e6ab357d66b730fe4ca99febb9a21805",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/AdoptTest.kt": {
-    "mtime": 1798892686.450277,
-    "seen": 1798893050.6882257,
+    "mtime": 1798904248.4187407,
+    "seen": 1798921887.3760703,
     "ast_hash": "0b7e90c8149a296174ed532a2a75ddcb",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/FinderTest.kt": {
-    "mtime": 1798892625.3723176,
-    "seen": 1798893050.6882389,
-    "ast_hash": "3e38934b711a79e20cc6e9c150ff5de4",
+    "mtime": 1798920111.0498984,
+    "seen": 1798921887.3760898,
+    "ast_hash": "4608c6cc3d08e6ef32a7319023aa4c00",
     "semantic_hash": ""
   },
   "app/src/test/java/com/aurel/home/FoundCoreTest.kt": {
-    "mtime": 1798892686.4421656,
-    "seen": 1798893050.6882396,
+    "mtime": 1798904248.4187407,
+    "seen": 1798921887.3760908,
     "ast_hash": "13369f20d34be08ed8dab462b0d01154",
+    "semantic_hash": ""
+  },
+  ".githooks/commit-msg": {
+    "mtime": 1798919975.5387747,
+    "seen": 1798921887.3757918,
+    "ast_hash": "c78d8b27aa6dd021a0f6ab943b748f21",
+    "semantic_hash": ""
+  },
+  ".githooks/setup-identity.sh": {
+    "mtime": 1798919975.5388613,
+    "seen": 1798921887.3757942,
+    "ast_hash": "7d6f607a752801d9d6403e15958342ff",
+    "semantic_hash": ""
+  },
+  ".github/workflows/no-claude-attribution.yml": {
+    "mtime": 1798919975.5388613,
+    "seen": 1798921887.375805,
+    "ast_hash": "915cfb3fc130abaee05915260368c3c1",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/aurel/home/AddonSetupCore.kt": {
+    "mtime": 1798914440.2133517,
+    "seen": 1798921887.375813,
+    "ast_hash": "6b2904d5527eeb33e64ffea1cd2275bc",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/aurel/home/AppSettingsActivity.kt": {
+    "mtime": 1798920496.8447406,
+    "seen": 1798921887.375822,
+    "ast_hash": "e14555472658311ce7626c0afe5a1aef",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/aurel/home/Soon.kt": {
+    "mtime": 1798919975.6725614,
+    "seen": 1798921887.3760026,
+    "ast_hash": "f19bf8bd0c87b737af9a40c074aec2d2",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/aurel/home/TitleListsCore.kt": {
+    "mtime": 1798920067.9477587,
+    "seen": 1798921887.3760247,
+    "ast_hash": "138664605998d491f825d6fc4bd83173",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/aurel/home/AddonSetupCoreTest.kt": {
+    "mtime": 1798914491.7675247,
+    "seen": 1798921887.3760684,
+    "ast_hash": "c21eb2841020182a9b51f0f9746d21d5",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/aurel/home/SoonTest.kt": {
+    "mtime": 1798919975.8325613,
+    "seen": 1798921887.3761334,
+    "ast_hash": "53950c9aa4ddb4c1fc9249a398d07830",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/aurel/home/TitleListsCoreTest.kt": {
+    "mtime": 1798920111.0355382,
+    "seen": 1798921887.3761442,
+    "ast_hash": "98f17160ec5da84482187e02bf6e6d60",
     "semantic_hash": ""
   }
 }

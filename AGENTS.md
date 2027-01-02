@@ -25,9 +25,12 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - One report of anonymous usage numbers (`Usage`, switch in Settings; `FeedbackCore.usage` is all it sends: no titles, files, addresses or keys) and
   the suggestions or problems the user writes, both to the stats worker in Aurel-Dashboard (`app: "aurelio"`). Beyond that only contact services the
   user installed, the addons the app comes with and those the user added.
-  Skip times of episodes come from api.introdb.app (the IMDb id, season and episode; switch in Addons, Playback).
-  Three opt-outs the user can switch off: TMDB (only with the user's own key, `Tmdb`/`TmdbCore`), the weekly tracker list from GitHub
+  Skip times of episodes come from api.introdb.app (the IMDb id, season and episode; switch in Settings, Playback); opening an episode never waits for it longer than `SEGMENTS_MS` (`Soon`), nor for a picture longer than `PICTURE_MS`.
+  Four opt-outs the user can switch off: the public title lists (`TitleListsCore`: Radarr's, Sonarr's, TVmaze, IMDb; only a name is sent), TMDB (only with the user's own key, `Tmdb`/`TmdbCore`), the weekly tracker list from GitHub
   (`TrackersCore.LIST_URL`), and the release dates of movies (`ReleaseDates`) with the movie series they belong to (`Collections`), both from api.radarr.video, the public list Radarr reads (no Radarr, account or key).
+
+- Settings (`SettingsActivity`) is a list of ways in four groups and holds no setting itself: one page per subject in `MediaSettingsActivity` and
+  `AppSettingsActivity` (`intent(ctx, SECTION)`), besides Addons, Notifications and Trakt. A setting is in one place only; a new one goes to the page of its subject.
 
 ## Library server
 - `LinkServer` (+ `CatalogCore`, `ServerCore`) speaks YtsTor's own protocol under `/yts`, direct play only. It does not
@@ -58,7 +61,8 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - `LibraryIndex.scan` lists every video of the library folders: many in one folder, loose and nested ones. `Item.shared` names the
   folders that hold other titles too: those are never deleted, renamed or moved as a whole.
 - `Finder` + `FoundCore` look through the whole phone (`found.json`; settings `find_*`). Only an exact name with a year, or an
-  exact show with an episode number, joins the library by itself; the rest waits in `FoundActivity` and a notification. Found files
+  exact show with an episode number, joins the library by itself; the rest waits in `FoundActivity` and a notification. An IMDb number in the name, the folder or a .nfo beside it is believed; a movie without a year joins only when its length
+  agrees too. `Stremio.match` asks TMDB, the addons that search, then `TitleListsCore`. Raise `Finder.RULES` when names are read better: what nobody knew is then asked about again. Found files
   are listed where they lie (`Item.found`) and never count as Aurelio's own, so cleanup leaves them alone.
 - `Organizer.adopt` / `tidy` and `MediaEngine.arrange` ("Organize everything", `ArrangeUi`) bring titles in and sort them: video,
   `Subtitles/`, `Images/` (`Pictures`, with `Images/Actors`). Both are journaled as runs, so Imports can undo them. Look for
@@ -95,7 +99,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   season is taken as one (finished, three or more missing). The season is asked for before its episodes, which wait while its answer is open
   (`SeriesTracker.waitsForPack`). Once the torrent has its files, `MediaEngine.chooseFiles` keeps what is wanted (`eps`, `idx` in the request) and
   hands the rest back. The size of a season is judged per episode.
-- Built-in addons are `Stremio.DEFAULTS` (Cinemeta, OpenSubtitles, Torrentio with nothing filtered, Streaming Catalogs, Anime Kitsu); each is offered once (`.addons-seeded`). Anime (`AnimeCore`) has its own Discover tab; anime shows take the shows' choice with their own teams and sites (`pick_anime`; anime movies follow the movie choice), and absolute episode numbers are mapped into their season. Manual search sorting and filtering is `ReleaseViewCore` / `ReleaseFilters`; the languages of a release come from `LanguageCore` (keep `LanguageCoreTest` green). Keep `AnimeCoreTest` and `ReleaseViewCoreTest` green.
+- Built-in addons are `Stremio.DEFAULTS` (Cinemeta, OpenSubtitles, Torrentio with nothing filtered, Streaming Catalogs, Anime Kitsu, Nami Catalogs); each is offered once (`.addons-seeded`). Anime (`AnimeCore`) has its own Discover tab; anime shows take the shows' choice with their own teams and sites (`pick_anime`; anime movies follow the movie choice), and absolute episode numbers are mapped into their season. Manual search sorting and filtering is `ReleaseViewCore` / `ReleaseFilters`; the languages of a release come from `LanguageCore` (keep `LanguageCoreTest` green). Keep `AnimeCoreTest` and `ReleaseViewCoreTest` green.
 - Sorting profiles (`ProfileCore`, chosen per title: `Config.profileOf` / `withProfile`, editor `ProfileUi`) are laid over the quality settings for manual search, quick download and the tracker alike; when nothing fits, `discover/quick` answers `near` and the title page lists the closest releases. Notifications: `MediaNotices` records every notice in the app's list (`NoticeCore` / `Notices`, shown by `NotificationsActivity`) and posts it to the phone only if its group is switched on; the sign-in request is outside both. A name only claims a sound (addon flags mix in subtitle languages, "Optional ... Audio" is not in the video): `TrackCore` reads the file's own audio tracks from the first pieces (`Downloader.peek`, `MediaEngine.listen`), and an app-chosen release without a wanted one is blocked and replaced. Keep `ProfileCoreTest`, `NoticeCoreTest`, `LanguageCoreTest` and `TrackCoreTest` green.
 - Downloads step back while another device plays a video from here (`StreamCore`; `FileServe.serve` reports what it sends, `Downloader.tick` caps both engines, setting `downloads_yield`). What the phone plays itself does not count, except when Aurel Player casts it on and says so with `X-Aurel-Screen`. The usual speed is not measured meanwhile.
 - While a film plays nothing may read the library: `LinkServer` answers `file`, `node`, `state` and `sub` from the last catalog, and only `library` (or an id it does not know) reads anew. List many files' neighbours with `LibraryIndex.Beside`, one reading per folder. Phone storage is slow, and the film comes from it.

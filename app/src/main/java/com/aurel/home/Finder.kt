@@ -15,7 +15,7 @@ import java.io.File
  * @param lookup asks the addons for a name; throws without a network, @param minutes how long a video plays.
  */
 class Finder(private val store: JsonFile, private val roots: () -> List<File>, private val skip: () -> Set<File>,
-             private val lookup: (name: String, year: Int?, type: String) -> FoundCore.Match, private val minutes: (File) -> Int?,
+             private val lookup: (name: String, year: Int?, type: String, minutes: Int?) -> FoundCore.Match, private val minutes: (File) -> Int?,
              private val changed: () -> Unit = {}, private val clock: () -> Long = System::currentTimeMillis) {
     /** How far a look is: [files] videos seen, [named] of [toName] names asked for. */
     class Progress(val running: Boolean = false, val files: Int = 0, val named: Int = 0, val toName: Int = 0, val folder: String = "")
@@ -29,7 +29,7 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
     val lastRun: Long get() = store.peek().optLong("at")
 
     private fun save(all: List<Entry>, done: Boolean = false) {
-        store.edit { r -> r.put(JsonFile.ITEMS, JSONArray(all.map { it.json() })); if (done || !r.has("at")) r.put("at", if (done) clock() else 0L) }
+        store.edit { r -> r.put(JsonFile.ITEMS, JSONArray(all.map { it.json() })); if (done || !r.has("at")) r.put("at", if (done) clock() else 0L); if (done) r.put("rules", RULES) }
         changed()
     }
 
@@ -49,8 +49,8 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
         }
     }
 
-    /** One look at everything. [askAll]: nothing joins the library without the user's yes. Null when one is running. */
-    fun run(askAll: Boolean = false): Result? {
+    /** One look at everything. [askAll]: nothing joins the library without the user's yes; [again]: what nobody knew is asked about once more. Null when one is running. */
+    fun run(askAll: Boolean = false, again: Boolean = false): Result? {
         synchronized(this) { if (progress.running) return null; progress = Progress(true) }
         try {
             val now = clock(); val skip = skip().map(::norm).toSet()
@@ -58,6 +58,8 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
             val files = mutableListOf<File>()
             for (v in volumes) walk(v, files, skip, 0)
             val known = entries().associateBy { it.path }
+            // Names are read and looked up better than at the last look: what nobody knew then is asked about again.
+            val better = again || store.peek().optInt("rules") < RULES
             val all = LinkedHashMap<String, Entry>()
             // What is gone is remembered for a month: a card comes back, and an undone move too.
             val there = files.mapTo(HashSet()) { it.path }
@@ -71,12 +73,12 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
             for (f in files) {
                 val size = f.length(); val old = known[f.path]?.takeIf { it.size == size }
                 if (old == null) all.remove(f.path)
-                val again = old != null && (old.state == State.NEW || old.state == State.ASK && !old.proposed && now - old.tried > 7L * 86_400_000)
+                val open = old != null && (old.state == State.NEW || old.state == State.ASK && !old.proposed && (better || now - old.tried > 7L * 86_400_000))
                 // Somebody may still be writing it.
-                if (old != null && !again || now - f.lastModified() in 0 until 120_000) continue
+                if (old != null && !open || now - f.lastModified() in 0 until 120_000) continue
                 val said = FoundCore.read(f.name, f.parentFile?.name, f.parentFile?.parentFile?.name, size)
                 if (said.look == FoundCore.Look.NO) continue
-                if (said.look == FoundCore.Look.LENGTH && old == null && (minutes(f) ?: 0) < FoundCore.MINUTES) {
+                if (said.look == FoundCore.Look.LENGTH && old == null && (minutes(f) ?: 0) < FoundCore.MINUTES && tagged(f, FoundCore.guess(said.parsed, f.name)) == null) {
                     // Remembered, so that it is not opened again at every look.
                     FoundCore.guess(said.parsed, f.name).let { all[f.path] = Entry(f.path, size, State.NO, it, "short:" + f.path, now, now, weak = true) }
                     continue
@@ -88,9 +90,11 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
             todo.forEachIndexed { n, (f, said) ->
                 progress = Progress(true, files.size, n, todo.size, f.name)
                 val guess = FoundCore.guess(said.parsed, f.name); val group = FoundCore.group(guess, f.path)
-                val match = asked.getOrPut("${guess.type}:${guess.name}:${guess.year}") {
+                // Only a movie without a year needs its length: there can be several of its name.
+                val plays = if (guess.type == "movie" && guess.year == null) minutes(f) else null
+                val match = tagged(f, guess) ?: asked.getOrPut("${guess.type}:${guess.name}:${guess.year}:$plays") {
                     // One failure may be one addon's; after three the network is gone and the rest waits.
-                    if (asked.values.count { it == null } >= 3) null else runCatching { lookup(guess.name, guess.year, guess.type) }.getOrNull()
+                    if (asked.values.count { it == null } >= 3) null else runCatching { lookup(guess.name, guess.year, guess.type, plays) }.getOrNull()
                 }
                 val before = all[f.path]
                 val one = if (match == null) { offline = true; Entry(f.path, f.length(), State.NEW, guess, group, before?.at ?: now) } else {
@@ -105,6 +109,17 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
             save(all.values.map { e -> said[e.path]?.takeIf { it.size == e.size }?.copy(gone = e.gone) ?: e }, done = true)
             return Result(added, ask, offline)
         } finally { progress = Progress(files = progress.files) }
+    }
+
+    /** The IMDb number in the file's own name, its folder's, or in the file Kodi and Jellyfin keep beside it. That of an episode is not its show's. */
+    private fun tagged(f: File, guess: Identity): FoundCore.Match? {
+        val dir = f.parentFile
+        fun nfo(name: String) = File(dir, name).takeIf { it.isFile && it.length() in 1..200_000 }?.let { runCatching { it.readText() }.getOrNull() }
+        val show = dir?.takeIf { MediaNameCore.parse(it.name).run { season != null && title.isEmpty() } }?.parentFile ?: dir
+        val id = (if (guess.series) sequenceOf({ show?.name }, { File(show, "tvshow.nfo").takeIf { it.isFile && it.length() in 1..200_000 }?.let { runCatching { it.readText() }.getOrNull() } })
+            else sequenceOf({ f.name }, { dir?.name }, { nfo(f.nameWithoutExtension + ".nfo") }, { nfo("movie.nfo").takeIf { dir?.listFiles().orEmpty().count { MediaNameCore.isVideo(it.name) } == 1 } }))
+            .firstNotNullOfOrNull { it()?.let(FoundCore::tag) } ?: return null
+        return FoundCore.Match(StremioCore.MetaPreview(id, guess.type, guess.name, guess.year, null, null), null, certain = true)
     }
 
     // --- what the user says ---------------------------------------------------------------------------------
@@ -151,5 +166,11 @@ class Finder(private val store: JsonFile, private val roots: () -> List<File>, p
         JSONObject().put("group", g).put("type", id.type).put("name", id.name).put("year", id.year ?: 0).put("imdb", id.imdb.orEmpty()).put("poster", e.poster ?: id.imdb?.let(LibraryIndex::poster).orEmpty())
             .put("proposed", all.all { it.proposed }).put("weak", e.weak).put("files", all.size).put("size", all.sumOf { it.size }).put("file", e.file.name).put("folder", e.file.parent.orEmpty())
             .put("season", id.season ?: JSONObject.NULL).put("episode", id.episodes.firstOrNull() ?: JSONObject.NULL).put("at", all.maxOf { it.at }).put("state", e.state.key)
+            .put("parts", if (id.series) FoundCore.parts(all.map { it.identity }) else "")
     }.sortedByDescending { it.optLong("at") }
+
+    private companion object {
+        /** Goes up when names are read or looked up better. */
+        const val RULES = 2
+    }
 }

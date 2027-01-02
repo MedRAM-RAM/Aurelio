@@ -277,6 +277,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("release_dates", true)
         set(v) = prefs.edit().putBoolean("release_dates", v).apply()
 
+    /** Whether titles the addons do not know are looked up in the public lists of [TitleListsCore]. */
+    var titleLists: Boolean
+        get() = prefs.getBoolean("title_lists", true)
+        set(v) = prefs.edit().putBoolean("title_lists", v).apply()
+
     /** Trending, Coming soon and Recommended rows in Discover. */
     var traktShelves: Boolean
         get() = prefs.getBoolean("trakt_shelves", true)

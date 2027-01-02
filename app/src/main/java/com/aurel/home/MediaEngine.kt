@@ -95,6 +95,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (ticker != null) return
         scrobbler.start()
         stremio.tmdbKey = { cfg.tmdbKey }
+        stremio.titleLists = { cfg.titleLists }
         ticker = Executors.newSingleThreadScheduledExecutor().also {
             it.scheduleWithFixedDelay({ runCatching { tick() }.onFailure { e -> organizer.log.add("Tick failed: ${e.message}") } }, 5, 10, TimeUnit.SECONDS)
         }
@@ -889,7 +890,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (season == null) tracker(type).set(id, JSONObject().put("monitored", false)) else series.monitor(id, season, episode, false)
         val freed = library.delete(item, season, episode)
         logDeleted(item, season, episode, freed, why)
-        organizer.log.add("Deleted ${item.name}${season?.let { s -> " " + (episode?.let { "S%02dE%02d".format(s, it) } ?: "season $s") }.orEmpty()} (${DownloadsCore.sizeText(freed)})")
+        organizer.log.add("Deleted ${item.name}${season?.let { s -> " " + (episode?.let { episodeCode(s, it) } ?: "season $s") }.orEmpty()} (${DownloadsCore.sizeText(freed)})")
         return freed
     }
 
@@ -920,12 +921,12 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         try { r.setDataSource(f.path); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { (it / 60_000).toInt() } } finally { r.release() }
     }.getOrNull()
 
-    /** Looks through the phone now; false when it is being done already. */
-    internal fun findNow(): Boolean {
+    /** Looks through the phone now; false when it is being done already. [again]: what nobody knew is asked about once more. */
+    internal fun findNow(again: Boolean = false): Boolean {
         if (finder.progress.running) return false
         seeking.execute {
             runCatching {
-                val r = finder.run(askAll = cfg.findMode == "ask") ?: return@runCatching
+                val r = finder.run(askAll = cfg.findMode == "ask", again) ?: return@runCatching
                 foundOffline = r.offline
                 library.changed()
                 organizer.log.add("Looked through the phone: ${r.added.size} files added, ${r.ask.size} to confirm")

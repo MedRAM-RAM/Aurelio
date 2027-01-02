@@ -265,6 +265,49 @@ object MediaNameCore {
         return if (ext in VIDEO_EXT || ext in SUBTITLE_EXT || ext in setOf("nfo", "torrent", "txt")) name.dropLast(ext.length + 1) else name
     }
 
+    private val ARABIC = Regex("[\u0600-\u06FF]")
+    private val ONES = mapOf("واحد" to 1, "حاد" to 1, "ثان" to 2, "ثالث" to 3, "رابع" to 4, "خامس" to 5, "سادس" to 6, "سابع" to 7, "ثامن" to 8, "تاسع" to 9, "عاشر" to 10)
+    private val TENS = mapOf("عشر" to 20, "ثلاث" to 30, "اربع" to 40, "خمس" to 50)
+    private const val NUMBER = """(\d{1,4}|\p{L}+(?: +(?:عشرة?|و\p{L}+(?:ون|ين))(?!\p{L}))?)"""
+    private const val NOT_IN_WORD = """(?<![\p{L}\p{M}])"""
+    private val AR_SEASON = Regex(NOT_IN_WORD + """(?:ال)?(?:موسم|جزء) *:? *""" + NUMBER)
+    private val AR_EPISODE = Regex(NOT_IN_WORD + """(?:(?:ال)?حلق[ةه]|ح(?= *\d)) *:? *""" + NUMBER)
+    /** What sites add to a name; "فيلم" and "مسلسل" say what follows, never what it is called. */
+    private val AR_NOISE = Regex(NOT_IN_WORD + """(?:مشاهدة|تحميل|فيلم|فلم|مسلسل|[اأ]نمي|[اأ]نيمي|مترجم[ةه]?|مدبلج[ةه]?|مدبلج بالعربي[ةه]?|كامل[ةه]?|[اأ]ون ?لاين|(?:ب)?جود[ةه] عالي[ةه]|حصري[اً]*|و?ال[اأ]خير[ةه]?|قبل ال[اأ]خير[ةه]?)(?![\p{L}\p{M}])""")
+
+    /** "4", "الرابعة", "الثانية عشرة", "الحادية والعشرون"; null for any other word. */
+    private fun arabicNumber(said: String): Int? {
+        said.toIntOrNull()?.let { return it }
+        val words = said.replace(Regex("[أإآ]"), "ا").split(Regex(" +"))
+        fun ten(w: String) = TENS[w.removePrefix("و").removePrefix("ال").removeSuffix("ون").removeSuffix("ين")]
+        val w = words[0].removePrefix("ال").trimEnd('ة', 'ه').trimEnd('ي', 'ى')
+        if (words.size == 1) ten(words[0])?.takeIf { words[0].endsWith("ون") || words[0].endsWith("ين") }?.let { return it }
+        val one = if (w == "اول") 1 else ONES[w] ?: return null
+        return when { words.size == 1 -> one; words[1].startsWith("عشر") -> one + 10; else -> ten(words[1])?.plus(one) }
+    }
+
+    /** An Arabic file name with its season and episode as everybody else writes them: "مسلسل الهيبة الموسم الثاني الحلقة 5 مترجمة" is "الهيبة S02E05". */
+    fun arabic(name: String): String {
+        if (!ARABIC.containsMatchIn(name)) return name
+        var s = name.map { c -> if (c in '\u0660'..'\u0669') '0' + (c - '\u0660') else if (c in '\u06F0'..'\u06F9') '0' + (c - '\u06F0') else if (c == 'ـ') ' ' else c }.joinToString("")
+        s = spaced(s)
+        // The word after may not be a number ("الموسم الجديد"), or only its first half one ("الثانية مترجمة").
+        fun number(m: MatchResult): Pair<Int, String>? = m.groupValues[1].let { all ->
+            arabicNumber(all)?.to("") ?: all.substringBefore(' ').let { first -> arabicNumber(first)?.to(all.removePrefix(first)) }
+        }
+        var season: Int? = null; var episode: Int? = null
+        AR_EPISODE.find(s)?.let { m -> number(m)?.let { (n, rest) -> episode = n; s = s.replaceRange(m.range, " \u0001 $rest") } }
+        AR_SEASON.find(s)?.let { m -> number(m)?.let { (n, rest) ->
+            // "الجزء الثاني" of a movie is its second part, and belongs to its name.
+            if (episode == null && m.value.contains("جزء")) s = s.replaceRange(m.range, " $n $rest")
+            else { season = n; s = s.replaceRange(m.range, if (episode == null) " \u0001 $rest" else " $rest") }
+        } }
+        val mark = listOfNotNull(season?.let { "S%02d".format(Locale.ROOT, it) }, episode?.let { "E%02d".format(Locale.ROOT, it) }).joinToString("")
+        s = s.replace("\u0001", mark)
+        val bare = AR_NOISE.replace(s, " ").replace(Regex(" +"), " ").trim(' ', '-', '–', '|')
+        return bare.ifEmpty { s.trim() }
+    }
+
     private class Marker(val start: Int, val end: Int, val season: Int? = null, val episodes: List<Int> = emptyList(),
                          val multi: Boolean = false, val date: String? = null, val absolute: Boolean = false)
 
@@ -405,7 +448,7 @@ object MediaNameCore {
     }
 
     private fun parseOne(raw: String): Parsed {
-        var s = stripExt(raw)
+        var s = arabic(stripExt(raw))
         repeat(3) { s = s.replace(WEBSITE, "") }
         var group: String? = null
         repeat(3) {

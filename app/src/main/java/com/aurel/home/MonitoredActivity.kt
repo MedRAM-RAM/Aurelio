@@ -75,7 +75,7 @@ class MonitoredActivity : MobileActivity() {
         r.onSuccess { o ->
             content.removeAllViews(); serverBanner()
             if (!o.optBoolean("auto")) content.addView(design.banner(Tone.Warning, Icon.Alert, getString(R.string.series_wanted_auto_off), null, getString(R.string.nav_settings)) {
-                startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.QUALITY))
+                startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.SEARCH))
             }.view, design.lp(bottom = Space.MD))
             val items = o.objects("wanted")
             if (items.isEmpty()) { content.addView(design.state(Icon.Check, getString(R.string.series_wanted_empty), getString(R.string.series_wanted_empty_body)), design.lp(top = Space.LG)); return@onSuccess }

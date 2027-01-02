@@ -47,7 +47,7 @@ class WatchesActivity : MobileActivity() {
     private fun drawWatched(o: JSONObject) {
         val movieDays = o.optInt("movieDays"); val episodeDays = o.optInt("episodeDays")
         if (movieDays == 0 && episodeDays == 0) content.addView(design.banner(Tone.Primary, Icon.Info, getString(R.string.watches_off), getString(R.string.watches_off_body), getString(R.string.clean_title)) {
-            startActivity(android.content.Intent(this, MediaSettingsActivity::class.java))
+            startActivity(MediaSettingsActivity.intent(this, MediaSettingsActivity.CLEAN))
         }.view, design.lp(bottom = Space.MD))
         val here = o.objects("here"); val past = o.objects("past")
         if (here.isEmpty() && past.isEmpty()) { content.addView(design.state(Icon.Eye, getString(R.string.watches_none), getString(R.string.watches_none_body)), design.lp(top = Space.LG)); return }

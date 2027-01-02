@@ -86,8 +86,14 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
             if (usesTorrServer) Long.MAX_VALUE else room(), engine.tr(R.string.app_from_phone))
     }
 
-    private fun isEpisode(name: String, known: OnlineCore.Known) = MediaNameCore.parse(name.substringAfterLast('/'))
-        .let { it.season in listOf(known.season, null) && known.episode in it.episodes }
+    /**
+     * Where the episode is among the files of a torrent; null when there is none to ask for or the names say nothing. Files that are
+     * all other episodes end it: another one than was asked for never plays.
+     */
+    private fun episodeIn(files: List<String>, known: OnlineCore.Known?): Int? {
+        if (known?.episode == null) return null
+        return OnlineCore.episodeIn(files, known.season ?: 1, known.episode) { throw java.io.IOException("The torrent does not have this episode") }
+    }
 
     override fun torrent(hash: String, index: Int?, known: OnlineCore.Known?): TorrentVideo {
         // TorrServer numbers files by name, not as the torrent does: the file is found by what it is called.
@@ -95,7 +101,7 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
             val wanted = names["$hash/${index ?: -1}"]
             return torrServer.open(hash, trackers[hash].orEmpty(), pick = { files ->
                 files.indexOfFirst { it.first.substringAfterLast('/') == wanted }.takeIf { it >= 0 }
-                    ?: known?.takeIf { it.episode != null }?.let { k -> files.indexOfFirst { isEpisode(it.first, k) }.takeIf { it >= 0 } }
+                    ?: episodeIn(files.map { it.first }, known)
             }).also { Jobs.line("Online: TorrServer plays ${it.name}") }
         } catch (e: TorrServer.NotStarted) {
             Jobs.line("${e.message}; the built-in engine plays instead")
@@ -106,7 +112,7 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
         sync()
         return try {
             torrents.open(hash, trackers[hash].orEmpty(), index, pick = { files ->
-                known?.takeIf { it.episode != null }?.let { k -> files.indexOfFirst { isEpisode(it, k) }.takeIf { it >= 0 } }
+                episodeIn(files, known)
             }).also { if (it.size > room() + torrents.held()) { it.close(); throw java.io.IOException("No room for it") } }
                 .also { Jobs.line("Online: the built-in engine plays ${it.name}") }
         } catch (e: java.io.IOException) {

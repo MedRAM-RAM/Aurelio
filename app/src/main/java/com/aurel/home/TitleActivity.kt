@@ -290,12 +290,21 @@ class TitleActivity : MobileActivity() {
             val saved = Config(this).watchLater.any { it.id == id }
             act(Icon.Clock, getString(if (saved) R.string.title_later_remove else R.string.title_later_add), saved) { toggleLater() }
         }
-        if (known && !series && isOut(t)) act(Icon.Cloud, getString(R.string.title_online), false) { watchOnline() }
+        if (known && series) nextOnline()?.let { (s, e) -> act(Icon.Cloud, getString(R.string.title_online), false) { watchOnline(s, e) } }
+        else if (known && isOut(t)) act(Icon.Cloud, getString(R.string.title_online), false) { watchOnline() }
         act(Icon.OpenExternal, getString(R.string.title_in_stremio), false) { inStremio() }
         meta?.optString("trailer")?.takeIf { it.startsWith("https://") }?.let { url ->
             act(Icon.Play, getString(R.string.title_trailer), false) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         }
         if (row.childCount > 0) parts.addView(row, design.lp(top = Space.MD))
+    }
+
+    /** The first episode that is out and was not watched; the first of all when none is left. */
+    private fun nextOnline(): Pair<Int, Int>? {
+        val now = System.currentTimeMillis()
+        val out = videos.filter { it.optInt("season") > 0 && (it.words("released")?.let { r -> SeriesCore.parseReleased(r) } ?: 0L) <= now }
+            .map { it.optInt("season") to it.optInt("episode") }.sortedWith(compareBy({ it.first }, { it.second }))
+        return out.firstOrNull { (s, e) -> !isSeen("$s:$e") } ?: out.firstOrNull()
     }
 
     /** What the sources have of it, to play without a download: through [MediaHost.online], in a player of the user's choice. */
@@ -310,7 +319,7 @@ class TitleActivity : MobileActivity() {
             return
         }
         val video = StremioCore.videoId(id, season, episode)
-        val s = design.sheet(getString(R.string.title_watch_online))
+        val s = design.sheet(getString(R.string.title_watch_online), if (season == null || episode == null) null else "$name ${episodeCode(season, episode)}")
         s.body.addView(design.loading(getString(R.string.title_looking)))
         s.done(); s.show()
         background({ host.online(type, video) }) { r ->

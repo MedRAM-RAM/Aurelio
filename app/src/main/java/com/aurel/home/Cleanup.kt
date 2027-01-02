@@ -43,7 +43,7 @@ class Cleanup(private val engine: MediaEngine, private val cfg: Config, private 
             else if (!engine.series.monitor(id, d.season, d.episode, false)) engine.series.keepOut(id)
         }
         return due.distinctBy { it.file }.mapNotNull { d ->
-            val name = d.item.name + (d.season?.let { " S%02dE%02d".format(it, d.episode) } ?: "")
+            val name = d.item.name + (d.season?.let { " " + episodeCode(it, d.episode ?: 0) } ?: "")
             runCatching { engine.library.delete(d.item, d.season, d.episode) }
                 .onSuccess { engine.logDeleted(d.item, d.season, d.episode, it, "watched"); engine.organizer.log.add("Deleted watched $name (${DownloadsCore.sizeText(it)})") }
                 .onFailure { engine.organizer.log.add("Could not delete watched $name: ${it.message}") }

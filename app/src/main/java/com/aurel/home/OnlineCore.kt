@@ -54,6 +54,20 @@ object OnlineCore {
         return Known("series", imdb, season, video.optInt("imdbEpisode", -1).takeIf { it >= 0 } ?: return null)
     }
 
+    /**
+     * Where [episode] is among the files of a torrent, by their names; null when the names say nothing. [other] is called when they
+     * say that all of them are other episodes.
+     */
+    fun episodeIn(files: List<String>, season: Int, episode: Int, other: () -> Nothing): Int? {
+        val read = files.map { MediaNameCore.parse(it.substringAfterLast('/')) }
+        read.indexOfFirst { it.season in listOf(season, null) && episode in it.episodes }.takeIf { it >= 0 }?.let { return it }
+        // Anime is numbered through: "Show - 05" is the fifth of the first season.
+        if (season == 1) read.indexOfFirst { it.season == null && episode in it.absolute }.takeIf { it >= 0 }?.let { return it }
+        // Later seasons of it may be counted from the first one: such a number does not say which episode it is.
+        if (read.isNotEmpty() && read.all { it.season != null && it.episodes.isNotEmpty() }) other()
+        return null
+    }
+
     /** The address of a stream's torrent on this phone. */
     private fun play(base: String, s: StremioCore.Stream, k: String): String =
         "$base/play/${s.infoHash}/${s.fileIdx ?: -1}/${enc(k)}/${enc(name(s))}"

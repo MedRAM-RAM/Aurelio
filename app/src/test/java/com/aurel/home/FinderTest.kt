@@ -20,7 +20,7 @@ class FinderTest {
 
     private fun meta(type: String, id: String, name: String, year: Int) = StremioCore.MetaPreview(id, type, name, year, null, null)
     private val finder by lazy { finder() }
-    private fun finder() = Finder(JsonFile.of(File(tmp.root, "found.json")), { listOf(phone) }, { setOf(File(phone, "Aurelio")) }, { name, year, type ->
+    private fun finder() = Finder(JsonFile.of(File(tmp.root, "found.json")), { listOf(phone) }, { setOf(File(phone, "Aurelio")) }, { name, year, type, _ ->
         asked += name
         if (!network) throw IOException("offline")
         FoundCore.Match(known.firstOrNull { it.type == type && MediaNameCore.normalize(it.name) == MediaNameCore.normalize(name) && (year == null || it.year == year) }, FoundCore.near(known, name, year, type))
@@ -63,6 +63,13 @@ class FinderTest {
         // The next look keeps to it.
         now += 86_400_000; finder.run()
         assertTrue(names().isEmpty())
+    }
+
+    @Test fun anImdbNumberInTheNameOrBesideItNeedsNoSearch() {
+        video("Films/Heat (1995) [imdbid-tt0113277]/a.mkv"); video("Films/Something/clip long.mkv"); File(phone, "Films/Something/movie.nfo").writeText("<movie><uniqueid>tt2543164</uniqueid></movie>")
+        video("Shows/Breaking Bad {imdb-tt0903747}/Season 1/Breaking Bad S01E03.mkv", 300)
+        network = false; finder.run()
+        assertEquals(setOf("tt0113277", "tt2543164", "tt0903747"), finder.items().map { it.imdb }.toSet()); assertTrue(asked.isEmpty())
     }
 
     @Test fun withoutANetworkItWaitsAndTriesAgain() {

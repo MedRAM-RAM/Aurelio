@@ -102,7 +102,9 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
     override fun refresh(id: String, now: Long) {
         val meta = stremio.meta("series", id, fresh = true) ?: throw java.io.IOException("No addon knows this show")
         val fresh = SeriesCore.fillDates(meta.videos.map { SeriesCore.Episode(it.season, it.episode, it.title, SeriesCore.parseReleased(it.released)) }.distinctBy { it.key })
-        if (title(id) == null) return
+        val old = title(id) ?: return
+        // An addon that answers without the episodes knows nothing new: what was chosen for them stays.
+        if (fresh.isEmpty() && old.episodes().isNotEmpty()) throw java.io.IOException("No addon lists its episodes")
         val have = haveMap(id, meta.name, meta.year)
         val cov = coverage(id)
         val watched = engine.seen.keys()
@@ -115,14 +117,14 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             val out = JSONArray()
             for (e in fresh) {
                 val o = oldByKey[e.key] ?: JSONObject().put("m", if (first) e.key in initial else (SeriesCore.monitorsNew(mode) && e.season > 0))
-                    .also { if (!first && it.optBoolean("m")) log("New episode: ${meta.name} S%02dE%02d".format(e.season, e.episode)) }
+                    .also { if (!first && it.optBoolean("m")) log("New episode: ${meta.name} ${episodeCode(e.season, e.episode)}") }
                 o.put("s", e.season).put("e", e.episode).put("t", e.title).put("r", e.released ?: 0L)
                 Seen.settle(o, "m", false, TraktSyncCore.episodeKey(id, e.season, e.episode) in watched)
                 val wants = (o.optBoolean("m") || o.optBoolean("force")) && SeriesCore.aired(e, now) && e.key !in have && !cov.covers(e.season, e.episode)
                 if (wants) {
                     if (o.optLong("since") == 0L) {
                         o.put("since", now).put("next", now).put("tries", 0)
-                        if (!first) log("Wanted: ${meta.name} S%02dE%02d has aired".format(e.season, e.episode))
+                        if (!first) log("Wanted: ${meta.name} ${episodeCode(e.season, e.episode)} has aired")
                     }
                 } else if (e.key in have || !(o.optBoolean("m") || o.optBoolean("force"))) o.drop("since", "last", "why", "holdAt", "holdUntil", "holdFor", "rush").put("tries", 0)
                 if (e.key in have) o.remove("force")
@@ -374,7 +376,7 @@ class SeriesTracker(engine: MediaEngine, cfg: Config, stremio: Stremio, organize
             .put("next", next.size)
     }
 
-    private fun label(job: Job) = if (job.pack != null) "season ${job.season}" else "S%02dE%02d".format(job.season, job.episode ?: 0)
+    private fun label(job: Job) = if (job.pack != null) "season ${job.season}" else episodeCode(job.season, job.episode ?: 0)
 
     /** Records an attempt: when to look again, and why nothing was grabbed. */
     private fun note(job: Job, r: Outcome, now: Long) = edit { root ->

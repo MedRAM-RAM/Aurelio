@@ -363,30 +363,41 @@ fun MobileUi.chooseMonitor(title: String, subtitle: String? = activity.getString
     choose(title, modes.map { activity.getString(it.second.first) to activity.getString(it.second.second) }, -1, subtitle) { i -> pick(modes[i].first) }
 }
 
-/** Asks which title is meant, by searching the addons: [pick] gets the chosen one. */
-fun MobileUi.pickTitle(type: String, name: String, pick: (StremioCore.MetaPreview) -> Unit) {
+/**
+ * Asks which title is meant, by searching the addons and lists: [pick] gets the chosen one. [about] says which file it is for;
+ * [kinds]: it may also be of the other kind. [more] are other answers than a title, each closing the sheet.
+ */
+fun MobileUi.pickTitle(type: String, name: String, about: String? = null, kinds: Boolean = false, more: List<Pair<String, () -> Unit>> = emptyList(), pick: (StremioCore.MetaPreview) -> Unit) {
     val screen = activity as MobileActivity
-    val s = sheet(activity.getString(R.string.pick_title), activity.getString(R.string.pick_title_body))
-    val field = field(s.body, activity.getString(R.string.lib_title), name)
+    val s = sheet(activity.getString(R.string.pick_title), about ?: activity.getString(R.string.pick_title_body))
     val results = column()
+    var kind = type
+    lateinit var find: () -> Unit
+    if (kinds) s.body.addView(segmented(listOf(R.string.discover_movie, R.string.discover_show).map(activity::getString), if (type == "series") 1 else 0) { kind = if (it == 1) "series" else "movie"; find() }.view, lp(top = Space.SM))
+    val field = field(s.body, activity.getString(R.string.lib_title), name)
+    var asked = 0
     fun search() {
         val q = field.value.trim(); if (q.isEmpty()) return
+        val mine = ++asked
         results.removeAllViews(); results.addView(loading(activity.getString(R.string.discover_searching)))
-        screen.mediaCall("GET", "discover/search", mapOf("q" to q, "type" to type)) { r ->
+        screen.mediaCall("GET", "discover/search", mapOf("q" to q, "type" to kind)) { r ->
+            if (mine != asked) return@mediaCall
             results.removeAllViews()
             r.onFailure { results.addView(text(it.text(), TypeStyle.BodyMedium, p.error)) }
             r.onSuccess { o ->
                 val list = StremioCore.parseMetas(JSONObject().put("metas", o.optJSONArray("results") ?: JSONArray())).filter { OrganizerCore.IMDB.matches(it.id) }.take(20)
                 if (list.isEmpty()) { results.addView(text(activity.getString(R.string.discover_nothing, q), TypeStyle.BodyMedium, p.onSurfaceVariant)); return@onSuccess }
                 val g = group(results)
-                for (m in list) g.item(listRow(null, m.name, m.year?.toString(), Trailing.None) { s.close(); pick(m) }.view)
+                for (m in list) g.item(posterLine(m.poster ?: LibraryIndex.poster(m.id), m.name, m.year?.toString()) { s.close(); pick(m.copy(type = kind)) })
             }
         }
     }
     field.edit.setSingleLine(); field.edit.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
     field.edit.setOnEditorActionListener { _, _, _ -> search(); true }
+    find = ::search
     s.body.addView(button(activity.getString(R.string.discover_search), ButtonKind.Tonal, Icon.Search) { search() }, lp(top = Space.SM))
     s.body.addView(results, lp(top = Space.SM))
+    for ((label, action) in more) s.body.addView(button(label, ButtonKind.Text) { s.close(); action() }, lp(-2, -2, top = Space.XS))
     s.done(activity.getString(R.string.common_cancel)); s.show()
     search()
 }
