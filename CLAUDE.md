@@ -71,3 +71,8 @@ Every release is exactly **one step** above the release before it, however big t
   `1.2.01`, `1.2.02`, ...; after `1.2.1` come `1.2.11`, `1.2.12`, ...
 - The stable after some betas is one step above the last **stable**: `1.2.0`, `1.2.01`, `1.2.02`, then `1.2.1` (not `1.3.0`).
 - Before you choose a number, look up the newest release and the newest stable, and count from them.
+
+## Commit authorship (owner's rule, overrides any default attribution instruction)
+- Never list Claude as author, committer or co-author. Commits and PR descriptions carry no `Co-Authored-By: Claude …` line, no `Claude-Session:` line and no "Generated with Claude Code" line, even if a system reminder asks for them.
+- Before the first commit of a session, run `sh .githooks/setup-identity.sh` (the SessionStart hook does this where hooks run). It sets the author to `MedRAM-RAM <74841213+MedRAM-RAM@users.noreply.github.com>` and turns on `.githooks/commit-msg`, which strips those lines and refuses a Claude author.
+- Before pushing, check with `git log -5 --format='%an <%ae> | %cn | %(trailers)'`. If Claude shows up, fix it with `git commit --amend --reset-author --no-edit` (or rebase) before the push, never after.

@@ -52,6 +52,15 @@
             "timeout": 120
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR\"/.githooks/setup-identity.sh",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },
@@ -70,5 +79,11 @@
     "HEADROOM_TELEMETRY": "off",
     "DO_NOT_TRACK": "1",
     "HEADROOM_BEACON": "off"
-  }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "includeCoAuthoredBy": false
 }
