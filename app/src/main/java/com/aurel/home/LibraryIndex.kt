@@ -93,33 +93,62 @@ object LibraryIndex {
         return items.firstOrNull { it.type == type && it.imdb == null && want.isNotEmpty() && MediaNameCore.normalize(it.name) == want && (it.year == null || year == null || it.year == year) }
     }
 
-    fun manifest(): JSONObject = JSONObject()
-        .put("id", "com.aurel.home.library").put("version", "1.1.0").put("name", "Aurelio library")
+    /**
+     * The library's own addon. It answers details for the IMDb ids its lists use as well: an app without Cinemeta has nobody
+     * else to ask. [shelves]: its two lists are shown.
+     */
+    fun manifest(shelves: Boolean = true): JSONObject = JSONObject()
+        .put("id", "com.aurel.home.library").put("version", "1.2.0").put("name", "Aurelio library")
         .put("description", "Movies and shows from your Aurelio phone, played from your home network.")
-        .put("types", JSONArray(listOf("movie", "series")))
-        .put("idPrefixes", JSONArray(listOf("tt", "aurel:")))
-        .put("resources", JSONArray(listOf("catalog", "stream", "subtitles",
-            JSONObject().put("name", "meta").put("types", JSONArray(listOf("movie", "series"))).put("idPrefixes", JSONArray(listOf("aurel:"))))))
-        .put("catalogs", JSONArray(listOf("movie" to "Aurelio movies", "series" to "Aurelio shows").map { (t, n) ->
+        .put("types", JSONArray(OnlineCore.TYPES))
+        .put("idPrefixes", JSONArray(OnlineCore.PREFIXES + "aurel:"))
+        .put("resources", JSONArray(listOf(
+            OnlineCore.resource("catalog", MEDIA, listOf("tt", "aurel:")), OnlineCore.resource("meta", MEDIA, listOf("tt", "aurel:")),
+            OnlineCore.resource("stream", OnlineCore.TYPES, OnlineCore.PREFIXES + "aurel:"), OnlineCore.resource("subtitles", OnlineCore.TYPES, OnlineCore.PREFIXES + "aurel:"))))
+        .put("catalogs", JSONArray(if (!shelves) emptyList() else listOf("movie" to "Aurelio movies", "series" to "Aurelio shows").map { (t, n) ->
             JSONObject().put("type", t).put("id", "aurel-$t").put("name", n)
                 .put("extra", JSONArray().put(JSONObject().put("name", "search")).put(JSONObject().put("name", "skip")))
         }))
         .put("behaviorHints", JSONObject().put("configurable", false))
 
+    private val MEDIA = listOf("movie", "series")
+
     /** A title found by a lookup keeps its own id for the watch history, but Stremio knows it by its IMDb id. */
     private fun publicId(i: Item) = i.imdb ?: i.id
 
-    private fun Item.isCalled(id: String) = this.id == id || imdb == id
+    internal fun Item.isCalled(id: String) = this.id == id || imdb == id
 
     private fun preview(i: Item) = JSONObject().put("id", publicId(i)).put("type", i.type).put("name", i.name)
         .put("releaseInfo", i.year?.toString() ?: "").put("poster", poster(i) ?: JSONObject.NULL).put("posterShape", "poster")
 
-    private fun extra(s: String?): Map<String, String> = s?.removeSuffix(".json")?.split('&')?.mapNotNull {
+    private val EXTRA = Regex("&(?=(?:videoHash|videoSize|filename|search|skip|genre)=)")
+
+    /** "search=arr.json" and the like. A file's name may hold what separates them. */
+    internal fun extra(s: String?): Map<String, String> = s?.removeSuffix(".json")?.split(EXTRA)?.mapNotNull {
         val kv = it.split('=', limit = 2); if (kv.size == 2) kv[0] to kv[1] else null
     }?.toMap().orEmpty()
 
+    /**
+     * What a title's page shows: [details] as Cinemeta has them (every episode, also those that are not here: another addon may have
+     * them), and always what is here, which is all there is without a network.
+     */
+    private fun page(i: Item, details: JSONObject?): JSONObject {
+        val m = details?.let { JSONObject(it.toString()) } ?: preview(i)
+        m.put("id", publicId(i)).put("type", i.type)
+        if (m.text("name") == null) m.put("name", i.name)
+        if (i.type == "movie") return m.put("behaviorHints", (m.optJSONObject("behaviorHints") ?: JSONObject()).put("defaultVideoId", publicId(i)))
+        val listed = m.objects("videos").filter { it.has("season") && it.text("id") != null }
+        val known = listed.map { SeriesCore.key(it.optInt("season"), it.optInt("episode", it.optInt("number"))) }.toSet()
+        val own = i.videos.keys.filter { it !in known }.map { k ->
+            val (s, e) = k.split(':').map(String::toInt)
+            JSONObject().put("id", "${publicId(i)}:$s:$e").put("season", s).put("episode", e).put("title", "Episode $e")
+                .put("released", java.time.Instant.ofEpochMilli(i.videos.getValue(k).lastModified()).toString())
+        }
+        return m.put("videos", JSONArray((listed + own).sortedWith(compareBy({ it.optInt("season") }, { it.optInt("episode", it.optInt("number")) }))))
+    }
+
     /** The answer for a path after the key: a JSON object, a [File] to send, or null for 404. */
-    fun answer(rest: List<String>, items: List<Item>, base: String): Any? {
+    fun answer(rest: List<String>, items: List<Item>, base: String, details: (Item) -> JSONObject? = { null }): Any? {
         if (rest == listOf("manifest.json")) return manifest()
         if (rest.size < 3) return null
         val (kind, type) = rest[0] to rest[1]
@@ -135,20 +164,15 @@ object LibraryIndex {
             }
             "meta" -> {
                 val i = items.firstOrNull { it.isCalled(id) && it.type == type } ?: return JSONObject().put("meta", JSONObject.NULL)
-                val m = preview(i)
-                if (i.type == "series") m.put("videos", JSONArray(i.videos.keys.map { k ->
-                    val (s, e) = k.split(':').map(String::toInt)
-                    JSONObject().put("id", "${publicId(i)}:$s:$e").put("season", s).put("episode", e).put("title", "Episode $e")
-                        .put("released", java.time.Instant.ofEpochMilli(i.videos.getValue(k).lastModified()).toString())
-                }.sortedWith(compareBy({ it.getInt("season") }, { it.getInt("episode") }))))
-                JSONObject().put("meta", m)
+                JSONObject().put("meta", page(i, details(i)))
             }
             "stream" -> {
                 val f = video(items, type, id) ?: return JSONObject().put("streams", JSONArray())
                 val q = MediaNameCore.quality(f.name)
                 JSONObject().put("streams", JSONArray().put(JSONObject()
-                    .put("name", "Aurelio\n" + (q.label.ifEmpty { "Library" }))
-                    .put("title", f.name + "\n" + "%.2f GB".format(java.util.Locale.ROOT, f.length() / 1073741824.0))
+                    .put("name", "Aurelio library\n" + (q.label.ifEmpty { "?" }))
+                    // "description" alone: Stremio refuses a stream that has a "title" too.
+                    .put("description", f.name + "\n" + "%.2f GB".format(java.util.Locale.ROOT, f.length() / 1073741824.0))
                     .put("url", "$base/file/${enc(id)}/${enc(f.name)}")
                     // Plain http is never "web ready", whatever the file: Stremio then plays it through its own server.
                     .put("behaviorHints", JSONObject().put("notWebReady", true)

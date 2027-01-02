@@ -12,7 +12,9 @@ import java.util.zip.ZipInputStream
  */
 object SubtitleSourcesCore {
     /** One subtitle a service has. [url] is where to get it; for OpenSubtitles.com the file's number. */
-    data class Found(val provider: String, val lang: String, val url: String)
+    data class Found(val provider: String, val lang: String, val url: String,
+                     /** The release it was made for, and whether it is for the hearing impaired. */
+                     val name: String = "", val hi: Boolean = false)
 
     const val SUBDL = "SubDL"
     const val SUBSOURCE = "SubSource"
@@ -59,7 +61,7 @@ object SubtitleSourcesCore {
     fun subdl(body: JSONObject): List<Found> = body.optJSONArray("subtitles").objectsOrNone().mapNotNull { s ->
         val path = s.optString("url").substringBefore('?')
         val lang = OrganizerCore.languageCode(s.optString("language").ifEmpty { s.optString("lang") })
-        if (lang == null || !SUBDL_PATH.matches(path)) null else Found(SUBDL, lang, "https://dl.subdl.com$path")
+        if (lang == null || !SUBDL_PATH.matches(path)) null else Found(SUBDL, lang, "https://dl.subdl.com$path", s.text("release_name") ?: s.text("name").orEmpty(), s.optBoolean("hi"))
     }
 
     fun wyzieUrl(key: String, imdb: String, season: Int?, episode: Int?, languages: List<String>) = "$WYZIE_API/search?" + query(
@@ -68,7 +70,7 @@ object SubtitleSourcesCore {
     fun wyzie(body: JSONArray): List<Found> = body.objectsOrNone().mapNotNull { s ->
         val url = s.optString("url")
         val lang = OrganizerCore.languageCode(s.optString("language"))
-        if (lang == null || !url.startsWith("$WYZIE_API/") || s.optBoolean("machine") || s.optBoolean("ai")) null else Found(WYZIE, lang, url)
+        if (lang == null || !url.startsWith("$WYZIE_API/") || s.optBoolean("machine") || s.optBoolean("ai")) null else Found(WYZIE, lang, url, s.text("release") ?: s.text("fileName").orEmpty(), s.optBoolean("isHearingImpaired"))
     }
 
     fun subsourceMovieUrl(imdb: String, season: Int?) = "$SUBSOURCE_API/movies/search?" + query("searchType" to "imdb", "imdb" to imdb, "season" to season)
@@ -80,7 +82,8 @@ object SubtitleSourcesCore {
 
     fun subsource(body: JSONObject, lang: String): List<Found> = body.optJSONArray("data").objectsOrNone().mapNotNull { s ->
         val id = s.optLong("subtitleId")
-        if (id <= 0 || s.optBoolean("foreignParts")) null else Found(SUBSOURCE, lang, "$SUBSOURCE_API/subtitles/$id/download")
+        if (id <= 0 || s.optBoolean("foreignParts")) null else Found(SUBSOURCE, lang, "$SUBSOURCE_API/subtitles/$id/download",
+            s.strings("releaseInfo").firstOrNull().orEmpty(), s.optBoolean("hearingImpaired"))
     }
 
     fun oscomUrl(imdb: String, season: Int?, episode: Int?, languages: List<String>): String {
@@ -95,7 +98,7 @@ object SubtitleSourcesCore {
         val lang = OrganizerCore.languageCode(a.optString("language"))
         val file = a.optJSONArray("files").objectsOrNone().firstOrNull()?.optLong("file_id") ?: 0
         if (lang == null || file <= 0 || a.optBoolean("machine_translated") || a.optBoolean("ai_translated") || a.optBoolean("foreign_parts_only")) null
-        else Found(OSCOM, lang, file.toString())
+        else Found(OSCOM, lang, file.toString(), a.text("release").orEmpty(), a.optBoolean("hearing_impaired"))
     }
 
     private fun JSONArray?.objectsOrNone(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

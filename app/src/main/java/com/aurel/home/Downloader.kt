@@ -150,14 +150,7 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
             override fun types() = intArrayOf(AlertType.METADATA_RECEIVED.swig(), AlertType.SAVE_RESUME_DATA.swig(), AlertType.TORRENT_FINISHED.swig())
             override fun alert(a: Alert<*>) { runCatching { onAlert(a) } }
         })
-        val settings = SettingsPack()
-        settings.alertQueueSize(2000).stopTrackerTimeout(2)
-        settings.setEnableDht(true)
-        // By itself libtorrent stops at the first tracker that answers, even one that knows nobody.
-        settings.setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true)
-        settings.setBoolean(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true)
-        settings.setEnableLsd(true)
-        settings.setDhtBootstrapNodes("dht.libtorrent.org:25401,router.bittorrent.com:6881,router.utorrent.com:6881,dht.transmissionbt.com:6881")
+        val settings = settings()
         s.start(SessionParams(settings))
         session = s
         for (job in jobs.filter { it.torrent }) attach(job)
@@ -733,6 +726,18 @@ class Downloader(private val stateDir: File, private val host: (String) -> Strin
 
     companion object {
         const val ID = "builtin"
+
+        /** How a torrent session looks for others, here and in [OnlineTorrents]. */
+        internal fun settings() = SettingsPack().apply {
+            alertQueueSize(2000).stopTrackerTimeout(2)
+            setEnableDht(true)
+            // By itself libtorrent stops at the first tracker that answers, even one that knows nobody.
+            setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true)
+            setBoolean(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true)
+            setEnableLsd(true)
+            setDhtBootstrapNodes("dht.libtorrent.org:25401,router.bittorrent.com:6881,router.utorrent.com:6881,dht.transmissionbt.com:6881")
+        }
+
         private const val MAX_SEEDS = 5
         private const val STUCK_MS = 5 * 60_000L
         /** How often one with nobody connected asks its trackers and the DHT again. */

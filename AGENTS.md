@@ -12,7 +12,7 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - There are no other programs: no Alpine, PRoot or external torrent client. `Downloader` (inside the app) does all
   downloading: torrents through libtorrent, plain web files through `HttpDownload`. Sonarr, Radarr and Prowlarr were
   removed on purpose: Discover, the organizer and the series tracker replace them.
-- There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional Stremio library addon (7070). Both move to the next free port (`PortsCore`) when another app holds theirs, and start one higher when Aurel Server is installed: read `LinkServer.port` / `LibraryAddon.port`, never the constant.
+- There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional addons for Stremio, Nuvio and others (`LibraryAddon`, 7070). Both move to the next free port (`PortsCore`) when another app holds theirs, and start one higher when Aurel Server is installed: read `LinkServer.port` / `LibraryAddon.port`, never the constant.
 - Look: the owner's `alarm` app's, in Views. Ten looks, each dark and light (`LookCore`, `Palette` in `UiTokens.kt`): a solid plate of ink is what is chosen or
   the main button, one accent for small marks only, Inter and IBM Plex Sans Arabic. Lights drift behind the pages (`Ground`); an arc is the app's one
   mark (`UiArcs.kt`: `ArcRing`, `FlowBar`, `SpeedLine`) and shows progress and nothing else. No tick lines: the owner had them taken out. Colours only through `Palette`.
@@ -98,7 +98,14 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   `DownloadActivity` (one download). All hub calls block: run them off the UI thread.
 - `MediaNameCore` is checked against `ParserCorpusTest` (about 1,000 names from Sonarr's and GuessIt's tests, in
   `src/test/resources/corpus`); keep its pass rate from dropping.
-- `LibraryAddon` (port 7070) is a Stremio addon for the home network; its key is a secret: never log it.
+- `LibraryAddon` (port 7070) is two Stremio addons for the home network, and they stay two: the library (`/<key>/…`, files of this phone with lists and
+  details) and online (`/<key>/online/…`, streams and subtitles only, for the titles of any catalog addon). `/<key>/as-<app>/` says which app an address
+  was given to. Its key is a secret: never log it. What it serves comes from `AddonHost` (the `AddonDeck`); keep `LibraryAddonTest` green.
+  A stream has "description" and never "title" too, or Stremio refuses it. Ids of other lists (kitsu, tmdb…) become IMDb ids in `AddonDeck.known`.
+- `OnlineTorrents` sends a torrent on as a plain video while it arrives, in a session apart from `Downloader`; what it fetched is deleted afterwards.
+  `FoundSubtitles` finds, checks and shifts subtitles for those apps within a time the user sets (`SubtitleTimingCore`).
+- `Players` counts which app plays (Android's answer to the chooser, the address's tag, or the User-Agent), and `WatchCore` tells from the bytes a player
+  asks for how far it is. Titles are never stored with a player, and the usage report names known players only (`AppsCore.report`).
 
 ## Checks
 - `./gradlew testDebugUnitTest lintDebug`.

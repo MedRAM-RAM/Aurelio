@@ -35,6 +35,11 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="stremio" />
         </intent>
+        <!-- Players, to say which one was used by its name (Players). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" />
+        </intent>
         <package android:name="com.stremio.one" />
         <package android:name="com.nuvio.app" />
     </queries>
@@ -183,6 +188,8 @@
         </receiver>
 
         <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
+        <!-- Which player was picked for a video. -->
+        <receiver android:name=".Players$Chosen" android:exported="false" />
 
         <service android:name=".UpdateJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

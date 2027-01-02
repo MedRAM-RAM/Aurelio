@@ -78,6 +78,7 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
     @Volatile private var listed: Pair<Long, List<LibraryIndex.Item>>? = null
 
     override fun playing(title: Catalog.Node, percent: Double, stopped: Boolean) {
+        Players.plays(ctx, AppsCore.App.AUREL, title.id)
         val imdb = title.item?.imdb ?: return
         Scrobbler.report(title.id, TraktCore.Playing(title.item.name, title.item.year ?: 0, title.season ?: -1, title.episode ?: -1), imdb, percent, stopped)
     }

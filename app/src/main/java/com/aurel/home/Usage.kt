@@ -86,9 +86,11 @@ object Usage {
         val features = buildList {
             if (ServerService.running) add("server")
             if (cfg.libraryAddon) add("addon")
+            if (cfg.onlineAddon) add("online")
             if (cfg.traktUser.isNotBlank()) add("trakt")
             if (cfg.autostart) add("boot")
             if (AppLock.enabled(ctx)) add("lock")
+            addAll(AppsCore.report(Players.list(ctx), System.currentTimeMillis()))
         }
         val phone = FeedbackCore.Phone(code, info.versionName.orEmpty(), Build.VERSION.SDK_INT, Build.VERSION.RELEASE.orEmpty(), Build.VERSION.SECURITY_PATCH.orEmpty(),
             Build.SUPPORTED_ABIS.firstOrNull().orEmpty(), Runtime.getRuntime().availableProcessors(), Build.BRAND.orEmpty(), Build.MANUFACTURER.orEmpty(), Build.MODEL.orEmpty(),

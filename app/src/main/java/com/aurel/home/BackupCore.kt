@@ -27,6 +27,9 @@ object BackupCore {
         "folder.dl_movies" to 's', "folder.dl_shows" to 's', "folder.movies" to 's', "folder.shows" to 's',
         "look" to 's', "shade" to 's', "motion" to 'b', "discover_hide_owned" to 'b', "poster_size" to 'i',
         "trakt_client_id" to 's', "trakt_push" to 'b', "trakt_pull" to 'b', "trakt_external" to 'b', "trakt_lists" to 's', "watched_pct" to 'i', "trakt_list_slug" to 's', "watch_later" to 's',
+        "online_addon" to 'b', "online_torrents" to 's', "online_most" to 'i', "online_fits" to 'b', "online_skip_owned" to 'b', "online_ahead_mb" to 'i',
+        "addon_shelves" to 'b', "addon_watched" to 'b', "addon_subs" to 'b', "addon_subs_most" to 'i', "addon_subs_check" to 'i', "addon_subs_wait" to 'i',
+        "addon_subs_least" to 'i', "addon_subs_sync" to 's', "addon_subs_hearing" to 's', "addon_subs_titles" to 'b', "addon_subs_paid" to 'b',
     )
 
     class Addon(val url: String, val enabled: Boolean)

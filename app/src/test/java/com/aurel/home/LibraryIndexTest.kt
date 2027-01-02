@@ -29,7 +29,7 @@ class LibraryIndexTest {
         val base = "http://10.0.0.2:7070/key"
         val manifest = LibraryIndex.answer(listOf("manifest.json"), items, base) as org.json.JSONObject
         assertEquals("com.aurel.home.library", manifest.getString("id"))
-        StremioCore.parseManifest(manifest).let { assertTrue(it.supports("stream", "movie", "tt1")); assertTrue(it.supports("meta", "movie", "aurel:m:1")); assertFalse(it.supports("meta", "movie", "tt1")) }
+        StremioCore.parseManifest(manifest).let { assertTrue(it.supports("stream", "movie", "tt1")); assertTrue(it.supports("meta", "movie", "aurel:m:1")); assertTrue(it.supports("meta", "movie", "tt1")) }
 
         val catalog = LibraryIndex.answer(listOf("catalog", "movie", "aurel-movie", "search=arr.json"), items, base) as org.json.JSONObject
         assertEquals(listOf("tt2543164"), (0 until catalog.getJSONArray("metas").length()).map { catalog.getJSONArray("metas").getJSONObject(it).getString("id") })

@@ -13,7 +13,8 @@ class MediaHost(private val ctx: Context) {
     private val cfg = Config(ctx)
     private val paths = Paths(ctx)
     val engine = MediaEngine(ctx, paths)
-    private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }) { engine.library.items() }
+    private val apps = AddonHost(ctx.applicationContext, engine)
+    private val libraryAddon = LibraryAddon({ cfg.libraryAddonKey }, apps) { engine.library.items() }
     val server = ServerHost(ctx.applicationContext, engine)
 
     /** Why players can't reach the library server, or null. */
@@ -32,12 +33,12 @@ class MediaHost(private val ctx: Context) {
         switching.execute { runCatching { engine.downloader.start() }.onFailure { Jobs.line("Downloads could not start: ${it.message}") } }
         engine.start()
         serverProblem = server.start()
-        if (cfg.libraryAddon) startLibraryAddon()
+        if (cfg.libraryAddon || cfg.onlineAddon) startLibraryAddon()
     }
 
     fun stop() {
         if (instance === this) instance = null
-        libraryAddon.stop()
+        stopLibraryAddon()
         server.stop()
         engine.stop()
         switching.execute { runCatching { engine.downloader.stop() } }
@@ -53,7 +54,21 @@ class MediaHost(private val ctx: Context) {
         Jobs.line("Stremio library addon could not start: ${e.message}"); (e.message ?: "failed").also { addonProblem = it }
     }
 
-    fun stopLibraryAddon() = libraryAddon.stop()
+    fun stopLibraryAddon() { libraryAddon.stop(); apps.stop() }
+
+    /** One of the two addons was switched: they share a port, which is open while either is on. */
+    fun addonSwitched() { if (cfg.libraryAddon || cfg.onlineAddon) startLibraryAddon() else stopLibraryAddon() }
+
+    private val here get() = "http://127.0.0.1:${libraryAddon.port}/${cfg.libraryAddonKey}/${LibraryAddon.ONLINE}"
+
+    /** What can be watched online of a title, for a player on this phone. Blocks. */
+    fun online(type: String, videoId: String): List<JSONObject> =
+        JSONObject().put("streams", apps.streams(type, videoId, here, OnlineCore.Torrents.PHONE, 40)).objects("streams")
+
+    /** Addresses of subtitles for it, timed to each other. Blocks for as long as the settings allow. */
+    fun onlineSubtitles(type: String, videoId: String, filename: String?): List<JSONObject> = apps.known(type, videoId)?.takeIf { apps.subtitles }?.let { known ->
+        JSONObject().put("subtitles", apps.subtitles(known, null, listOfNotNull(filename?.let { "filename" to it }).toMap(), here)).objects("subtitles")
+    }.orEmpty()
 
     companion object {
         @Volatile var instance: MediaHost? = null

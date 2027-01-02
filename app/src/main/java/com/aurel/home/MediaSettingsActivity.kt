@@ -54,6 +54,7 @@ class MediaSettingsActivity : MobileActivity() {
             DOWNLOADS -> drawDownloads()
             SUBTITLES -> drawSubtitles()
             DEVICES -> drawDevices()
+            APPS -> drawApps()
             else -> drawLibrary()
         }
     }
@@ -360,7 +361,6 @@ class MediaSettingsActivity : MobileActivity() {
             g.item(design.listRow(Icon.Power, getString(R.string.lib_server_off), getString(why), Trailing.None) { startServer() }.view)
         }
         drawPlayers()
-        drawAddon()
     }
 
     private fun startServer() { if (MediaHost.instance == null) ServerService.start(this) else ServerService.restart(this) }
@@ -452,60 +452,114 @@ class MediaSettingsActivity : MobileActivity() {
         design.choose(p.name, rows.map { it.first to null }, -1) { i -> rows[i].second() }
     }
 
-    private fun drawAddon() {
-        val g = design.group(content, getString(R.string.lib_stremio), getString(R.string.lib_stremio_body))
-        g.item(design.switchRow(Icon.Play, getString(R.string.lib_stremio_on), null, cfg.libraryAddon) { on ->
-            cfg.libraryAddon = on
-            val host = MediaHost.instance
-            if (host != null) { if (on) host.startLibraryAddon() else host.stopLibraryAddon() }
-            draw()
-        }.row.view)
-        if (!cfg.libraryAddon) return
-        if (MediaHost.instance?.addonProblem != null) g.item(design.listRow(Icon.Warning, getString(R.string.dev_no_port), null, Trailing.None).view)
-        val port = cfg.addonPort.takeIf { it > 0 } ?: LibraryAddon.PORT
-        val path = "${cfg.libraryAddonKey}/manifest.json"
-        val here = "http://127.0.0.1:$port/$path"
-        val lan = Device.localIps().firstOrNull()
-        g.item(design.listRow(Icon.OpenExternal, getString(R.string.lib_stremio_open), getString(R.string.lib_stremio_open_body), Trailing.External) { openStremio(here) }.view)
-        g.address(R.string.lib_stremio_here, here, "127.0.0.1:$port", secret = true)
-        g.address(R.string.lib_stremio_lan, lan?.let { "http://$it:$port/$path" }, lan?.let { "$it:$port · " + getString(R.string.lib_stremio_lan_body) }, secret = true)
-        g.check(path, port)
-        g.item(design.listRow(Icon.Key, getString(R.string.lib_stremio_newkey), getString(R.string.lib_stremio_newkey_body), Trailing.None) {
+    // --- Stremio, Nuvio and others -------------------------------------------------------------------
+
+    /** The two addons for the apps that take Stremio's, and how each behaves. */
+    private fun drawApps() {
+        fun switched() { MediaHost.instance?.let { host -> background({ host.addonSwitched() }) { draw() } } ?: draw() }
+        if (MediaHost.instance == null && (cfg.libraryAddon || cfg.onlineAddon))
+            design.group(content).item(design.listRow(Icon.Power, getString(R.string.lib_server_off), getString(if (ServerService.active) R.string.state_starting else R.string.dev_server_start), Trailing.None) { startServer() }.view)
+        if (MediaHost.instance?.addonProblem != null) design.group(content).item(design.listRow(Icon.Warning, getString(R.string.dev_no_port), null, Trailing.None).view)
+
+        val lib = design.group(content, getString(R.string.apps_library), getString(R.string.apps_library_body))
+        lib.item(design.switchRow(Icon.Folder, getString(R.string.lib_stremio_on), null, cfg.libraryAddon) { cfg.libraryAddon = it; switched() }.row.view)
+        if (cfg.libraryAddon) {
+            lib.item(design.listRow(Icon.OpenExternal, getString(R.string.apps_add), getString(R.string.apps_add_body), Trailing.External) { addTo("") }.view)
+            lib.switch(Icon.Home, R.string.apps_shelves, R.string.apps_shelves_body, cfg.addonShelves) { cfg.addonShelves = it }
+        }
+
+        val on = design.group(content, getString(R.string.apps_online), getString(R.string.apps_online_body))
+        on.item(design.switchRow(Icon.Cloud, getString(R.string.lib_stremio_on), null, cfg.onlineAddon) { cfg.onlineAddon = it; switched() }.row.view)
+        if (cfg.onlineAddon) {
+            on.item(design.listRow(Icon.OpenExternal, getString(R.string.apps_add), getString(R.string.apps_add_body), Trailing.External) { addTo("${LibraryAddon.ONLINE}/") }.view)
+            on.pick(Icon.Network, R.string.apps_torrents, null, listOf(OnlineCore.Torrents.PHONE to getString(R.string.apps_torrents_phone), OnlineCore.Torrents.APP to getString(R.string.apps_torrents_app), OnlineCore.Torrents.BOTH to getString(R.string.apps_torrents_both)),
+                cfg.onlineTorrents, listOf(R.string.apps_torrents_phone_body, R.string.apps_torrents_app_body, R.string.apps_torrents_both_body)) { cfg.onlineTorrents = it }
+            on.pick(Icon.Layers, R.string.apps_most, R.string.apps_most_body, listOf(5, 10, 15, 20, 30, 50, 100).map { it to "$it" }, cfg.onlineMost) { cfg.onlineMost = it }
+            on.switch(Icon.Tune, R.string.apps_fits, R.string.apps_fits_body, cfg.onlineFits) { cfg.onlineFits = it }
+            on.switch(Icon.Check, R.string.apps_skip, R.string.apps_skip_body, cfg.onlineSkipOwned) { cfg.onlineSkipOwned = it }
+            if (cfg.onlineTorrents != OnlineCore.Torrents.APP) on.pick(Icon.Storage, R.string.apps_ahead, R.string.apps_ahead_body, listOf(50, 100, 150, 300, 600, 1000).map { it to ltr("$it MB") }, cfg.onlineAheadMb) { cfg.onlineAheadMb = it }
+        }
+        if (!cfg.libraryAddon && !cfg.onlineAddon) return
+
+        val o = cfg.addonSubtitles(this)
+        fun set(n: FoundSubtitles.Options) = cfg.setAddonSubtitles(n)
+        val subs = design.group(content, getString(R.string.apps_subs), getString(R.string.apps_subs_body))
+        subs.item(design.switchRow(Icon.Chat, getString(R.string.lib_stremio_on), null, cfg.addonSubs) { cfg.addonSubs = it; draw() }.row.view)
+        if (cfg.addonSubs) {
+            val here = resources.configuration.locales[0]
+            subs.item(design.listRow(Icon.Globe, getString(R.string.lib_subtitles), o.languages.joinToString(getString(R.string.list_comma)) { c ->
+                Locale.forLanguageTag(OrganizerCore.languages.firstOrNull { it.first == c }?.second ?: c).getDisplayLanguage(here)
+            }) { startActivity(intent(this, SUBTITLES)) }.view)
+            subs.pick(Icon.Layers, R.string.apps_subs_most, R.string.apps_subs_most_body, listOf(1, 2, 3, 5, 8, 10, 15, 20, 30, 40).map { it to "$it" }, o.most) { set(o.copy(most = it)) }
+            subs.pick(Icon.Refresh, R.string.apps_subs_sync, null, listOf(FoundSubtitles.Sync.APPLY to getString(R.string.apps_sync_apply), FoundSubtitles.Sync.CHECK to getString(R.string.apps_sync_check), FoundSubtitles.Sync.OFF to getString(R.string.lib_off)),
+                o.sync, listOf(R.string.apps_sync_apply_body, R.string.apps_sync_check_body, R.string.apps_sync_off_body)) { set(o.copy(sync = it)) }
+            if (o.sync != FoundSubtitles.Sync.OFF) {
+                subs.pick(Icon.Search, R.string.apps_subs_check, R.string.apps_subs_check_body, listOf(0, 2, 4, 6, 8, 10, 12).map { it to "$it" }, o.check) { set(o.copy(check = it)) }
+                subs.pick(Icon.Eye, R.string.apps_subs_least, R.string.apps_subs_least_body, listOf(0, 30, 40, 50, 60, 70, 80, 90).map { it to if (it == 0) getString(R.string.apps_subs_all) else "$it%" }, o.least) { set(o.copy(least = it)) }
+                if (cfg.subtitleSources) subs.switch(Icon.Key, R.string.apps_subs_paid, R.string.apps_subs_paid_body, o.checkPaid) { set(cfg.addonSubtitles(this).copy(checkPaid = it)) }
+            }
+            subs.pick(Icon.Clock, R.string.apps_subs_wait, R.string.apps_subs_wait_body, listOf(3, 5, 8, 12, 20, 30, 40).map { it to resources.getQuantityString(R.plurals.apps_seconds, it, it) }, o.waitSeconds) { set(o.copy(waitSeconds = it)) }
+            subs.pick(Icon.Headphones, R.string.apps_hearing, null, listOf(FoundSubtitles.Hearing.ANY to getString(R.string.apps_hearing_any), FoundSubtitles.Hearing.HIDE to getString(R.string.apps_hearing_hide), FoundSubtitles.Hearing.PREFER to getString(R.string.apps_hearing_prefer)), o.hearing) { set(o.copy(hearing = it)) }
+            subs.switch(Icon.Info, R.string.apps_subs_titles, R.string.apps_subs_titles_body, o.titles) { set(cfg.addonSubtitles(this).copy(titles = it)) }
+        }
+
+        val watch = design.group(content, getString(R.string.apps_watching))
+        watch.switch(Icon.Eye, R.string.apps_watched, R.string.apps_watched_body, cfg.addonWatched) { cfg.addonWatched = it }
+        watch.item(design.listRow(Icon.Play, getString(R.string.apps_players), Players.list(this).take(3).joinToString(getString(R.string.list_comma)) { playerName(it) }.ifEmpty { getString(R.string.apps_players_none) }) { showPlayers() }.view)
+
+        val link = design.group(content, getString(R.string.apps_address))
+        link.check("${cfg.libraryAddonKey}/" + (if (cfg.libraryAddon) "" else "${LibraryAddon.ONLINE}/") + "manifest.json", addonPort)
+        link.item(design.listRow(Icon.Key, getString(R.string.lib_stremio_newkey), getString(R.string.lib_stremio_newkey_body), Trailing.None) {
             design.confirm(getString(R.string.lib_stremio_newkey), getString(R.string.lib_stremio_newkey_body), getString(R.string.lib_stremio_newkey_do)) {
                 cfg.libraryAddonKey = cfg.randomKey(); draw()
             }
         }.view)
     }
 
+    private val addonPort get() = cfg.addonPort.takeIf { it > 0 } ?: LibraryAddon.PORT
+
+    private fun playerName(c: AppsCore.Count) = c.label.ifEmpty { getString(R.string.apps_player_other) }
+
+    private fun showPlayers() {
+        val s = design.sheet(getString(R.string.apps_players), getString(R.string.apps_players_body))
+        val list = Players.list(this)
+        if (list.isEmpty()) s.body.addView(design.text(getString(R.string.apps_players_none), TypeStyle.BodyMedium, p.onSurfaceVariant))
+        else design.group(s.body).let { g ->
+            for (c in list) g.item(design.listRow(Icon.Play, playerName(c), android.text.format.DateUtils.getRelativeTimeSpanString(c.last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
+                Trailing.None, value = resources.getQuantityString(R.plurals.apps_opened, c.opened, c.opened)).view)
+        }
+        if (list.isEmpty()) s.done() else s.actions(getString(R.string.apps_players_forget)) { Players.forget(this); draw(); true }
+        s.show()
+    }
+
     /**
-     * Copies the address and opens Stremio or Nuvio to paste it. A stremio:// link would not do for Stremio: it turns
-     * such a link into https, which a phone at home does not answer.
+     * Copies an addon's address and opens the app to paste it. A stremio:// link would not do for Stremio: it turns such a
+     * link into https, which a phone at home does not answer. An app's own address says who it is for, so Aurelio knows
+     * later who plays.
      */
-    private fun openStremio(url: String) {
-        design.copy(getString(R.string.lib_stremio_here), url, sensitive = true)
+    private fun addTo(addon: String) {
+        fun address(host: String, app: AppsCore.App?) = "http://$host:$addonPort/${cfg.libraryAddonKey}/" + (app?.let { "${AppsCore.TAG}${it.id}/" } ?: "") + addon + "manifest.json"
         val takers = packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("stremio://addon/manifest.json")).addCategory(Intent.CATEGORY_BROWSABLE), 0).map { it.activityInfo.packageName }
-        val apps = (takers + STREMIO_APPS).distinct().filter { it != packageName }.mapNotNull { pkg ->
+        val rows = (takers + STREMIO_APPS).distinct().filter { it != packageName }.mapNotNull { pkg ->
             val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() to launch
-        }
-        fun open(launch: Intent) {
-            android.widget.Toast.makeText(this, R.string.lib_stremio_paste, android.widget.Toast.LENGTH_LONG).show()
-            runCatching { startActivity(launch) }.onFailure { design.snackbar(it.text()) }
-        }
-        when (apps.size) {
-            0 -> design.snackbar(getString(R.string.lib_stremio_none), long = true)
-            1 -> open(apps[0].second)
-            else -> design.choose(getString(R.string.lib_stremio_open), apps.map { it.first to null }, -1) { i -> open(apps[i].second) }
-        }
+            val name = packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            Triple(name, getString(R.string.lib_stremio_open_body)) {
+                design.copy(name, address("127.0.0.1", AppsCore.byPackage(pkg)), sensitive = true)
+                android.widget.Toast.makeText(this, R.string.lib_stremio_paste, android.widget.Toast.LENGTH_LONG).show()
+                runCatching { startActivity(launch) }.onFailure { design.snackbar(it.text()) }; Unit
+            }
+        } + Triple(getString(R.string.lib_stremio_here), getString(R.string.apps_here_body)) { design.copy(getString(R.string.lib_stremio_here), address("127.0.0.1", null), sensitive = true) } +
+            listOfNotNull(Device.localIps().firstOrNull()?.let { ip -> Triple(getString(R.string.lib_stremio_lan), ltr("$ip:$addonPort") + " · " + getString(R.string.lib_stremio_lan_body)) { design.copy(getString(R.string.lib_stremio_lan), address(ip, null), sensitive = true) } })
+        design.choose(getString(R.string.apps_add), rows.map { it.first to it.second }, -1) { i -> rows[i].third() }
     }
 
     companion object {
         private val saves by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "title-choice").apply { isDaemon = true } } }
-        const val LIBRARY = "library"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"; const val PROFILES = "profiles"
+        const val LIBRARY = "library"; const val QUALITY = "quality"; const val TITLE = "title"; const val DOWNLOADS = "downloads"; const val SUBTITLES = "subtitles"; const val DEVICES = "devices"; const val PROFILES = "profiles"; const val APPS = "apps"
         private val STREMIO_APPS = listOf("com.stremio.one", "com.nuvio.app")
 
         fun titleOf(section: String) = when (section) {
-            QUALITY -> R.string.set_quality; PROFILES -> R.string.profiles_title; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; else -> R.string.set_library
+            QUALITY -> R.string.set_quality; PROFILES -> R.string.profiles_title; TITLE -> R.string.series_quality; DOWNLOADS -> R.string.nav_downloads; SUBTITLES -> R.string.set_subtitles; DEVICES -> R.string.set_devices; APPS -> R.string.apps_title; else -> R.string.set_library
         }
 
         /** The page of one monitored title's own choice of releases. */
