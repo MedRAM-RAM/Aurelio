@@ -30,7 +30,6 @@ private const val BEAT_MS = 33L
 class ArcRing(ctx: Context, private val p: Palette, private val band: Float = 9f, open: Boolean = false) : View(ctx) {
     private val d = resources.displayMetrics.density
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = band * d }
-    private val spot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val from = if (open) 135f else -90f
     private val whole = if (open) 270f else 360f
@@ -38,14 +37,12 @@ class ArcRing(ctx: Context, private val p: Palette, private val band: Float = 9f
     private var shown = 0f
     private var target = -1f
     private var animator: ValueAnimator? = null
-    /** The dot at the end breathes: something is going on. */
+    /** A light runs along what is done: something is going on. */
     var alive = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var busy = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var lit = p.onSurface
-        set(v) { if (field != v) { field = v; invalidate() } }
-    var hand = p.tertiary
         set(v) { if (field != v) { field = v; invalidate() } }
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -64,11 +61,14 @@ class ArcRing(ctx: Context, private val p: Palette, private val band: Float = 9f
 
     override fun onDraw(canvas: Canvas) {
         val x = width / 2f; val y = height / 2f
-        // The dot is a little wider than the band and must not be cut off.
-        val r = minOf(x, y) - band * d * 0.72f
+        val r = minOf(x, y) - band * d / 2 - d
         box.set(x - r, y - r, x + r, y + r)
         pen.color = track
-        canvas.drawArc(box, from, whole, false, pen)
+        val done = if (busy || shown <= 0.002f) 0f else whole * shown
+        // The rest of the track keeps a little way off what is done; round ends reach half a band past their angle.
+        val gap = if (done == 0f) 0f else ((band + 3) * d / r * 180 / PI).toFloat()
+        val rest = whole - done - if (done == 0f) 0f else if (whole == 360f) 2 * gap else gap
+        if (rest > 0.5f) canvas.drawArc(box, from + done + gap, rest, false, pen)
         val moving = Motion.enabled() && isShown && (busy || alive)
         val now = SystemClock.uptimeMillis()
         if (busy) {
@@ -77,12 +77,15 @@ class ArcRing(ctx: Context, private val p: Palette, private val band: Float = 9f
             canvas.drawArc(box, from + turn, 50f + 40f * sin(2 * PI * (now % 1400) / 1400.0).toFloat(), false, pen)
         } else if (shown > 0.002f) {
             pen.color = lit
-            canvas.drawArc(box, from, whole * shown, false, pen)
-            if (shown < 0.995f) {
-                val a = (from + whole * shown) * PI / 180
-                val breath = if (alive && moving) 0.08f * sin(2 * PI * (now % 1800) / 1800.0).toFloat() else 0f
-                spot.color = hand
-                canvas.drawCircle(x + r * cos(a).toFloat(), y + r * sin(a).toFloat(), band * d * (0.64f + breath), spot)
+            canvas.drawArc(box, from, done, false, pen)
+            if (alive && moving) {
+                val long = 24f; val at = (now % 1700) / 1700f * (done + long) - long
+                val a = maxOf(0f, at); val b = minOf(done, at + long)
+                if (b > a) {
+                    pen.color = p.alpha(p.background, 0.34f); pen.strokeCap = Paint.Cap.BUTT
+                    canvas.drawArc(box, from + a, b - a, false, pen)
+                    pen.strokeCap = Paint.Cap.ROUND
+                }
             }
         }
         if (moving) postInvalidateDelayed(BEAT_MS)
@@ -91,7 +94,7 @@ class ArcRing(ctx: Context, private val p: Palette, private val band: Float = 9f
     override fun onDetachedFromWindow() { animator?.cancel(); shown = target.coerceAtLeast(0f); super.onDetachedFromWindow() }
 }
 
-/** The same band laid flat. While [alive] a light runs along what is done; [fraction] null: a piece of it runs to and fro. */
+/** The same band laid flat, the rest of its track a little way off what is done. While [alive] a light runs along what is done; [fraction] null: a piece of it runs to and fro. */
 @SuppressLint("ViewConstructor")
 class FlowBar(ctx: Context, private val p: Palette, private val thick: Float = 6f) : View(ctx) {
     private val d = resources.displayMetrics.density
@@ -103,8 +106,6 @@ class FlowBar(ctx: Context, private val p: Palette, private val thick: Float = 6
     var alive = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var lit = p.onSurface
-        set(v) { if (field != v) { field = v; invalidate() } }
-    var hand = p.tertiary
         set(v) { if (field != v) { field = v; invalidate() } }
     var fraction: Float? = 0f
         set(v) {
@@ -129,21 +130,21 @@ class FlowBar(ctx: Context, private val p: Palette, private val thick: Float = 6
             pen.color = color
             canvas.drawRoundRect(if (rtl) w - b else a, y - half, if (rtl) w - a else b, y + half, half, half, pen)
         }
-        band(0f, w, track)
+        val end = if (fraction == null || shown <= 0f) 0f else maxOf(2 * half, w * shown)
+        val rest = if (end == 0f) 0f else end + 3 * d
+        if (w - rest >= 2 * half) band(rest, w, track)
         val moving = Motion.enabled() && isShown && (alive || fraction == null)
         val now = SystemClock.uptimeMillis()
         if (fraction == null) {
             val at = 0.5f - 0.5f * cos(2 * PI * (now % 2000) / 2000.0).toFloat()
             band(at * w * 0.7f, at * w * 0.7f + w * 0.3f, lit)
-        } else if (shown > 0f) {
-            val end = maxOf(2 * half, w * shown)
+        } else if (end > 0f) {
             band(0f, end, lit)
             if (alive && moving) {
                 val long = 36 * d; val at = (now % 1700) / 1700f * (end + long) - long
                 val a = maxOf(0f, at); val b = minOf(end, at + long)
                 if (b - a > 2 * half) band(a, b, p.alpha(p.background, 0.34f))
             }
-            if (shown < 1f) { pen.color = hand; canvas.drawCircle((end - half).let { if (rtl) w - it else it }, y, half + 1.5f * d, pen) }
         }
         if (moving) postInvalidateDelayed(BEAT_MS)
     }
@@ -151,13 +152,12 @@ class FlowBar(ctx: Context, private val p: Palette, private val thick: Float = 6
     override fun onDetachedFromWindow() { animator?.cancel(); if (target >= 0) shown = target; super.onDetachedFromWindow() }
 }
 
-/** The speed of the last while as one soft line over its own shade; the newest stands at the end of it, in the accent. */
+/** The speed of the last while as one soft line over its own shade. */
 @SuppressLint("ViewConstructor")
 class SpeedLine(ctx: Context, private val p: Palette) : View(ctx) {
     private val d = resources.displayMetrics.density
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = 2.5f * d; color = p.onSurface }
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.alpha(p.onSurface, 0.09f) }
-    private val spot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.tertiary }
     private val line = Path()
     private var values: List<Long> = emptyList()
     private var top = 1f
@@ -192,7 +192,6 @@ class SpeedLine(ctx: Context, private val p: Palette) : View(ctx) {
         canvas.drawPath(line, pen)
         line.lineTo(x(n + 1), height.toFloat()); line.lineTo(x(0), height.toFloat()); line.close()
         canvas.drawPath(line, shade)
-        if ((values.lastOrNull() ?: 0L) > 0) canvas.drawCircle(minOf(x(0), width - edge), y(0), 4.5f * d, spot)
         canvas.restore()
     }
 

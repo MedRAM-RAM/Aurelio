@@ -718,7 +718,10 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
                 while (offers.size > 300) offers.remove(offers.keys.first())
             }
             val from = sub.from.ifEmpty { "Aurelio" }
-            JSONObject().put("id", id).put("name", "$from ${i + 1}").put("provider", from).put("language", lang)
+            // The release it was made for tells the subtitles apart; a number only when a service names none.
+            val offer = JSONObject().put("id", id).put("name", sub.name.ifEmpty { "$from ${i + 1}" }).put("provider", from).put("language", lang).put("hearingImpaired", sub.hi)
+            sub.facts.forEach { (key, value) -> offer.put(key, value) }
+            offer
         })
     }
 

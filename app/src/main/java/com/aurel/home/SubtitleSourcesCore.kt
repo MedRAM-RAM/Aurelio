@@ -14,7 +14,9 @@ object SubtitleSourcesCore {
     /** One subtitle a service has. [url] is where to get it; for OpenSubtitles.com the file's number. */
     data class Found(val provider: String, val lang: String, val url: String,
                      /** The release it was made for, and whether it is for the hearing impaired. */
-                     val name: String = "", val hi: Boolean = false)
+                     val name: String = "", val hi: Boolean = false,
+                     /** What else the service says about it, under the names the player reads: format, downloads, rating, fps, author, forced, exact. */
+                     val facts: Map<String, Any> = emptyMap())
 
     const val SUBDL = "SubDL"
     const val SUBSOURCE = "SubSource"
@@ -61,7 +63,8 @@ object SubtitleSourcesCore {
     fun subdl(body: JSONObject): List<Found> = body.optJSONArray("subtitles").objectsOrNone().mapNotNull { s ->
         val path = s.optString("url").substringBefore('?')
         val lang = OrganizerCore.languageCode(s.optString("language").ifEmpty { s.optString("lang") })
-        if (lang == null || !SUBDL_PATH.matches(path)) null else Found(SUBDL, lang, "https://dl.subdl.com$path", s.text("release_name") ?: s.text("name").orEmpty(), s.optBoolean("hi"))
+        if (lang == null || !SUBDL_PATH.matches(path)) null else Found(SUBDL, lang, "https://dl.subdl.com$path", s.text("release_name") ?: s.text("name").orEmpty(), s.optBoolean("hi"),
+            facts(author = s.text("author")))
     }
 
     fun wyzieUrl(key: String, imdb: String, season: Int?, episode: Int?, languages: List<String>) = "$WYZIE_API/search?" + query(
@@ -70,7 +73,8 @@ object SubtitleSourcesCore {
     fun wyzie(body: JSONArray): List<Found> = body.objectsOrNone().mapNotNull { s ->
         val url = s.optString("url")
         val lang = OrganizerCore.languageCode(s.optString("language"))
-        if (lang == null || !url.startsWith("$WYZIE_API/") || s.optBoolean("machine") || s.optBoolean("ai")) null else Found(WYZIE, lang, url, s.text("release") ?: s.text("fileName").orEmpty(), s.optBoolean("isHearingImpaired"))
+        if (lang == null || !url.startsWith("$WYZIE_API/") || s.optBoolean("machine") || s.optBoolean("ai")) null else Found(WYZIE, lang, url, s.text("release") ?: s.text("fileName").orEmpty(), s.optBoolean("isHearingImpaired"),
+            facts(format = s.text("format"), downloads = s.optLong("downloadCount")))
     }
 
     fun subsourceMovieUrl(imdb: String, season: Int?) = "$SUBSOURCE_API/movies/search?" + query("searchType" to "imdb", "imdb" to imdb, "season" to season)
@@ -83,7 +87,11 @@ object SubtitleSourcesCore {
     fun subsource(body: JSONObject, lang: String): List<Found> = body.optJSONArray("data").objectsOrNone().mapNotNull { s ->
         val id = s.optLong("subtitleId")
         if (id <= 0 || s.optBoolean("foreignParts")) null else Found(SUBSOURCE, lang, "$SUBSOURCE_API/subtitles/$id/download",
-            s.strings("releaseInfo").firstOrNull().orEmpty(), s.optBoolean("hearingImpaired"))
+            s.strings("releaseInfo").firstOrNull().orEmpty(), s.optBoolean("hearingImpaired"),
+            s.optJSONObject("rating").let { r ->
+                val votes = r?.optInt("total") ?: 0
+                facts(downloads = s.optLong("downloads"), fps = s.optDouble("framerate", 0.0), rating = if (votes > 0) 10.0 * r!!.optInt("good") / votes else 0.0)
+            })
     }
 
     fun oscomUrl(imdb: String, season: Int?, episode: Int?, languages: List<String>): String {
@@ -98,7 +106,19 @@ object SubtitleSourcesCore {
         val lang = OrganizerCore.languageCode(a.optString("language"))
         val file = a.optJSONArray("files").objectsOrNone().firstOrNull()?.optLong("file_id") ?: 0
         if (lang == null || file <= 0 || a.optBoolean("machine_translated") || a.optBoolean("ai_translated") || a.optBoolean("foreign_parts_only")) null
-        else Found(OSCOM, lang, file.toString(), a.text("release").orEmpty(), a.optBoolean("hearing_impaired"))
+        else Found(OSCOM, lang, file.toString(), a.text("release").orEmpty(), a.optBoolean("hearing_impaired"),
+            facts(downloads = a.optLong("download_count"), rating = a.optDouble("ratings", 0.0), fps = a.optDouble("fps", 0.0),
+                author = a.optJSONObject("uploader")?.text("name"), exact = a.optBoolean("moviehash_match")))
+    }
+
+    /** Only what is known: a service's empty field or zero says nothing. */
+    private fun facts(format: String? = null, downloads: Long = 0, rating: Double = 0.0, fps: Double = 0.0, author: String? = null, exact: Boolean = false): Map<String, Any> = buildMap {
+        format?.let { put("format", it) }
+        if (downloads > 0) put("downloads", downloads)
+        if (rating > 0) put("rating", Math.round(rating * 10) / 10.0)
+        if (fps > 0) put("fps", Math.round(fps * 1000) / 1000.0)
+        author?.let { put("author", it) }
+        if (exact) put("exact", true)
     }
 
     private fun JSONArray?.objectsOrNone(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

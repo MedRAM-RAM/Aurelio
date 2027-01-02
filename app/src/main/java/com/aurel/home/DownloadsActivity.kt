@@ -261,7 +261,7 @@ class DownloadsActivity : MobileActivity() {
     private fun newRow(i: Item): Row {
         val card = design.column().apply {
             background = design.ripple(design.shape(design.containerColor, Shape.LG), design.shape(android.graphics.Color.WHITE, Shape.LG))
-            setPaddingRelative(design.dp(Space.LG), design.dp(Space.SM), design.dp(Space.XS), design.dp(Space.MD)); isClickable = true; isFocusable = true
+            setPaddingRelative(design.dp(Space.SM), design.dp(Space.SM), 0, design.dp(Space.MD)); isClickable = true; isFocusable = true
         }
         val top = design.row()
         val mark = design.icon(Icon.Check, p.onSurface, 22)

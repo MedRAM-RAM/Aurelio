@@ -227,6 +227,7 @@ class Stremio(private val paths: Paths) {
 
     /** [load] gets the file: addons give a plain address, the built-in services need more. */
     data class Subtitle(val url: String, val lang: String, val from: String = "", val name: String = "", val hi: Boolean = false,
+                        val facts: Map<String, Any> = emptyMap(),
                         val load: () -> ByteArray = { get(url, 20_000, 3 shl 20) })
 
     /** Subtitles from every subtitle addon. Throws when none could be reached. */
@@ -234,7 +235,13 @@ class Stremio(private val paths: Paths) {
         val results = pool.all(answering(active().filter { it.manifest.supports("subtitles", type, videoId) }, background = true).map { a ->
             Callable {
                 ask(a, "subtitles", type, videoId, extra, keepMs = 10 * 60_000) { o ->
-                    o.objects("subtitles").mapNotNull { s -> s.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { Subtitle(it, s.optString("lang"), a.manifest.name) } }
+                    o.objects("subtitles").mapNotNull { s ->
+                        s.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let {
+                            // The protocol asks only for a url and a language; many addons also say which release it is for.
+                            val release = listOf("title", "name", "SubFileName", "MovieReleaseName", "filename").firstNotNullOfOrNull(s::text)
+                            Subtitle(it, s.optString("lang"), a.manifest.name, release.orEmpty())
+                        }
+                    }
                 }
             }
         }, 15_000)

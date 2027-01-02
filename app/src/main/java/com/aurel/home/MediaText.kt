@@ -149,7 +149,6 @@ fun MobileUi.paintBar(t: FlowBar, i: DownloadsCore.Item) {
     t.lit = when (DownloadsCore.sectionOf(i.state)) {
         DownloadsCore.Section.FAILED -> p.error; DownloadsCore.Section.DONE -> p.success; DownloadsCore.Section.NOW -> p.onSurface; else -> p.alpha(p.onSurface, 0.55f)
     }
-    t.hand = if (i.state == DownloadsCore.State.ACTIVE) p.tertiary else t.lit
     t.alive = i.state == DownloadsCore.State.ACTIVE && i.downSpeed > 0
     t.fraction = if (i.state == DownloadsCore.State.METADATA) null else i.fraction.toFloat()
 }
