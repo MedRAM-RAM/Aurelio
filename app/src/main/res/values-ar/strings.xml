@@ -1624,4 +1624,16 @@
     <string name="own_subs_off">غير مثبّتة</string>
     <string name="own_subs_sheet">أدخل مفتاح خدمة واحدة على الأقل. تُحفظ المفاتيح مشفّرة على هذا الهاتف.</string>
     <string name="own_subs_need_key">أدخل مفتاحًا واحدًا على الأقل</string>
+    <string name="key_get">احصل على مفتاح</string>
+    <string name="key_test">اختبر</string>
+    <string name="key_testing">جارٍ الاختبار…</string>
+    <string name="key_works">المفتاح يعمل</string>
+    <string name="key_refused">رفضت الخدمة هذا المفتاح</string>
+    <string name="key_failed">تعذّر الاختبار: %s</string>
+    <string name="key_empty">اكتب المفتاح أولًا</string>
+    <string name="key_how_subdl">أنشئ حسابًا في subdl.com ثم افتح Panel ثم API وانسخ المفتاح.</string>
+    <string name="key_how_subsource">أنشئ حسابًا في subsource.net وافتح ملفك الشخصي وأنشئ مفتاح API.</string>
+    <string name="key_how_wyzie">افتح صفحة redeem واطلب مفتاحًا مجانيًا ثم انسخه.</string>
+    <string name="key_how_oscom">أنشئ حسابًا في opensubtitles.com وافتح API consumers وأضف مستهلكًا وانسخ مفتاحه.</string>
+    <string name="key_how_tmdb">أنشئ حسابًا في themoviedb.org وافتح Settings ثم API وانسخ المفتاح أو رمز القراءة.</string>
 </resources>

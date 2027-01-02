@@ -1508,4 +1508,16 @@
     <string name="own_subs_off">Not installed</string>
     <string name="own_subs_sheet">Give the key of at least one service. Keys are stored encrypted on this phone.</string>
     <string name="own_subs_need_key">Enter at least one key</string>
+    <string name="key_get">Get a key</string>
+    <string name="key_test">Test</string>
+    <string name="key_testing">Testing…</string>
+    <string name="key_works">The key works</string>
+    <string name="key_refused">The service refused this key</string>
+    <string name="key_failed">Could not test: %s</string>
+    <string name="key_empty">Enter the key first</string>
+    <string name="key_how_subdl">Sign up at subdl.com, then open Panel, API and copy the key.</string>
+    <string name="key_how_subsource">Sign up at subsource.net, open your profile and create an API key.</string>
+    <string name="key_how_wyzie">Open the redeem page, claim a free key and copy it.</string>
+    <string name="key_how_oscom">Sign up at opensubtitles.com, open API consumers, add one and copy its key.</string>
+    <string name="key_how_tmdb">Sign up at themoviedb.org, open Settings, API, and copy the API key or read access token.</string>
 </resources>

@@ -213,6 +213,10 @@ object SubtitleTimingCore {
     fun keep(texts: List<String>, references: List<String>, count: Int): List<Keep> {
         if (texts.none { parseCues(it).size >= MIN_CUES }) return texts.indices.take(count).map { Keep(it, 0) }
         val given = texts.mapIndexed { i, t -> Candidate(i.toString(), "x", i, t) }
-        return choose(given, references, 0, mapOf("x" to count)).map { Keep(it.candidate.id.toInt(), it.offsetMs) }
+        val timed = choose(given, references, 0, mapOf("x" to count)).map { Keep(it.candidate.id.toInt(), it.offsetMs) }
+        // The chosen number is what the user asked for: those whose timing could not be confirmed follow, as they are.
+        val taken = timed.map { texts[it.index].filterNot(Char::isWhitespace) }.toMutableSet()
+        val rest = texts.indices.filter { taken.add(texts[it].filterNot(Char::isWhitespace)) }.map { Keep(it, 0) }
+        return (timed + rest).take(count)
     }
 }

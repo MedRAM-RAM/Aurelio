@@ -63,9 +63,13 @@ class AddonsActivity : MobileActivity() {
         val cfg = Config(this)
         val s = design.sheet(getString(R.string.own_subs), getString(R.string.own_subs_sheet))
         val subdl = design.field(s.body, "SubDL", cfg.subdlKey, secret = true)
+        keyHelp(design, s.body, subdl, ApiKeys.Subdl)
         val subsource = design.field(s.body, "SubSource", cfg.subsourceKey, secret = true)
+        keyHelp(design, s.body, subsource, ApiKeys.Subsource)
         val wyzie = design.field(s.body, "Wyzie", cfg.wyzieKey, secret = true)
+        keyHelp(design, s.body, wyzie, ApiKeys.Wyzie)
         val oscom = design.field(s.body, "OpenSubtitles.com", cfg.oscomKey, secret = true)
+        keyHelp(design, s.body, oscom, ApiKeys.Oscom)
         fun save(on: Boolean) {
             cfg.subdlKey = subdl.edit.text.toString(); cfg.subsourceKey = subsource.edit.text.toString()
             cfg.wyzieKey = wyzie.edit.text.toString(); cfg.oscomKey = oscom.edit.text.toString()

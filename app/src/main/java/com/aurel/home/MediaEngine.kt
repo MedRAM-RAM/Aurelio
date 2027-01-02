@@ -686,8 +686,35 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         if (cfg.subtitleLangsFor(item.imdb ?: id).isEmpty()) throw ApiError(409, tr(R.string.err_no_subtitle_langs))
         val videos = item.videos.filterKeys { k -> season == null || (k.substringBefore(':') == "$season" && (episode == null || k.substringAfter(':') == "$episode")) }
             .entries.distinctBy { it.value }.take(60)
-        val lacking = videos.count { (k, f) -> organizer.fetchSubtitles(f, type, if (k.isEmpty()) id else "$id:$k").isNotEmpty() }
+        val lacking = videos.count { (k, f) ->
+            organizer.fetchSubtitles(f, type, if (k.isEmpty()) id else "$id:$k")
+            organizer.missingSubtitles(f, item.imdb ?: id, atLeast = 1).isNotEmpty()
+        }
         return videos.size to lacking
+    }
+
+    /** What a player was offered, so that it can ask for one of them by its number. */
+    private class Offer(val video: File, val lang: String, val sub: Stremio.Subtitle)
+    private val offers = LinkedHashMap<String, Offer>()
+
+    /** Subtitles to pick from for one video, as the player lists them. */
+    internal fun subtitleOffers(video: File, type: String, videoId: String, language: String): JSONArray {
+        val lang = OrganizerCore.languageCode(language) ?: return JSONArray()
+        val found = organizer.offers(video, type, videoId, lang).take(40)
+        return JSONArray(found.mapIndexed { i, sub ->
+            val id = java.util.UUID.randomUUID().toString().replace("-", "")
+            synchronized(offers) {
+                offers[id] = Offer(video, lang, sub)
+                while (offers.size > 300) offers.remove(offers.keys.first())
+            }
+            val from = sub.from.ifEmpty { "Aurelio" }
+            JSONObject().put("id", id).put("name", "$from ${i + 1}").put("provider", from).put("language", lang)
+        })
+    }
+
+    internal fun addSubtitle(video: File, id: String): Boolean {
+        val offer = synchronized(offers) { offers[id] }?.takeIf { it.video == video } ?: return false
+        return runCatching { organizer.add(video, offer.lang, offer.sub) }.isSuccess
     }
 
     // --- downloads from Discover -----------------------------------------------------------

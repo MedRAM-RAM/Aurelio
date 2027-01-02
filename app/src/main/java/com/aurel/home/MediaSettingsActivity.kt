@@ -311,6 +311,7 @@ class MediaSettingsActivity : MobileActivity() {
     private fun tmdbSheet() {
         val s = design.sheet(getString(R.string.lib_tmdb), getString(R.string.lib_tmdb_sheet))
         val f = design.field(s.body, getString(R.string.lib_tmdb_key), cfg.tmdbKey, secret = true, mono = true)
+        keyHelp(design, s.body, f, ApiKeys.Tmdb)
         s.actions(getString(R.string.common_save)) {
             val key = f.value.trim()
             cfg.tmdbKey = key

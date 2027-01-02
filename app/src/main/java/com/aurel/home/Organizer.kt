@@ -415,18 +415,23 @@ class Organizer(
 
     // --- subtitles from addons ------------------------------------------------------------
 
-    /** The wanted languages that have no subtitle file beside [video], a file of the title [imdb]. */
-    fun missingSubtitles(video: File, imdb: String? = null): Set<String> {
+    /** The subtitle files beside [video] of each language. */
+    private fun subtitlesBeside(video: File): Map<String, List<File>> {
+        val base = video.name.substringBeforeLast('.')
+        return video.parentFile!!.listFiles().orEmpty().filter { MediaNameCore.isSubtitle(it.name) && OrganizerCore.namedAfter(it.name, base) }
+            .groupBy { OrganizerCore.subtitleInfo(it.name, base).lang.orEmpty() }
+    }
+
+    /** The wanted languages with fewer than [atLeast] subtitle files beside [video], a file of the title [imdb]. */
+    fun missingSubtitles(video: File, imdb: String? = null, atLeast: Int = cfg.subtitleCount): Set<String> {
         val wanted = cfg.subtitleLangsFor(imdb)
         if (wanted.isEmpty() || !video.isFile) return emptySet()
-        val base = video.name.substringBeforeLast('.')
-        val have = video.parentFile!!.list().orEmpty().filter { MediaNameCore.isSubtitle(it) && OrganizerCore.namedAfter(it, base) }
-            .mapNotNull { OrganizerCore.subtitleInfo(it, base).lang }.toSet()
-        return (wanted - have).toSet()
+        val have = subtitlesBeside(video)
+        return wanted.filter { (have[it]?.size ?: 0) < atLeast }.toSet()
     }
 
     /**
-     * Fetches the wanted languages that [dest] lacks, from subtitle addons; returns the ones still missing.
+     * Brings every wanted language of [dest] up to the chosen number, from subtitle addons; returns the ones still short.
      * Throws when no addon could be reached.
      */
     fun fetchSubtitles(dest: File, type: String, videoId: String): Set<String> {
@@ -435,28 +440,34 @@ class Organizer(
         if (missing.isEmpty()) return missing
         val own = sources.search(videoId, missing.toList())
         // The addons failing is an outage only when the built-in services gave nothing either.
-        val found = own + runCatching { stremio.subtitles(type, videoId, mapOf("filename" to dest.name, "videoSize" to dest.length().toString())) }
+        val found = own + runCatching { stremio.subtitles(type, videoId, extraOf(dest)) }
             .getOrElse { if (own.isEmpty()) throw it else emptyList() }
         val count = cfg.subtitleCount
-        // With the timing check there is a choice to make: more are fetched than are kept.
-        val enough = if (cfg.subtitleTiming) (count + 3).coerceAtMost(8) else count
         // The video's own subtitles, before any is added: what the new ones are timed against.
         val references = if (!cfg.subtitleTiming) emptyList() else dest.parentFile!!.listFiles().orEmpty()
             .filter { MediaNameCore.isSubtitle(it.name) && OrganizerCore.namedAfter(it.name, base) && it.length() <= 3 shl 20 }
             .map { SubtitleText.decode(it.readBytes(), OrganizerCore.subtitleInfo(it.name, base).lang) }
+        val before = subtitlesBeside(dest)
         for (lang in missing.toList()) {
+            val here = before[lang].orEmpty()
+            val need = count - here.size
+            // With the timing check there is a choice to make: more are fetched than are kept.
+            val enough = if (cfg.subtitleTiming) (need + 3).coerceAtMost(8) else need
+            // The same file is often offered again, also by another source.
+            val known = here.filter { it.length() <= 3 shl 20 }.map { plain(SubtitleText.decode(it.readBytes(), lang)) }.toMutableSet()
             val got = ArrayList<Pair<ByteArray, String>>()
             var tries = 0
             for (sub in found.filter { OrganizerCore.languageCode(it.lang) == lang || it.lang == lang }) {
-                if (got.size >= enough || tries++ >= enough * 2) break
+                if (got.size >= enough || tries++ >= enough + count * 3) break
                 runCatching {
                     val raw = sub.load()
                     val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
-                    got += bytes to (OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file"))
+                    val ext = OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file")
+                    if (known.add(plain(SubtitleText.decode(bytes, lang)))) got += bytes to ext
                 }
             }
             val texts = got.map { SubtitleText.decode(it.first, lang) }
-            val keep = if (cfg.subtitleTiming) SubtitleTimingCore.keep(texts, references, count) else got.indices.take(count).map { SubtitleTimingCore.Keep(it, 0) }
+            val keep = if (cfg.subtitleTiming) SubtitleTimingCore.keep(texts, references, need) else got.indices.take(need).map { SubtitleTimingCore.Keep(it, 0) }
             var saved = 0
             for (k in keep) {
                 val (bytes, ext) = got[k.index]
@@ -466,9 +477,31 @@ class Organizer(
                     saved++
                 }
             }
-            if (saved > 0) { missing -= lang; log.add("Subtitles ($lang, $saved) for ${dest.name}") }
+            if (saved >= need) missing -= lang
+            if (saved > 0) log.add("Subtitles ($lang, $saved) for ${dest.name}")
         }
         return missing
+    }
+
+    private fun extraOf(video: File) = mapOf("filename" to video.name, "videoSize" to video.length().toString())
+
+    private fun plain(text: String) = text.filterNot { it.isWhitespace() }
+
+    /** Everything the sources and addons offer for [video] in one language, for the user to pick from. */
+    fun offers(video: File, type: String, videoId: String, lang: String): List<Stremio.Subtitle> {
+        val own = sources.search(videoId, listOf(lang))
+        return (own + runCatching { stremio.subtitles(type, videoId, extraOf(video)) }.getOrElse { if (own.isEmpty()) throw it else emptyList() })
+            .filter { OrganizerCore.languageCode(it.lang) == lang || it.lang == lang }
+    }
+
+    /** Saves the one the user picked beside [video], as it is. */
+    fun add(video: File, lang: String, sub: Stremio.Subtitle) {
+        val raw = sub.load()
+        val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
+        val ext = OrganizerCore.subtitleFormat(bytes) ?: throw IOException("not a subtitle file")
+        val name = OrganizerCore.subtitleName(video.name.substringBeforeLast('.'), OrganizerCore.SubInfo(lang, false, false), ext) { File(video.parentFile, it).exists() }
+        File(video.parentFile, name).writeBytes(bytes)
+        log.add("Subtitle ($lang) added for ${video.name}")
     }
 
     private companion object {

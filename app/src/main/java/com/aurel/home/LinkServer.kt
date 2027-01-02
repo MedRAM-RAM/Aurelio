@@ -38,6 +38,12 @@ interface ServerDeck {
     fun seen() {}
     /** A player waits to be let in. */
     fun asked(ask: PairDesk.Ask) {}
+
+    /** Subtitles to pick from for a video of [imdb]; [videoId] is "tt…" or "tt…:season:episode". */
+    fun offers(file: File, type: String, videoId: String, language: String): JSONArray = JSONArray()
+
+    /** Saves the offered one [id] beside the video. */
+    fun addOffer(file: File, id: String): Boolean = false
 }
 
 /**
@@ -128,6 +134,21 @@ class LinkServer(private val deck: ServerDeck, private val accounts: ServerAccou
             get && p.size == 3 && p[0] == "trickplay" -> node(1)?.file?.let { video -> p[2].toIntOrNull()?.let { deck.tile(video, it) } }?.let { sheet ->
                 val sent = FileServe.serve(r, sheet)
                 Response(sent.status, sent.body, "image/jpeg", mapOf("Cache-Control" to "max-age=604800"), sent.stream, sent.length)
+            }
+            get && p.size == 3 && p[0] == "subsearch" -> node(1)?.let { x ->
+                val file = x.file; val imdb = x.item?.imdb
+                if (!person.admin) Response.error(403, "Not allowed")
+                else if (file == null || imdb == null) Response.json(JSONObject().put("subtitles", JSONArray()))
+                else {
+                    val season = x.season; val episode = x.episode
+                    val videoId = if (x.type == "Episode" && season != null && episode != null) "$imdb:$season:$episode" else imdb
+                    Response.json(JSONObject().put("subtitles", deck.offers(file, x.item!!.type, videoId, p[2])))
+                }
+            }
+            p.size == 2 && p[0] == "subadd" && r.method == "POST" -> node(1)?.file?.let { file ->
+                if (!person.admin) Response.error(403, "Not allowed")
+                else if (deck.addOffer(file, r.json().optString("id"))) Response(204, ByteArray(0))
+                else Response.error(502, "That subtitle could not be downloaded")
             }
             // "2.vtt": the third subtitle beside the video, in the form asked for.
             get && p.size == 3 && p[0] == "sub" -> node(1)?.file?.let { video ->
