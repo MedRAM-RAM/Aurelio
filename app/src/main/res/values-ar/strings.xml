@@ -1632,7 +1632,7 @@
     <string name="key_failed">تعذّر الاختبار: %s</string>
     <string name="key_empty">اكتب المفتاح أولًا</string>
     <string name="key_how_subdl">أنشئ حسابًا في subdl.com ثم افتح Panel ثم API وانسخ المفتاح.</string>
-    <string name="key_how_subsource">أنشئ حسابًا في subsource.net وافتح ملفك الشخصي وأنشئ مفتاح API.</string>
+    <string name="key_how_subsource">أنشئ حسابًا في subsource.net ثم انسخ مفتاح API من صفحة ملفك الشخصي.</string>
     <string name="key_how_wyzie">افتح صفحة redeem واطلب مفتاحًا مجانيًا ثم انسخه.</string>
     <string name="key_how_oscom">أنشئ حسابًا في opensubtitles.com وافتح API consumers وأضف مستهلكًا وانسخ مفتاحه.</string>
     <string name="key_how_tmdb">أنشئ حسابًا في themoviedb.org وافتح Settings ثم API وانسخ المفتاح أو رمز القراءة.</string>
