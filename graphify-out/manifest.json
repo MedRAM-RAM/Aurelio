@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "app/build.gradle.kts": {
-    "mtime": 1798881731.4446225,
-    "seen": 1798881923.4366467,
-    "ast_hash": "1d47e1fd8614cdc409e9c100b3511eb3",
+    "mtime": 1798883454.0043762,
+    "seen": 1798883631.24336,
+    "ast_hash": "99854bf614a61e729ad84a8291705ee2",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AddonPool.kt": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AddonsActivity.kt": {
-    "mtime": 1798881731.4497206,
-    "seen": 1798881923.43665,
-    "ast_hash": "dea3a36ec38f0c73cefc1ceb2d901c24",
+    "mtime": 1798883454.0010405,
+    "seen": 1798883631.2433627,
+    "ast_hash": "e0b1d5b51b36951f5d7d2905cd651fed",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/AheadCore.kt": {
@@ -1188,9 +1188,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/TitleActivity.kt": {
-    "mtime": 1798840275.2957594,
-    "seen": 1798841536.2716014,
-    "ast_hash": "ce9a54342bf9cbaa6a29ab0e5e2cb348",
+    "mtime": 1798883454.0005217,
+    "seen": 1798883631.243468,
+    "ast_hash": "0eaa779e73731ab74d6efc701cbe74ae",
     "semantic_hash": ""
   },
   "app/src/main/java/com/aurel/home/Tmdb.kt": {
@@ -3114,9 +3114,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1798881731.453773,
-    "seen": 1798881923.4375873,
-    "ast_hash": "e557ce931c01d4aa975969d5f82b0b0a",
+    "mtime": 1798883454.0050352,
+    "seen": 1798883631.243803,
+    "ast_hash": "ca9442ce04459909525fe3370dff2c01",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -3138,9 +3138,9 @@
     "semantic_hash": ""
   },
   "RELEASE_NOTES.md": {
-    "mtime": 1798881731.4531815,
-    "seen": 1798881923.437594,
-    "ast_hash": "6dad7f5a5d7019cede1183fb78916903",
+    "mtime": 1798883454.0045683,
+    "seen": 1798883631.2438078,
+    "ast_hash": "0bc4709f8133e66ff1f1cb80f11f2171",
     "semantic_hash": ""
   },
   "THIRD_PARTY.md": {
@@ -3273,6 +3273,18 @@
     "mtime": 1798881731.4455624,
     "seen": 1798881923.4368,
     "ast_hash": "bf921f6282e511b3f90f42893c92805a",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/aurel/home/StremioApp.kt": {
+    "mtime": 1798883453.9988422,
+    "seen": 1798883631.24346,
+    "ast_hash": "aae95b2a4dc5aec888cb35a6b4318ec2",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/aurel/home/StremioAppTest.kt": {
+    "mtime": 1798883454.00373,
+    "seen": 1798883631.2435377,
+    "ast_hash": "30607a3d54b0b8e8a24424332b0c4f3d",
     "semantic_hash": ""
   }
 }

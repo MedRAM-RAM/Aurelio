@@ -156,6 +156,11 @@ class AddonsActivity : MobileActivity() {
         line(R.string.addons_types, a.strings("types"))
         line(R.string.addons_lists, a.strings("catalogs"))
         health(a)?.let { line(R.string.addons_health, listOf(it)) }
+        StremioApp.installLink(a.optString("url"))?.let { link ->
+            s.body.addView(design.button(getString(R.string.addons_to_stremio), ButtonKind.Tonal, Icon.OpenExternal) {
+                if (!StremioApp.open(this, link)) design.snackbar(getString(R.string.lib_stremio_none), long = true)
+            }, design.lp(top = Space.LG))
+        }
         a.text("configure")?.let { page ->
             s.body.addView(design.button(getString(R.string.addons_configure), ButtonKind.Tonal, Icon.OpenExternal) {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }.onFailure { design.snackbar(it.text()) }

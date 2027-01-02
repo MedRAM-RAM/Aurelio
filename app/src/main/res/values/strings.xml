@@ -1531,4 +1531,7 @@
     <string name="oscom_need_both">Enter the user name and password</string>
     <string name="oscom_need_key">This build has no app key: enter an API key first</string>
     <string name="oscom_refused">Wrong user name, password or key</string>
+    <string name="title_in_stremio">Stremio</string>
+    <string name="title_watch_stremio">Watch in Stremio</string>
+    <string name="addons_to_stremio">Add to Stremio</string>
 </resources>
