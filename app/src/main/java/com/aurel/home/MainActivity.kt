@@ -37,6 +37,7 @@ class MainActivity : MobileActivity() {
     private lateinit var now: LinearLayout
     private lateinit var steps: LinearLayout
     private lateinit var fresh: LinearLayout
+    private lateinit var found: LinearLayout
     private lateinit var coming: LinearLayout
     private lateinit var glance: LinearLayout
     private lateinit var quick: LinearLayout
@@ -84,6 +85,7 @@ class MainActivity : MobileActivity() {
 
         now = design.column(); page.addView(now)
         steps = design.column(); page.addView(steps)
+        found = design.column(); page.addView(found)
         quick = design.column(); page.addView(quick)
         coming = design.column(); page.addView(coming)
         glance = design.column(); page.addView(glance)
@@ -235,6 +237,14 @@ class MainActivity : MobileActivity() {
             l.sub.setTextIfChanged(listOfNotNull(if (i.state == DownloadsCore.State.METADATA) stateText(i.state) else "${i.percent}%", speedLabel(i.downSpeed).takeIf { i.downSpeed > 0 }, leftText(i.eta)).joinToString(" · "))
             design.paintBar(l.meter, i)
         }
+    }
+
+    /** Titles found on the phone that wait for a yes. */
+    private fun drawFound() = background({ MediaHost.engine(this).finder.listJson { it.state == FoundCore.State.ASK && !it.weak } }) { r ->
+        val asks = r.getOrNull().orEmpty()
+        found.removeAllViews()
+        if (asks.isNotEmpty()) found.addView(design.banner(Tone.Primary, Icon.Phone, resources.getQuantityString(R.plurals.notice_confirm, asks.size, asks.size),
+            asks.take(3).joinToString(" · ") { it.optString("name") }, getString(R.string.found_look)) { startActivity(Intent(this, FoundActivity::class.java)) }.view, design.lp(top = Space.LG))
     }
 
     /** What came into the library last. */
@@ -397,7 +407,7 @@ class MainActivity : MobileActivity() {
     // --- life -------------------------------------------------------------------------------------
 
     override fun onResumeUnlocked() {
-        drawSteps(); drawQuick(); drawComing(); drawGlance(); drawFresh()
+        drawSteps(); drawFound(); drawQuick(); drawComing(); drawGlance(); drawFresh()
         if (!prompted) { prompted = true; UpdateUi(this, design).prompt() }
         if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) askBattery()
         ui.removeCallbacks(tick); ui.post(tick)

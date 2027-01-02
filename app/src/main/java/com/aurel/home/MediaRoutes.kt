@@ -92,6 +92,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 Response.json(if (c == null) JSONObject() else JSONObject().put("id", "${c.id}").put("name", c.name).put("followed", engine.movies.follows(CollectionCore.URL, "${c.id}"))
                     .put("parts", JSONArray(c.parts.map { JSONObject().put("id", it.imdb).put("name", it.name).put("year", it.year ?: 0) })))
             }
+            get && seg == listOf("people") -> Response.json(JSONObject().put("people", JSONArray(stremio.people(kind(r.query["type"]), r.query["id"].orEmpty()).take(24).map { it.json() })))
             get && seg == listOf("similar") -> Response.json(JSONObject().put("results", JSONArray(engine.similar(kind(r.query["type"]), r.query["id"].orEmpty()).map { it.json() })))
             get && seg == listOf("streams") -> streams(r)
             post && seg == listOf("download") -> {
@@ -201,6 +202,23 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 val picks = r.json().objects("items").map { it.optString("type") to it.optString("id") }
                 Response.json(JSONObject().put("queued", engine.moveToMain(picks)))
             }
+            get && seg == listOf("found") -> Response.json(foundJson())
+            post && seg == listOf("found", "scan") -> { engine.findNow(); Response.ok() }
+            post && seg.size == 2 && seg[0] == "found" -> {
+                val b = r.json(); val groups = b.strings("groups").toSet()
+                when (seg[1]) {
+                    "confirm" -> Response.json(JSONObject().put("added", engine.confirmFound(groups)))
+                    "ignore" -> { engine.ignoreFound(groups); Response.ok() }
+                    "restore" -> { groups.forEach(engine.finder::restore); Response.ok() }
+                    "correct" -> { engine.correctFound(groups.first(), identity(b.getJSONObject("to"))); Response.ok() }
+                    else -> null
+                }
+            }
+            get && seg == listOf("arrange") -> Response.json(arrangeJson())
+            post && seg == listOf("arrange") -> r.json().let { b ->
+                val items = engine.elsewhere().filter { b.optBoolean(if (it.found) "found" else "others") }
+                Response.json(JSONObject().put("queued", engine.arrange(items, b.optBoolean("tidy"), b.optBoolean("pictures"))))
+            }
             get && seg == listOf("watches") -> Response.json(watchesJson())
             get && seg == listOf("deleted") -> Response.json(JSONObject().put("items", JSONArray(engine.deletedLog())))
             else -> null
@@ -228,6 +246,25 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         }.sortedBy { it.optString("name").lowercase() }
         return JSONObject().put("running", m.running).put("done", m.done).put("total", m.total).put("failed", m.failed).put("name", m.name).put("error", m.error)
             .put("items", JSONArray(items))
+    }
+
+    private fun foundJson(): JSONObject {
+        val p = engine.finder.progress; val all = engine.finder
+        return JSONObject().put("running", p.running).put("seen", p.files).put("named", p.named).put("toName", p.toName).put("folder", p.folder).put("last", all.lastRun)
+            .put("ask", JSONArray(all.listJson { it.state == FoundCore.State.ASK && !it.weak })).put("weak", JSONArray(all.listJson { it.state == FoundCore.State.ASK && it.weak }))
+            .put("added", JSONArray(all.listJson { it.state.listed })).put("ignored", JSONArray(all.listJson { it.state == FoundCore.State.NO && !it.weak }))
+            .put("waiting", all.entries().count { it.state == FoundCore.State.NEW && it.gone == 0L })
+    }
+
+    /** What "organize everything" would do: titles and bytes to bring in, files to tidy, titles without pictures. */
+    private fun arrangeJson(): JSONObject {
+        val m = engine.moving
+        val o = JSONObject().put("running", m.running).put("done", m.done).put("total", m.total).put("failed", m.failed).put("name", m.name).put("error", m.error).put("step", m.step)
+        if (m.running) return o
+        fun sum(items: List<LibraryIndex.Item>) = JSONObject().put("titles", items.size).put("size", items.flatMap { it.videos.values }.distinct().sumOf { it.length() })
+        val (found, others) = engine.elsewhere().partition { it.found }; val own = engine.ownTitles()
+        return o.put("found", sum(found)).put("others", sum(others)).put("tidy", own.sumOf { organizer.untidy(it).size } + engine.crowded().sumOf { it.videos.values.distinct().size }).put("pictures", engine.pictures.lacking(own).size)
+            .put("free", engine.mediaDirs().movies.let { generateSequence(it) { f -> f.parentFile }.firstOrNull { f -> f.exists() }?.usableSpace ?: 0L }).put("folder", engine.mediaDirs().base.path)
     }
 
     /** The watched files that are here with when they go, and what else was watched. */
@@ -270,7 +307,7 @@ internal class MediaRoutes(private val engine: MediaEngine) {
                 .put("watched", jsonArray(keys.filter { it in seen })).put("keys", jsonArray(keys)).put("season", key.substringBefore(':').toIntOrNull() ?: JSONObject.NULL).put("episode", key.substringAfter(':', "").toIntOrNull() ?: JSONObject.NULL)
                 .put("subs", jsonArray(LibraryIndex.subtitles(f).mapNotNull { OrganizerCore.subtitleInfo(it.name, f.name.substringBeforeLast('.')).lang }.distinct()))
         }
-        return all.put("present", true).put("elsewhere", engine.library.elsewhere(item)).put("seen", jsonArray(seen)).put("id", item.id).put("name", item.name).put("year", item.year ?: 0).put("folder", item.folder.name)
+        return all.put("present", true).put("elsewhere", engine.library.elsewhere(item)).put("found", item.found).put("seen", jsonArray(seen)).put("id", item.id).put("name", item.name).put("year", item.year ?: 0).put("folder", item.folder.name)
             .put("size", files.sumOf { it.getLong("size") }).put("files", JSONArray(files.sortedWith(compareBy({ it.optInt("season") }, { it.optInt("episode") }, { it.getString("name") }))))
     }
 

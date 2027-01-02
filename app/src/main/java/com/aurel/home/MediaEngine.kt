@@ -25,8 +25,13 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     private val folders = MediaFolders(ctx, cfg)
     val library = Library(::mediaDirs, JsonFile.of(File(paths.root, "identified.json")), identify = { type, name, year ->
         stremio.identify(name, year, type)?.let { Triple(it.id, it.name, it.year) }?.takeIf { OrganizerCore.IMDB.matches(it.first) }
-    }, others = { own -> AurelServerCore.folders(Storage.volumes(ctx).map { it.root }, own) })
+    }, others = { own -> AurelServerCore.folders(Storage.volumes(ctx).map { it.root }, own) }, anywhere = { finder.items() })
+    /** Movies and episodes anywhere else on the phone. */
+    val finder: Finder by lazy {
+        Finder(JsonFile.of(File(paths.root, "found.json")), { if (Storage.hasAccess(ctx)) Storage.volumes(ctx).map { it.root } else emptyList() }, ::leftToOthers, stremio::match, { playsFor(it) }, { library.changed() })
+    }
     val organizer = Organizer(paths, cfg, stremio, ::mediaDirs)
+    internal val pictures = Pictures(stremio, JsonFile.of(File(paths.root, "pictures.json"))) { organizer.log.add(it) }
     /** What was watched, also of titles that are not here. */
     val seen = Seen(JsonFile.of(File(paths.root, "seen.json")))
     private val deleted = JsonFile.of(File(paths.root, "deleted.json"))
@@ -98,7 +103,7 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     fun stop() {
         scrobbler.stop()
         ticker?.shutdownNow(); ticker = null
-        work.shutdownNow(); filing.shutdownNow(); series.stop(); movies.stop()
+        work.shutdownNow(); filing.shutdownNow(); seeking.shutdownNow(); series.stop(); movies.stop()
     }
 
     /** The media folders: Downloads/Movies and Downloads/Shows while torrents run, Movies and Shows once filed (see [MediaDirs]). */
@@ -265,8 +270,10 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     @Volatile private var organizing = false
 
     /** The phone is online again, or on another network: what failed without it is tried again now. */
-    fun online() { downloader.online(); Stremio.forgive(); series.wake(); movies.wake() }
+    fun online() { downloader.online(); Stremio.forgive(); series.wake(); movies.wake(); if (foundOffline) { foundOffline = false; foundAgain = true; lastFind = 0 } }
 
+    @Volatile private var lastFind = 0L
+    private var lastSaved = 0L
     private var lastTrakt = 0L
     private var lastSubtitles = 0L
     private var lastPictures = 0L
@@ -292,6 +299,9 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
         lastPictures = every(lastPictures, 5 * 60_000L, "Preview pictures") {
             SeekPictures.kick(ctx, library.items().flatMap { it.videos.values }.distinct().sortedByDescending { it.lastModified() })
         }
+        // Not in the first minute: the phone may just have started.
+        if (cfg.findMode != "manual" && Storage.hasAccess(ctx) && now - startedAt > 60_000 && now - lastFind > 10 * 60_000L && (foundAgain || now - finder.lastRun > cfg.findHours * SeriesCore.HOUR)) { lastFind = now; foundAgain = false; findNow() }
+        if (cfg.savePictures) lastSaved = every(lastSaved, 10 * 60_000L, "Pictures") { for (i in pictures.lacking(ownTitles()).take(6)) pictures.save(i) }
         lastCleanup = every(lastCleanup, 6 * SeriesCore.HOUR, "Delete watched") { cleanWatched() }
         lastDefaults = every(lastDefaults, SeriesCore.HOUR, "Built-in addons") { stremio.ensureDefaults() }
         lastManifests = every(lastManifests, SeriesCore.DAY, "Addon refresh") { stremio.refreshManifests() }
@@ -889,42 +899,157 @@ class MediaEngine(private val ctx: Context, private val paths: Paths) {
     /** What was deleted, newest first. */
     internal fun deletedLog(): List<JSONObject> = deleted.peek().objects(JsonFile.ITEMS).asReversed()
 
-    // --- from the other folders into Aurelio's own ----------------------------------------------------
+    // --- found anywhere on the phone -------------------------------------------------------------------
+
+    private val seeking = Executors.newSingleThreadExecutor()
+    private val startedAt = System.currentTimeMillis()
+    /** Some names could not be asked for: they are again as soon as there is a network. */
+    @Volatile private var foundOffline = false
+    @Volatile private var foundAgain = false
+
+    /** Folders the search leaves to others: Aurelio's own, those of the libraries, and what Aurel Server still downloads. */
+    private fun leftToOthers(): Set<File> = mediaDirs().let { d ->
+        setOf(d.base, d.downloads, d.downloadsMovies, d.downloadsShows, d.movies, d.shows) + library.otherFolders() + Storage.volumes(ctx).map { File(it.root, "${AurelServerCore.BASE}/Downloads") }
+    }
+
+    private fun playsFor(f: File): Int? = runCatching {
+        val r = android.media.MediaMetadataRetriever()
+        try { r.setDataSource(f.path); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { (it / 60_000).toInt() } } finally { r.release() }
+    }.getOrNull()
+
+    /** Looks through the phone now; false when it is being done already. */
+    internal fun findNow(): Boolean {
+        if (finder.progress.running) return false
+        seeking.execute {
+            runCatching {
+                val r = finder.run(askAll = cfg.findMode == "ask") ?: return@runCatching
+                foundOffline = r.offline
+                library.changed()
+                organizer.log.add("Looked through the phone: ${r.added.size} files added, ${r.ask.size} to confirm")
+                val names = r.added.distinctBy { it.group }.map { it.identity.name + (it.identity.year?.let { y -> " ($y)" } ?: "") }
+                if (names.isNotEmpty()) notices.found(names)
+                asks(r.ask)
+                if (cfg.findMove && r.added.isNotEmpty()) bringFound(r.added)
+            }.onFailure { organizer.log.add("Looking through the phone failed: ${it.message}") }
+        }
+        return true
+    }
+
+    private fun asks(new: List<FoundCore.Entry>) {
+        if (new.isEmpty()) return
+        val all = finder.listJson { it.state == FoundCore.State.ASK && !it.weak }
+        notices.confirm(new.distinctBy { it.group }.map { if (it.proposed) it.identity.name + (it.identity.year?.let { y -> " ($y)" } ?: "") else it.file.name }, all.size, all.any { it.optBoolean("proposed") })
+    }
+
+    /** The user's yes to the proposals of [groups] (empty: all of them). */
+    internal fun confirmFound(groups: Set<String>): Int = finder.confirm(groups).let { taken -> settled(taken); taken.distinctBy { it.group }.size }
+
+    internal fun correctFound(group: String, to: Identity) = settled(finder.correct(group, to))
+
+    /** What the user decided shows at once, and the notification about it goes when nothing is left to decide. */
+    private fun settled(taken: List<FoundCore.Entry>) {
+        library.changed()
+        notices.confirmed(finder.entries().count { it.state == FoundCore.State.ASK && !it.weak && it.gone == 0L })
+        if (cfg.findMove && taken.isNotEmpty()) bringFound(taken)
+    }
+
+    internal fun ignoreFound(groups: Set<String>) { finder.ignore(groups); settled(emptyList()) }
+
+    private fun bringFound(files: List<FoundCore.Entry>) = filing.execute {
+        val run = organizer.newRun()
+        // Title by title, so that what was moved is written down should the phone stop in between.
+        for (one in files.groupBy { it.group }.values) runCatching { adopt(one.map { it.file to it.identity }, run) }.onFailure { organizer.log.add("Could not bring in ${one.first().file.name}: ${it.message}") }
+    }
+
+    /** Moves files into the library; returns why the last of those that stayed did. */
+    private fun adopt(files: List<Pair<File, Identity>>, run: String): Pair<Int, String?> {
+        // A folder right under a volume stays when it is empty ("Download", "Movies").
+        val keep = Storage.volumes(ctx).map { it.root.absoluteFile.normalize() }.flatMap { v -> listOf(v) + v.listFiles { f -> f.isDirectory }.orEmpty() }.toSet() +
+            (library.otherFolders() + mediaDirs().let { listOf(it.movies, it.shows) }).map { it.absoluteFile.normalize() }
+        val r = organizer.adopt(files, keep, run)
+        finder.moved(r.moved.keys); library.changed()
+        for ((f, id) in files) r.moved[f.path]?.let { wantSubtitles(File(it), id) }
+        return r.left.size to r.left.values.lastOrNull()
+    }
+
+    // --- into Aurelio's own folders, and tidying them ----------------------------------------------------
 
     @Volatile internal var moving = Moving()
         private set
-    class Moving(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val failed: Int = 0, val name: String = "", val error: String = "")
+    /** [step]: "move", "tidy" or "pictures". */
+    class Moving(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val failed: Int = 0, val name: String = "", val error: String = "", val step: String = "move")
 
-    /** The titles with files in another server's folders. */
+    /** The titles with files outside Aurelio's own folders. */
     internal fun elsewhere(): List<LibraryIndex.Item> = library.items().filter(library::elsewhere)
+    internal fun ownTitles(): List<LibraryIndex.Item> = library.items().filter { !library.elsewhere(it) }
+
+    /** Aurelio's own titles that share a folder with others, or lie in none: each is to have its own. */
+    internal fun crowded(): List<LibraryIndex.Item> = ownTitles().filter { i -> i.sharedFolder(i.folder) && (i.imdb != null || i.year != null || i.type == "series") }
+
+    /** Brings one title into its own folder; null, or why some of it stayed. */
+    private fun bring(item: LibraryIndex.Item, run: String): String? {
+        val (imdb, _, year) = OrganizerCore.readFolder(item.folder.name)
+        val release = MediaNameCore.parse(item.folder.name).quality.let { it.resolution > 0 || it.source != null }
+        // A folder of its own moves as it is, with all that is in it. Anything else gets a folder made for it.
+        if (!item.found && item.shared.isEmpty() && !release && (imdb != null || year != null || item.imdb == null)) return if (library.moveToOwn(item) > 0) tr(R.string.move_left, item.name) else null
+        val files = if (item.found) finder.groupsOf(item).let { g -> finder.entries().filter { it.group in g && it.state.listed && it.gone == 0L }.map { it.file to it.identity } }
+            else item.videos.entries.groupBy({ it.value }, { it.key }).map { (f, keys) ->
+                f to if (item.type == "movie") item.identity else item.identity.copy(season = keys.first().substringBefore(':').toInt(), episodes = keys.map { it.substringAfter(':').toInt() })
+            }
+        val (left, why) = adopt(files, run)
+        return if (left > 0) "${item.name}: ${why.orEmpty()}" else null
+    }
 
     /** Moves [picks] (type to id; empty: all) into Aurelio's folders, one after another, on the organizer's thread. */
-    @Synchronized internal fun moveToMain(picks: List<Pair<String, String>>): Int {
+    internal fun moveToMain(picks: List<Pair<String, String>>): Int =
+        arrange(elsewhere().filter { i -> picks.isEmpty() || picks.any { (type, id) -> i.type == type && (i.id == id || i.imdb == id) } }, tidy = false, images = false)
+
+    /** Brings [items] in, then puts every title's subtitles and pictures in folders of their own, then fetches pictures. */
+    @Synchronized internal fun arrange(items: List<LibraryIndex.Item>, tidy: Boolean, images: Boolean): Int {
         if (moving.running) throw ApiError(409, tr(R.string.move_running))
-        val items = elsewhere().filter { i -> picks.isEmpty() || picks.any { (type, id) -> i.type == type && (i.id == id || i.imdb == id) } }
-        if (items.isEmpty()) return 0
+        if (items.isEmpty() && !tidy && !images) return 0
         moving = Moving(running = true, total = items.size)
         filing.execute {
             var done = 0; var failed = 0; var error = ""
-            val moved = mutableListOf<String>()
-            for (item in items) {
-                moving = Moving(true, done, items.size, failed, item.name, error)
-                runCatching { library.moveToOwn(item) }.onSuccess { left ->
-                    if (left > 0) { failed++; error = tr(R.string.move_left, item.name) } else moved += item.name
-                }.onFailure { failed++; error = "${item.name}: ${say(it)}" }
-                done++
+            val moved = mutableListOf<String>(); val run = organizer.newRun()
+            fun at(step: String, name: String, total: Int) { moving = Moving(true, done, total, failed, name, error, step); notices.working(tr(stepText(step)), name, done, total) }
+            try {
+                for (item in items) {
+                    at("move", item.name, items.size)
+                    runCatching { bring(item, run) }.onSuccess { why -> if (why != null) { failed++; error = why } else moved += item.name }.onFailure { failed++; error = "${item.name}: ${say(it)}" }
+                    done++
+                }
+                library.changed()
+                if (tidy) { at("tidy", "", 0); 
+                    for (i in crowded()) runCatching { bring(i, run) }.onSuccess { it?.let { why -> error = why } }.onFailure { error = say(it) }
+                    runCatching { organizer.tidy(ownTitles(), run) }.onFailure { error = say(it) }; library.changed() }
+                if (images) {
+                    val all = pictures.lacking(ownTitles()); done = 0
+                    for (i in all) {
+                        at("pictures", i.name, all.size)
+                        // Without a network the rest comes by itself later.
+                        if (runCatching { pictures.save(i) }.isFailure) break
+                        done++
+                    }
+                }
+            } finally {
+                moving = Moving(false, items.size, items.size, failed, "", error)
+                notices.worked()
             }
-            library.changed()
-            moving = Moving(false, done, items.size, failed, "", error)
             organizer.log.add("Moved ${moved.size} titles into Aurelio's folders")
             if (moved.isNotEmpty()) notices.moved(moved)
         }
         return items.size
     }
 
+    private fun stepText(step: String) = when (step) { "tidy" -> R.string.arrange_tidying; "pictures" -> R.string.arrange_pictures; else -> R.string.arrange_moving }
+
     /** Tells the library which title a folder really is. */
     internal fun rematch(type: String, id: String, to: Identity): String {
         val item = library.find(type, id) ?: throw ApiError(404, tr(R.string.err_not_in_library))
+        if (item.found) { finder.groupsOf(item).forEach { correctFound(it, to.copy(season = null, episodes = emptyList())) }; return to.name }
+        // Files of another server, and folders of several titles, keep their names: only what the library calls them changes.
+        if (library.elsewhere(item) || item.shared.isNotEmpty()) { library.name(item, to); return to.name }
         val dir = library.rename(item, to)
         organizer.renamed(item.folder, dir)
         organizer.log.add("Renamed ${item.folder.name} to ${dir.name}")

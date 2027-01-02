@@ -52,7 +52,7 @@ class NotificationsActivity : MobileActivity() {
 
     private fun icon(k: NoticeCore.Kind?) = when (k) {
         NoticeCore.Kind.DOWNLOADED -> Icon.Download; NoticeCore.Kind.AHEAD -> Icon.Layers; NoticeCore.Kind.FILED -> Icon.Folder; NoticeCore.Kind.CLEANED -> Icon.Trash
-        NoticeCore.Kind.NOFIT -> Icon.Search; NoticeCore.Kind.SOUND -> Icon.Mic; NoticeCore.Kind.SPACE -> Icon.Storage; NoticeCore.Kind.REVIEW -> Icon.Info; else -> Icon.Warning
+        NoticeCore.Kind.NOFIT, NoticeCore.Kind.FOUND -> Icon.Search; NoticeCore.Kind.SOUND -> Icon.Mic; NoticeCore.Kind.SPACE -> Icon.Storage; NoticeCore.Kind.REVIEW, NoticeCore.Kind.CONFIRM -> Icon.Info; else -> Icon.Warning
     }
 
     private fun phoneSheet() {
@@ -60,7 +60,7 @@ class NotificationsActivity : MobileActivity() {
         val g = design.group(s.body)
         val parts = listOf(
             NoticeCore.Group.DOWNLOADS to R.string.notices_cat_downloads, NoticeCore.Group.PROBLEMS to R.string.notices_cat_problems,
-            NoticeCore.Group.SEARCHES to R.string.notices_cat_searches, NoticeCore.Group.CLEANUP to R.string.notices_cat_cleanup,
+            NoticeCore.Group.LIBRARY to R.string.notices_cat_library, NoticeCore.Group.SEARCHES to R.string.notices_cat_searches, NoticeCore.Group.CLEANUP to R.string.notices_cat_cleanup,
         )
         g.item(design.switchRow(Icon.Bell, getString(R.string.notices_phone), null, cfg.mediaNotices) { cfg.mediaNotices = it }.row.view)
         for ((group, label) in parts) g.item(design.switchRow(null, getString(label), null, cfg.noticeOn(group)) { cfg.setNoticeOn(group, it) }.row.view)

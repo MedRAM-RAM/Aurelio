@@ -55,6 +55,14 @@ code in package `com.aurel.home`). It is a server only: never add a video player
 - Folders (`MediaFoldersCore`/`MediaDirs`, `MediaFolders`): four, each settable on its own: `Downloads/Movies`,
   `Downloads/Shows`, `Movies`, `Shows` (default under `AurelMedia`); the API names them under `/media`.
   A download's kind is decided before it starts (Discover: the title's type; Downloads tab: from the name).
+- `LibraryIndex.scan` lists every video of the library folders: many in one folder, loose and nested ones. `Item.shared` names the
+  folders that hold other titles too: those are never deleted, renamed or moved as a whole.
+- `Finder` + `FoundCore` look through the whole phone (`found.json`; settings `find_*`). Only an exact name with a year, or an
+  exact show with an episode number, joins the library by itself; the rest waits in `FoundActivity` and a notification. Found files
+  are listed where they lie (`Item.found`) and never count as Aurelio's own, so cleanup leaves them alone.
+- `Organizer.adopt` / `tidy` and `MediaEngine.arrange` ("Organize everything", `ArrangeUi`) bring titles in and sort them: video,
+  `Subtitles/`, `Images/` (`Pictures`, with `Images/Actors`). Both are journaled as runs, so Imports can undo them. Look for
+  subtitles with `LibraryIndex.places` / `companions`, never only beside the video. Keep `FinderTest` and `AdoptTest` green.
 - `Organizer` + `OrganizerCore` file finished downloads into `Movies` and `Shows` with Jellyfin names; loose video files in
   `Movies` and `Shows` get their own title folder too, and movies or shows put straight into AurelMedia are filed like downloads
   (`MediaDirs.scanRoots`, `skippedIn`). `Library` looks up folders without an IMDb id and keeps what it

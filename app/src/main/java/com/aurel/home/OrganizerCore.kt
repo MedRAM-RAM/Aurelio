@@ -41,6 +41,8 @@ object OrganizerCore {
         val lookup: Identity? = null,
         /** The kind of download folder it was found in ("movie" or "series"), decided before it downloaded; null for other downloads. */
         val hint: String? = null,
+        /** [request] is what the file is, also where its name counts otherwise. */
+        val exact: Boolean = false,
     ) {
         val name get() = path.substringAfterLast('/')
         val dir get() = path.substringBeforeLast('/', "")
@@ -86,6 +88,15 @@ object OrganizerCore {
         "scenes" to "scenes", "shorts" to "shorts", "trailers" to "trailers", "trailer" to "trailers", "other" to "other",
         "bonus" to "extras", "specials" to "extras",
     )
+
+    /** Where the tidy layout keeps what goes with a video ([Organizer.subtitleDir], [Pictures]). */
+    const val SUBTITLES = "Subtitles"
+    const val IMAGES = "Images"
+    /** What others call the same, in lower case. */
+    val SUBTITLE_DIRS = setOf("subs", "sub", "subtitles", "subtitle")
+    val IMAGE_DIRS = setOf("images", "image", "posters", "artwork", "actors", ".actors")
+
+    fun isSample(name: String, size: Long) = SAMPLE.containsMatchIn(name) && size < 400L * 1024 * 1024
 
     /** Removes characters no file system takes, keeping names readable. */
     fun safe(s: String): String = s.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), " ")
@@ -137,6 +148,7 @@ object OrganizerCore {
         val req = c.request ?: c.lookup
         if (req != null) {
             if (!req.series) return req.copy(season = null, episodes = emptyList())
+            if (c.exact && req.season != null && req.episodes.isNotEmpty()) return req
             if (parsed.absolute.isNotEmpty()) {
                 // "Show - 1085" for season 21, episode 194.
                 if (req.single && req.season != null && req.episodes.isNotEmpty()) return req
@@ -163,7 +175,7 @@ object OrganizerCore {
         val parsed = MediaNameCore.parse(c.name, c.parentName, c.grandparentName)
         val q = parsed.quality
         val ext = MediaNameCore.extension(c.name)
-        if (SAMPLE.containsMatchIn(c.name) && c.size < 400L * 1024 * 1024 || c.path.split('/').dropLast(1).any { it.equals("sample", true) || it.equals("samples", true) })
+        if (isSample(c.name, c.size) || c.path.split('/').dropLast(1).any { it.equals("sample", true) || it.equals("samples", true) })
             return Plan(c.path, Action.SAMPLE, null, null, q, "A sample clip")
 
         val extras = c.path.split('/').dropLast(1).drop(if (c.root != null) 1 else 0)
@@ -301,7 +313,7 @@ object OrganizerCore {
             when {
                 sDir == dir -> namedAfter(sName, base) || (videosInRoot == 1 && dir.isNotEmpty())
                 sDir.startsWith(if (dir.isEmpty()) "" else "$dir/") && sDir.substring(if (dir.isEmpty()) 0 else dir.length + 1)
-                    .split('/').firstOrNull()?.lowercase(Locale.ROOT) in setOf("subs", "sub", "subtitles", "subtitle") -> {
+                    .split('/').firstOrNull()?.lowercase(Locale.ROOT) in SUBTITLE_DIRS -> {
                     val inner = sDir.substring(if (dir.isEmpty()) 0 else dir.length + 1).split('/')
                     when {
                         inner.size >= 2 -> inner[1].equals(base, ignoreCase = true) || (ep != null && inner[1].contains(ep, ignoreCase = true))

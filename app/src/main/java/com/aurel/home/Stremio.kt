@@ -57,7 +57,7 @@ class Stremio(private val paths: Paths) {
 
     /**
      * Stremio's own Cinemeta (titles) and OpenSubtitles (subtitles), and Torrentio (releases) as it comes, with nothing filtered:
-     * the user's settings decide here what is taken; Streaming Catalogs (what each service shows) and Anime Kitsu (anime). Each is added once; one that can't be reached is tried again later.
+     * the user's settings decide here what is taken; Streaming Catalogs (what each service shows) and Anime Kitsu (anime); The Movie Database and Cinemeta Live (names, posters, actors). Each is added once; one that can't be reached is tried again later.
      */
     fun ensureDefaults() = synchronized(seeded) {
         val offered = if (seeded.exists()) seeded.readLines().filter { it.isNotBlank() }.ifEmpty { DEFAULTS.take(2) } else emptyList()
@@ -129,7 +129,7 @@ class Stremio(private val paths: Paths) {
             Callable {
                 val found = ask(a, "catalog", c.type, c.id, mapOf("search" to query), keepMs = 10 * 60_000) { StremioCore.parseMetas(it) }
                 // Anime is found by its Japanese names there.
-                if (c.type == StremioCore.ANIME) AnimeCore.titles(found).filter { type == null || it.type == type } else found.map { it.copy(type = it.type.ifEmpty { c.type }) }
+                if (c.type == StremioCore.ANIME) AnimeCore.titles(found).filter { type == null || it.type == type } else found.map { known(it.copy(type = it.type.ifEmpty { c.type })) }
             }
         }
         // A slow addon does not hold up the others: after four seconds what is there is shown.
@@ -148,7 +148,7 @@ class Stremio(private val paths: Paths) {
     }
 
     /** The catalogs of the enabled addons that can be browsed without asking for anything. */
-    fun catalogs(): List<CatalogRef> = active().flatMap { a -> a.manifest.catalogs.filter { it.browsable }.map { CatalogRef(a.manifest.name, a.url, it) } }
+    fun catalogs(): List<CatalogRef> = active().filter { it.url !in SILENT }.flatMap { a -> a.manifest.catalogs.filter { it.browsable }.map { CatalogRef(a.manifest.name, a.url, it) } }
 
     /** One page (about 100 titles) of a catalog, from [skip]. */
     fun browse(addonUrl: String, type: String, id: String, skip: Int, genre: String?): List<StremioCore.MetaPreview> = page(addonUrl, type, id, skip, genre).first
@@ -160,7 +160,7 @@ class Stremio(private val paths: Paths) {
         if (!genre.isNullOrEmpty()) extra["genre"] = genre
         if (skip > 0) extra["skip"] = skip.toString()
         val found = ask(a, "catalog", type, id, extra, keepMs = 30 * 60_000) { StremioCore.parseMetas(it) }
-        return (if (type == StremioCore.ANIME) AnimeCore.titles(found) else found.map { it.copy(type = it.type.ifEmpty { type }) }) to found.size
+        return (if (type == StremioCore.ANIME) AnimeCore.titles(found) else found.map { known(it.copy(type = it.type.ifEmpty { type })) }) to found.size
     }
 
     /** One page of a list, for [gather]. */
@@ -186,7 +186,7 @@ class Stremio(private val paths: Paths) {
     /** A title's details from the first addon that has them; [fresh] skips the kept ones (the trackers read episode lists that way). */
     fun meta(type: String, id: String, fresh: Boolean = false): StremioCore.Meta? {
         var error: Throwable? = null
-        for (a in active().filter { it.manifest.supports("meta", type, id) }.sortedBy { !pool.rested(it.url) }) {
+        for (a in active().filter { details(it, type, id) }.sortedBy { !pool.rested(it.url) }) {
             val m = runCatching { ask(a, "meta", type, id, keepMs = 30 * 60_000, fresh = fresh) { java.util.Optional.ofNullable(StremioCore.parseMeta(it)) } }
                 .onFailure { error = it }.getOrNull()?.orElse(null) ?: continue
             synchronized(lastMeta) { lastMeta["$type:$id"] = m }
@@ -197,9 +197,11 @@ class Stremio(private val paths: Paths) {
     }
 
     /** A title's details as the addon sent them, for apps that ask Aurelio for them ([LibraryAddon]); null when none has them. */
-    fun rawMeta(type: String, id: String): JSONObject? = active().filter { it.manifest.supports("meta", type, id) && pool.rested(it.url) }.firstNotNullOfOrNull { a ->
+    fun rawMeta(type: String, id: String): JSONObject? = active().filter { details(it, type, id) && pool.rested(it.url) }.firstNotNullOfOrNull { raw(it, type, id) }
+
+    private fun raw(a: Addon, type: String, id: String): JSONObject? {
         val url = StremioCore.resourceUrl(a.url, "meta", type, id)
-        runCatching { pool.answer("raw $url") {
+        return runCatching { pool.answer("raw $url") {
             val meta = pool.ask(a.url) { try { getJson(url, 8_000, cache = true) } catch (e: HttpError) { if (e.code == 404) JSONObject() else throw e } }.optJSONObject("meta")
             java.util.Optional.ofNullable(meta) to if (meta == null) 60_000L else 30 * 60_000L
         } }.getOrNull()?.orElse(null)
@@ -243,16 +245,48 @@ class Stremio(private val paths: Paths) {
     /** The user's TMDB key, if any: tried before Cinemeta. */
     @Volatile var tmdbKey: () -> String = { "" }
 
-    /** Finds the IMDb entry for a title read from a file name: same normalized title, year within one. TMDB first when there is a key. */
-    fun identify(name: String, year: Int?, type: String): StremioCore.MetaPreview? {
+    /**
+     * Finds the IMDb entry for a title read from a file name: same normalized title, year within one. TMDB first when there is
+     * a key. Null when nobody knows it; throws when nobody could be asked.
+     */
+    fun identify(name: String, year: Int?, type: String): StremioCore.MetaPreview? = match(name, year, type).exact
+
+    /** [identify] with the title that comes nearest when none has the very name, to propose it. */
+    fun match(name: String, year: Int?, type: String): FoundCore.Match {
         val key = tmdbKey()
-        if (key.isNotBlank()) runCatching { Tmdb.identify(key, name, year, type) }.getOrNull()?.let { return it }
+        if (key.isNotBlank()) runCatching { Tmdb.identify(key, name, year, type) }.getOrNull()?.let { return FoundCore.Match(it, null) }
         val want = MediaNameCore.normalize(name)
-        val hits = runCatching { search(if (year != null) "$name $year" else name, type) }.getOrDefault(emptyList())
-            .ifEmpty { if (year != null) runCatching { search(name, type) }.getOrDefault(emptyList()) else emptyList() }
-        return hits.filter { it.type == type && it.id.startsWith("tt") && MediaNameCore.normalize(it.name) == want }
-            .firstOrNull { year == null || it.year == null || kotlin.math.abs(it.year - year) <= 1 }
+        fun exact(hits: List<StremioCore.MetaPreview>) = hits.filter { it.type == type && it.id.startsWith("tt") && MediaNameCore.normalize(it.name) == want }
+            .let { l -> l.firstOrNull { year != null && it.year == year } ?: l.firstOrNull { year == null || it.year == null || kotlin.math.abs(it.year - year) <= 1 } }
+        var error: Throwable? = null; var answered = false
+        val seen = mutableListOf<StremioCore.MetaPreview>()
+        val searches = listOfNotNull(
+            if (year != null) ({ search("$name $year", type) }) else null, { search(name, type) },
+            // The lists in English know no Arabic name; The Movie Database does, when it is asked in Arabic.
+            if (name.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC }) ({ inArabic(name, type) }) else null)
+        for (ask in searches) {
+            val hits = runCatching(ask).onFailure { error = it }.onSuccess { answered = true }.getOrDefault(emptyList())
+            exact(hits)?.let { return FoundCore.Match(it, null) }
+            seen += hits
+        }
+        if (!answered) throw error ?: IOException("No addon answered")
+        return FoundCore.Match(null, FoundCore.near(seen, name, year, type))
     }
+
+    private fun inArabic(name: String, type: String): List<StremioCore.MetaPreview> {
+        val a = active().firstOrNull { it.url.startsWith(TMDB) } ?: return emptyList()
+        return ask(a.copy(url = "$TMDB/%7B%22language%22%3A%22ar-SA%22%7D"), "catalog", type, "tmdb.search", mapOf("search" to name), keepMs = 10 * 60_000) { StremioCore.parseMetas(it) }.map(::known)
+    }
+
+    /** An addon with numbers of its own says the IMDb one beside them: that is what everything here goes by. */
+    private fun known(m: StremioCore.MetaPreview) = if (m.imdb != null && m.type != StremioCore.ANIME && !m.id.startsWith("tt") && OrganizerCore.IMDB.matches(m.imdb)) m.copy(id = m.imdb) else m
+
+    /** Whether [a] has details for [id]: The Movie Database answers for IMDb numbers too, though it does not say so. */
+    private fun details(a: Addon, type: String, id: String) = a.manifest.supports("meta", type, id) || a.url.startsWith(TMDB) && type != StremioCore.ANIME && OrganizerCore.IMDB.matches(id)
+
+    /** Who plays in a title, with pictures; empty when no addon knows. Cinemeta itself only has names. */
+    fun people(type: String, id: String): List<StremioCore.Person> =
+        active().filter { details(it, type, id) && pool.rested(it.url) }.sortedBy { a -> PEOPLE.none(a.url::startsWith) }.firstNotNullOfOrNull { a -> raw(a, type, id)?.let(StremioCore::people)?.takeIf { l -> l.any { it.photo != null } } }.orEmpty()
 
     class HttpError(val code: Int, host: String) : IOException("$code from $host")
 
@@ -269,11 +303,19 @@ class Stremio(private val paths: Paths) {
 
         private const val CALENDAR = "calendar-videos"
 
+        private const val TMDB = "https://tmdb.elfhosted.com"
+        private const val LIVE = "https://cinemeta-live.strem.io"
+        private val PEOPLE = setOf(LIVE, TMDB)
+        /** Its lists name titles by numbers only it knows: it is there for searches and details. */
+        private val SILENT = setOf(TMDB)
+
         val DEFAULTS = listOf("https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io", "https://torrentio.strem.fun",
             // What each streaming service shows now: the lists of Discover beside Cinemeta's.
             "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club",
             // Lists of anime, and a search that knows the Japanese names.
-            "https://anime-kitsu.strem.fun")
+            "https://anime-kitsu.strem.fun",
+            // Names in other languages, posters, and the pictures of who plays in it.
+            TMDB, LIVE)
 
         fun getJson(url: String, timeoutMs: Int = 12_000, cache: Boolean = false): JSONObject = JSONObject(String(get(url, timeoutMs, 4 shl 20, cache), Charsets.UTF_8))
 

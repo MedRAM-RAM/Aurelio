@@ -398,3 +398,63 @@ fun MobileUi.logBox(output: String) = text(output, TypeStyle.BodySmall, p.onSurf
     background = shape(p.surfaceHighest, Shape.MD)
     setPadding(dp(Space.MD), dp(Space.MD), dp(Space.MD), dp(Space.MD))
 }
+
+/**
+ * The user says what a file is: movie or show, picked from a search or typed. [guess] fills it in; [numbered]: a season and an
+ * episode are asked for. [more] adds to the sheet, [done] gets the answer as the API takes it.
+ */
+fun MobileUi.identitySheet(title: String, about: String, guess: JSONObject?, save: String, numbered: Boolean = true, more: (MobileUi.Sheet) -> Unit = {}, done: (JSONObject) -> Unit) {
+    fun s(id: Int) = activity.getString(id)
+    fun number(key: String) = guess?.optInt(key, -1)?.takeIf { it >= 0 }?.toString().orEmpty()
+    val sheet = sheet(title, about)
+    var series = guess?.optString("type") == "series"
+    var nameOf: () -> String = { "" }
+    var fill: (StremioCore.MetaPreview) -> Unit = {}
+    val seasonRow = row()
+    fun places() { seasonRow.visibility = if (series && numbered) View.VISIBLE else View.GONE }
+    sheet.body.addView(segmented(listOf(s(R.string.discover_movie), s(R.string.discover_show)), if (series) 1 else 0) { series = it == 1; places() }.view, lp(top = Space.MD))
+    sheet.body.addView(button(s(R.string.pick_title), ButtonKind.Tonal, Icon.Search) { pickTitle(if (series) "series" else "movie", nameOf()) { m -> fill(m) } }, lp(top = Space.MD))
+    val name = field(sheet.body, s(R.string.lib_title), guess?.optString("name").orEmpty())
+    val year = field(sheet.body, s(R.string.lib_year), guess?.optInt("year", 0)?.takeIf { it > 0 }?.toString().orEmpty(), numeric = true)
+    val imdb = field(sheet.body, s(R.string.lib_imdb), guess?.text("imdb").orEmpty(), hint = "tt0133093")
+    nameOf = { name.value }
+    fill = { m -> name.edit.setText(m.name); year.edit.setText(m.year?.toString().orEmpty()); imdb.edit.setText(m.id) }
+    val episodes = guess?.optJSONArray("episodes")?.optInt(0, -1)?.takeIf { it >= 0 }?.toString() ?: number("episode")
+    val season = field(seasonRow, s(R.string.title_season_label), number("season"), numeric = true)
+    val episode = field(seasonRow, s(R.string.lib_episode), episodes, numeric = true)
+    season.view.layoutParams = lp(0, -2, 1f, top = Space.LG, end = Space.SM)
+    episode.view.layoutParams = lp(0, -2, 1f, top = Space.LG)
+    sheet.body.addView(seasonRow); places()
+    more(sheet)
+    sheet.actions(save) {
+        name.error(null)
+        if (name.value.isBlank()) { name.error(s(R.string.lib_title_missing)); return@actions false }
+        if (series && numbered && (season.value.toIntOrNull() == null || episode.value.toIntOrNull() == null)) { episode.error(s(R.string.found_numbers)); return@actions false }
+        done(JSONObject().put("type", if (series) "series" else "movie").put("name", name.value.trim()).put("year", year.value.toIntOrNull() ?: 0).put("imdb", imdb.value.trim())
+            .put("season", season.value.toIntOrNull() ?: -1).put("episode", episode.value.toIntOrNull() ?: -1))
+        true
+    }
+    sheet.show()
+}
+
+/** Who plays in a title, face by face, to push along. */
+fun MobileUi.faces(people: List<JSONObject>): View {
+    val line = row().apply { gravity = android.view.Gravity.TOP }
+    people.forEachIndexed { i, o ->
+        line.addView(column().apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            val role = o.text("role")
+            contentDescription = listOfNotNull(o.optString("name"), role).joinToString(", ")
+            isFocusable = true
+            addView(FrameLayout(activity).apply {
+                background = oval(p.surfaceHighest)
+                addView(icon(Icon.Mic, p.onSurfaceVariant, 24).apply { visibility = if (o.text("photo") == null) View.VISIBLE else View.GONE }, FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
+                addView(PosterView(activity, dpf(36f)).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; Posters.load(o.text("photo"), this, dp(72)) }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(72), dp(72)))
+            fun words(t: String, style: TypeStyle, color: Int, most: Int) = text(t, style, color).apply { gravity = android.view.Gravity.CENTER; maxLines = most; ellipsize = android.text.TextUtils.TruncateAt.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            addView(words(o.optString("name"), TypeStyle.LabelMedium, p.onSurface, 2), lp(top = Space.SM))
+            role?.let { addView(words(it, TypeStyle.LabelSmall, p.onSurfaceVariant, 2), lp(top = 1)) }
+        }, lp(dp(88), -2, start = if (i > 0) Space.SM else 0))
+    }
+    return HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; addView(line); bleed(this) }
+}

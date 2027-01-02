@@ -200,6 +200,31 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("organize_auto", true)
         set(v) = prefs.edit().putBoolean("organize_auto", v).apply()
 
+    /** Looking through the phone for movies and shows ([Finder]): "auto" adds what is certain, "ask" asks about everything, "manual" looks only when told to. */
+    var findMode: String
+        get() = prefs.getString("find_mode", "auto")!!.takeIf { it in setOf("auto", "ask", "manual") } ?: "auto"
+        set(v) = prefs.edit().putString("find_mode", v).apply()
+
+    /** Hours between two looks. */
+    var findHours: Int
+        get() = prefs.getInt("find_hours", 12).coerceIn(1, 24 * 7)
+        set(v) = prefs.edit().putInt("find_hours", v).apply()
+
+    /** What was found moves into Aurelio's own folders; otherwise it stays where it is. */
+    var findMove: Boolean
+        get() = prefs.getBoolean("find_move", false)
+        set(v) = prefs.edit().putBoolean("find_move", v).apply()
+
+    /** Subtitles and pictures in folders of their own beside the video; otherwise subtitles lie next to it, where Jellyfin reads them. */
+    var tidyFolders: Boolean
+        get() = prefs.getBoolean("tidy_folders", true)
+        set(v) = prefs.edit().putBoolean("tidy_folders", v).apply()
+
+    /** Poster, background, logo and actors of each title are saved in its folder ([Pictures]). */
+    var savePictures: Boolean
+        get() = prefs.getBoolean("save_pictures", true)
+        set(v) = prefs.edit().putBoolean("save_pictures", v).apply()
+
     /** Confirm untracked downloads against Cinemeta before filing them. */
     var organizeLookup: Boolean
         get() = prefs.getBoolean("organize_lookup", true)

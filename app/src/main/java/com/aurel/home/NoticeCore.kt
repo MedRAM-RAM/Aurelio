@@ -5,10 +5,10 @@ import org.json.JSONObject
 /** The list of what happened, kept in the app: which entries stay and which are the same news again. Pure Kotlin, unit tested. */
 object NoticeCore {
     /** What the user switches on and off. */
-    enum class Group { DOWNLOADS, PROBLEMS, SEARCHES, CLEANUP; val key get() = "notice_${name.lowercase()}" }
+    enum class Group { DOWNLOADS, PROBLEMS, SEARCHES, CLEANUP, LIBRARY; val key get() = "notice_${name.lowercase()}" }
     enum class Kind(val group: Group) {
         DOWNLOADED(Group.DOWNLOADS), FILED(Group.DOWNLOADS), AHEAD(Group.DOWNLOADS), FAILED(Group.PROBLEMS), REVIEW(Group.PROBLEMS), SOUND(Group.PROBLEMS), SPACE(Group.PROBLEMS), ERROR(Group.PROBLEMS),
-        NOFIT(Group.SEARCHES), CLEANED(Group.CLEANUP);
+        NOFIT(Group.SEARCHES), CLEANED(Group.CLEANUP), FOUND(Group.LIBRARY), CONFIRM(Group.LIBRARY);
         val key get() = name.lowercase()
 
         companion object { fun of(key: String): Kind? = values().firstOrNull { it.key == key } }
