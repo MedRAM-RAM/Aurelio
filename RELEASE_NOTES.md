@@ -1,7 +1,7 @@
-## What's new in 1.1.83
-
-- Home: the coming days stand in one line without boxes; a day with something on it is bright, the others faint.
-- Home: Search missing, Wanted and History sit side by side and fit the screen.
-- Progress bars and rings are redrawn: no dot at their end, and a little space between what is done and what is left.
-- Fewer boxes: settings, downloads and lists now stand on the page itself.
-- Subtitle search in Aurel Player now names the release each subtitle was made for, with downloads, rating and format where the service tells them (the details need Aurel Player 3.0.5).
+## What's new in 1.1.84
+- Adding addons works in more cases: slow hosts such as Comet and MediaFusion no longer time out, and a settings-page link, a link without https:// or a whole pasted message are accepted.
+- When an addon can't be added, the message now says why.
+- New: paste a link to an addon list (.json) and choose several addons at once. "Aurel addon list" is one tap away.
+- New: copy your whole setup (addons, their settings, keys and passwords) as one code and paste it on another phone.
+- Quality has a "Custom" choice that keeps your own settings while you try the others.
+- Addons list: long descriptions are shortened.

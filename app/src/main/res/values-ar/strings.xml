@@ -316,7 +316,7 @@
     <string name="addons_title">الإضافات</string>
     <string name="addons_body">أضف إضافات Stremio أو Nuvio برابطها. تُصنَّف حسب ما تقدمه.</string>
     <string name="addons_add">إضافة إضافة</string>
-    <string name="addons_add_body">الصق رابطاً يبدأ بـ https:// أو stremio:// أو nuvio://</string>
+    <string name="addons_add_body">الصق رابط إضافة أو قائمة إضافات (.json) أو رمز إعداد</string>
     <string name="addons_paste">لصق من الحافظة</string>
     <string name="addons_added">أُضيفت الإضافة</string>
     <string name="addons_none">لا توجد إضافات بعد</string>
@@ -1878,4 +1878,30 @@
         <item quantity="many">%1$d عنوانًا</item>
         <item quantity="other">%1$d عنوان</item>
     </plurals>
+    <string name="pick_custom">مخصص</string>
+    <string name="pick_custom_empty">غيّر أي إعداد في الأسفل ليُحفظ كمخصص</string>
+    <string name="addons_needs_setup">تحتاج إلى إعداد من صفحتها</string>
+    <string name="err_addon_missing">لا توجد إضافة في هذا الرابط على %1$s</string>
+    <string name="err_addon_refused">رفض %1$s الطلب (%2$d)</string>
+    <string name="err_addon_unreachable">تعذّر الوصول إلى %1$s من هذه الشبكة. قد يكون مزوّد الإنترنت يحجبه: جرّب شبكة أخرى، أو اضبط DNS الخاص على dns.google</string>
+    <string name="err_not_repository">هذا الرابط لا يذكر أي إضافة</string>
+    <string name="err_setup_code">رمز الإعداد ناقص أو ليس من Aurelio</string>
+    <string name="repo_title">قائمة إضافات</string>
+    <string name="repo_body">اختر ما تريد إضافته</string>
+    <string name="repo_reading">جارٍ قراءة القائمة…</string>
+    <string name="repo_adding">جارٍ الإضافة…</string>
+    <string name="repo_installed">مضافة من قبل</string>
+    <string name="repo_add">أضف المختار</string>
+    <string name="repo_none_chosen">اختر واحدة على الأقل</string>
+    <string name="repo_own">قائمة إضافات Aurel</string>
+    <string name="setup_title">النقل إلى هاتف آخر</string>
+    <string name="setup_body">الإضافات وإعداداتها ومفاتيحها وكلمات مرورها في رمز واحد</string>
+    <string name="setup_copy">انسخ رمز الإعداد</string>
+    <string name="setup_copy_body">فيه كلمات مرورك: لا ترسله إلا لنفسك</string>
+    <string name="setup_paste">الصق رمز إعداد</string>
+    <string name="setup_paste_body">من هاتف آخر</string>
+    <string name="setup_copied">نُسخ. من يملك هذا الرمز يملك مفاتيحك وكلمات مرورك</string>
+    <string name="setup_working">جارٍ الإعداد…</string>
+    <string name="setup_done">انتقل إعدادك إلى هنا</string>
+    <string name="setup_done_partly">تم، لكن تعذّرت إضافة %1$d من الإضافات</string>
 </resources>

@@ -303,7 +303,7 @@
     <string name="addons_title">Addons</string>
     <string name="addons_body">Add Stremio or Nuvio addons by their link. They are sorted by what they give.</string>
     <string name="addons_add">Add addon</string>
-    <string name="addons_add_body">Paste a link that starts with https://, stremio:// or nuvio://</string>
+    <string name="addons_add_body">Paste an addon\'s link, a list of addons (.json) or a setup code</string>
     <string name="addons_paste">Paste from clipboard</string>
     <string name="addons_added">Addon added</string>
     <string name="addons_none">No addons yet</string>
@@ -1726,4 +1726,30 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <string name="pick_custom">Custom</string>
+    <string name="pick_custom_empty">Change any setting below: it is kept as Custom</string>
+    <string name="addons_needs_setup">Needs setting up on its page</string>
+    <string name="err_addon_missing">No addon at this link on %1$s</string>
+    <string name="err_addon_refused">%1$s refused the request (%2$d)</string>
+    <string name="err_addon_unreachable">Can\'t reach %1$s from this network. Your provider may block it: try another network, or set Private DNS to dns.google</string>
+    <string name="err_not_repository">This link names no addon</string>
+    <string name="err_setup_code">This setup code is not complete or not from Aurelio</string>
+    <string name="repo_title">Addon list</string>
+    <string name="repo_body">Choose what to add</string>
+    <string name="repo_reading">Reading the list…</string>
+    <string name="repo_adding">Adding…</string>
+    <string name="repo_installed">Already added</string>
+    <string name="repo_add">Add the chosen</string>
+    <string name="repo_none_chosen">Choose at least one</string>
+    <string name="repo_own">Aurel addon list</string>
+    <string name="setup_title">Move to another phone</string>
+    <string name="setup_body">Addons, their settings, keys and passwords, as one code</string>
+    <string name="setup_copy">Copy the setup code</string>
+    <string name="setup_copy_body">It holds your passwords: send it only to yourself</string>
+    <string name="setup_paste">Paste a setup code</string>
+    <string name="setup_paste_body">From another phone</string>
+    <string name="setup_copied">Copied. Whoever has this code has your keys and passwords</string>
+    <string name="setup_working">Setting up…</string>
+    <string name="setup_done">Your setup is here</string>
+    <string name="setup_done_partly">Done, but %1$d addons could not be added</string>
 </resources>

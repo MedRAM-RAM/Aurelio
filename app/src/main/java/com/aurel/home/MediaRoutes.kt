@@ -46,6 +46,14 @@ internal class MediaRoutes(private val engine: MediaEngine) {
         return when {
             get && seg == listOf("addons") -> { stremio.ensureDefaults(); Response.json(addonsJson()) }
             post && seg == listOf("addons") -> { stremio.install(r.json().optString("url")); Response.json(addonsJson()) }
+            post && seg == listOf("repository") -> {
+                val repo = stremio.repository(r.json().optString("url"))
+                val have = stremio.list().map { it.url }.toSet()
+                Response.json(JSONObject().put("name", repo.name).put("addons", JSONArray(repo.addons.map {
+                    JSONObject().put("url", it.url).put("name", it.name).put("description", it.about).put("installed", it.url in have)
+                })))
+            }
+            post && seg == listOf("addons", "order") -> { stremio.order(r.json().strings("urls")); Response.json(addonsJson()) }
             post && seg == listOf("addons", "refresh") -> { stremio.refreshManifests(); Response.json(addonsJson()) }
             post && seg.size == 2 && seg[0] == "addons" -> {
                 val b = r.json(); val url = b.optString("url")

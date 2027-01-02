@@ -38,6 +38,8 @@ object StremioCore {
         val catalogs: List<Catalog>,
         /** The addon has a page for its own settings, at <address>/configure. */
         val configurable: Boolean = false,
+        /** It gives nothing until it has been set up on that page. */
+        val needsSetup: Boolean = false,
     ) {
         /** Whether this addon answers [resource] requests for [type] and [id]. */
         fun supports(resource: String, type: String, id: String? = null): Boolean {
@@ -63,17 +65,31 @@ object StremioCore {
     }
 
     /**
-     * The base URL of an addon from what a user pastes: a manifest link, a stremio:// link or the
-     * base itself. Null if it isn't an http(s) URL.
+     * The base URL of an addon from what a user pastes: a manifest link, a stremio:// link, the base itself, or the
+     * address of its settings page. A message around the link and a missing "https://" are forgiven. Null if there
+     * is no http(s) address in it.
      */
     fun normalizeUrl(input: String): String? {
         var s = input.trim()
+        if (s.any(Char::isWhitespace)) s = s.split(SPACES).firstOrNull { "://" in it || "/manifest.json" in it } ?: return null
         for (scheme in listOf("stremio://", "nuvio://")) if (s.startsWith(scheme, ignoreCase = true)) s = "https://" + s.substring(scheme.length)
+        // A number is a machine at home, which has no certificate.
+        if ("://" !in s && BARE.matches(s)) s = (if (NUMBER.containsMatchIn(s)) "http://" else "https://") + s
         if (!Regex("""(?i)^https?://[^\s/?#]+[^\s]*$""").matches(s)) return null
         s = s.substringBefore('#')
-        s = s.removeSuffix("/").removeSuffix("/manifest.json").removeSuffix("/")
-        return s
+        val path = s.substringBefore('?').removeSuffix("/").removeSuffix("/manifest.json").removeSuffix("/configure").removeSuffix("/")
+        return if ('?' in s) path + "?" + s.substringAfter('?') else path
     }
+
+    private val SPACES = Regex("""\s+""")
+    private val BARE = Regex("""(?i)^([a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}|\d{1,3}(\.\d{1,3}){3})(:\d+)?/\S*$""")
+    private val NUMBER = Regex("""^\d{1,3}(\.\d{1,3}){3}[:/]""")
+
+    /** [path] under an addon's address; what comes after "?" in it stays at the end. */
+    fun under(base: String, path: String) = if ('?' !in base) base + path else base.substringBefore('?') + path + "?" + base.substringAfter('?')
+
+    /** The site of an address. Not java.net.URI: settings written into addon addresses hold signs it refuses. */
+    fun host(url: String) = url.substringAfter("://").substringBefore('/').substringBefore('?').lowercase(Locale.ROOT)
 
     fun parseManifest(o: JSONObject): Manifest {
         val types = o.optJSONArray("types").strings()
@@ -116,13 +132,14 @@ object StremioCore {
             o.optString("logo").takeIf { it.startsWith("https://") || it.startsWith("http://") },
             types, o.optJSONArray("idPrefixes")?.strings(), resources, catalogs,
             o.optJSONObject("behaviorHints")?.let { it.optBoolean("configurable") || it.optBoolean("configurationRequired") } == true,
+            o.optJSONObject("behaviorHints")?.optBoolean("configurationRequired") == true,
         )
     }
 
     /** "…/stream/series/tt0944947%3A1%3A2.json", with extra arguments as in the protocol ("search=the%20wire"). */
     fun resourceUrl(base: String, resource: String, type: String, id: String, extra: Map<String, String> = emptyMap()): String {
         val e = if (extra.isEmpty()) "" else "/" + extra.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
-        return "$base/$resource/${enc(type)}/${enc(id)}$e.json"
+        return under(base, "/$resource/${enc(type)}/${enc(id)}$e.json")
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")

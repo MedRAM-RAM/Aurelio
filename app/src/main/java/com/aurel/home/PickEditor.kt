@@ -23,6 +23,8 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
                  private val rules: () -> SeriesCore.Rules,
                  /** The choice for anime shows: its own teams and sites, with [seen] ones from searches beside the known. */
                  private val anime: Boolean = false, private val seen: List<String> = emptyList(), private val animeSources: AnimeSources? = null,
+                 /** What the user arranged by hand before, brought back by "Custom". */
+                 private var custom: PickCore.Choice? = null,
                  private val changed: (PickCore.Choice) -> Unit) {
     /** The part of the anime choice that is its own, kept apart from the shows' one around it. */
     class AnimeSources(var choice: PickCore.Choice, val changed: (PickCore.Choice) -> Unit)
@@ -39,7 +41,13 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
 
     fun set(c: PickCore.Choice) { choice = c; draw() }
 
-    private fun change(c: PickCore.Choice) { if (c == choice) return; set(c); changed(c) }
+    private fun own(c: PickCore.Choice) = PickCore.presetOf(c, movie, anime) == null
+
+    private fun change(c: PickCore.Choice) {
+        if (c == choice) return
+        custom = listOf(c, choice).firstOrNull(::own) ?: custom
+        set(c); changed(c)
+    }
 
     // --- the page -----------------------------------------------------------------------------------
 
@@ -47,8 +55,10 @@ class PickEditor(private val design: MobileUi, private val movie: Boolean, priva
         view.removeAllViews()
         summary()
         val presets = PickCore.Preset.values()
-        view.addView(design.segmented(listOf(R.string.pick_small, R.string.pick_balanced, R.string.pick_best).map { str(it) }, PickCore.presetOf(choice, movie, anime)?.ordinal ?: -1) {
-            change(PickCore.preset(presets[it], movie, anime))
+        view.addView(design.segmented(listOf(R.string.pick_small, R.string.pick_balanced, R.string.pick_best, R.string.pick_custom).map { str(it) },
+            PickCore.presetOf(choice, movie, anime)?.ordinal ?: presets.size) {
+            if (it < presets.size) change(PickCore.preset(presets[it], movie, anime))
+            else custom?.let(::change) ?: run { design.snackbar(str(R.string.pick_custom_empty), long = true); draw() }
         }.view, design.lp(top = Space.LG))
 
         view.addView(design.header(str(R.string.pick_resolution), str(R.string.pick_resolution_body)))

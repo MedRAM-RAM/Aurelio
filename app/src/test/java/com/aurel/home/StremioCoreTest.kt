@@ -12,6 +12,22 @@ class StremioCoreTest {
         assertNull(StremioCore.normalizeUrl("ftp://x/manifest.json"))
     }
 
+    @Test fun forgivesWhatIsOftenPasted() {
+        // The settings page, no "https://", a message around the link, and settings with signs java.net.URI refuses.
+        assertEquals("https://torrentio.strem.fun", StremioCore.normalizeUrl("https://torrentio.strem.fun/configure"))
+        assertEquals("https://torrentio.strem.fun/providers=yts|sort=size", StremioCore.normalizeUrl("torrentio.strem.fun/providers=yts|sort=size/manifest.json"))
+        assertEquals("https://a.b.com/x", StremioCore.normalizeUrl("Try this addon:\nhttps://a.b.com/x/manifest.json"))
+        assertEquals("torrentio.strem.fun", StremioCore.host("https://torrentio.strem.fun/providers=yts|sort=size"))
+        assertEquals("http://192.168.1.20:7080/key", StremioCore.normalizeUrl("192.168.1.20:7080/key/manifest.json"))
+        assertNull(StremioCore.normalizeUrl("no link here"))
+    }
+
+    @Test fun aQueryStaysAtTheEnd() {
+        val base = StremioCore.normalizeUrl("https://a.b.com/x/manifest.json?key=1")!!
+        assertEquals("https://a.b.com/x/manifest.json?key=1", StremioCore.under(base, "/manifest.json"))
+        assertEquals("https://a.b.com/x/stream/movie/tt1.json?key=1", StremioCore.resourceUrl(base, "stream", "movie", "tt1"))
+    }
+
     private val manifest = JSONObject("""{
       "id":"org.example","name":"Example","version":"1.2.0","types":["movie","series"],"idPrefixes":["tt"],
       "resources":["catalog",{"name":"stream","types":["movie","series"],"idPrefixes":["tt"]},{"name":"meta","types":["series"]}],

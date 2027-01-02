@@ -20,7 +20,8 @@ class Stremio(private val paths: Paths) {
             .put("version", manifest.version).put("description", manifest.description).put("logo", manifest.logo ?: JSONObject.NULL)
             .put("types", JSONArray(manifest.types)).put("resources", JSONArray(manifest.summary())).put("enabled", enabled)
             .put("kinds", JSONArray(manifest.kinds)).put("catalogs", JSONArray(manifest.catalogs.map { it.name }.distinct()))
-            .put("configure", if (manifest.configurable) "$url/configure" else JSONObject.NULL)
+            .put("configure", if (manifest.configurable) StremioCore.under(url, "/configure") else JSONObject.NULL)
+            .put("needsSetup", manifest.needsSetup)
     }
 
     private val store = JsonFile.of(File(paths.root, "addons.json"))
@@ -46,7 +47,7 @@ class Stremio(private val paths: Paths) {
 
     /** Reads every addon's manifest again, for new catalogs and changed addresses; one that can't be read stays as it is. */
     fun refreshManifests() {
-        val fresh = list().mapNotNull { a -> runCatching { getJson("${a.url}/manifest.json").let { Triple(a.url, StremioCore.parseManifest(it), it) } }.getOrNull() }
+        val fresh = list().mapNotNull { a -> runCatching { manifest(a.url).let { Triple(a.url, StremioCore.parseManifest(it), it) } }.getOrNull() }
         synchronized(this) {
             save(list().map { a -> fresh.firstOrNull { it.first == a.url }?.let { (_, m, raw) -> a.copy(manifest = m, raw = raw) } ?: a })
         }
@@ -65,24 +66,47 @@ class Stremio(private val paths: Paths) {
         if (left.isEmpty() || now - lastOffer < 60_000) return@synchronized
         lastOffer = now
         // One the user set up already, with settings of its own in the address, is not doubled.
-        fun here(url: String) = list().any { java.net.URI(it.url).host == java.net.URI(url).host }
+        fun here(url: String) = list().any { StremioCore.host(it.url) == StremioCore.host(url) }
         val done = left.filter { url -> runCatching { here(url) || install(url).url.isNotEmpty() }.getOrDefault(false) }
         if (done.isNotEmpty()) seeded.writeText((offered + done).joinToString("\n"))
     }
     private var lastOffer = 0L
 
+    /** An addon's manifest. Some hosts take long to answer a first request. */
+    private fun manifest(url: String) = getJson(StremioCore.under(url, "/manifest.json"), 30_000)
+
+    /** Why [url] could not be read, in words the user can act on. */
+    private fun <T> reach(url: String, read: () -> T): T = try { read() } catch (e: HttpError) {
+        if (e.code == 404) throw Told(R.string.err_addon_missing, StremioCore.host(url))
+        throw Told(R.string.err_addon_refused, StremioCore.host(url), e.code)
+    } catch (e: org.json.JSONException) { throw Told(R.string.err_not_addon) }
+    catch (e: IOException) { throw Told(R.string.err_addon_unreachable, StremioCore.host(url)) }
+
     /** Fetches the manifest and adds the addon, or refreshes it if it is already there. */
     fun install(input: String): Addon {
         val url = StremioCore.normalizeUrl(input) ?: throw Told(R.string.err_addon_link)
-        val raw = getJson("$url/manifest.json")
+        val raw = reach(url) { manifest(url) }
         val manifest = StremioCore.parseManifest(raw)
         synchronized(this) {
             val list = list()
-            val addon = Addon(url, manifest, raw, list.firstOrNull { it.url == url }?.enabled ?: true)
-            save(if (list.any { it.url == url }) list.map { if (it.url == url) addon else it } else list + addon)
+            // Set up on its page, an addon gets an address of its own: it takes the place of the plain one that came with the app.
+            val plain = list.firstOrNull { it.url != url && it.url in DEFAULTS && it.manifest.id == manifest.id }
+            val old = list.firstOrNull { it.url == url } ?: plain
+            val addon = Addon(url, manifest, raw, old?.enabled ?: true)
+            save(if (old == null) list + addon else list.mapNotNull { if (it.url == old.url) addon else it.takeIf { a -> a.url != url } })
             return addon
         }
     }
+
+    /** The addons a list at [input] names (see [RepoCore]). */
+    fun repository(input: String): RepoCore.Repo {
+        val url = StremioCore.normalizeUrl(input)?.let(RepoCore::raw) ?: throw Told(R.string.err_addon_link)
+        val text = reach(url) { String(get(url, 30_000, 4 shl 20), Charsets.UTF_8) }
+        return RepoCore.parse(text) ?: throw Told(R.string.err_not_repository)
+    }
+
+    /** Puts the addons in the order of [urls]; those not named keep theirs, behind. */
+    @Synchronized fun order(urls: List<String>) = save(list().sortedBy { a -> urls.indexOf(a.url).let { if (it < 0) urls.size else it } })
 
     @Synchronized fun remove(url: String): Boolean {
         val list = list(); if (list.none { it.url == url }) return false
@@ -336,7 +360,8 @@ class Stremio(private val paths: Paths) {
                 require(target.protocol == "https" || target.protocol == "http") { "Only http and https addons are supported" }
                 val c = target.openConnection() as HttpURLConnection
                 c.connectTimeout = minOf(timeoutMs, 10_000); c.readTimeout = timeoutMs; c.instanceFollowRedirects = false; c.useCaches = cache
-                c.setRequestProperty("User-Agent", "Aurelio")
+                // Some hosts hold a client they don't know for twenty seconds before answering.
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Aurelio")
                 c.setRequestProperty("Accept", "application/json, */*")
                 // A key goes to the host it was meant for, never along a redirect to another.
                 if (target.host == URL(url).host) headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
