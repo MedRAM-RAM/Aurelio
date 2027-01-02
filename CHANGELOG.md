@@ -1,3 +1,8 @@
+# Aurelio 1.1.85 | Android 9+ · ARM64
+
+- When addons can't be added, they are now listed one per line in a panel, each with the real reason, instead of one long message over the screen.
+- Pasting a setup code has its own panel, apart from adding an addon.
+
 # Aurelio 1.1.84 | Android 9+ · ARM64
 
 - Adding addons works in more cases: slow hosts such as Comet and MediaFusion no longer time out, and a settings-page link, a link without https:// or a whole pasted message are accepted.

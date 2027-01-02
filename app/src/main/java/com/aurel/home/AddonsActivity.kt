@@ -60,7 +60,7 @@ class AddonsActivity : MobileActivity() {
     private fun transfer() {
         val g = design.group(list, getString(R.string.setup_title), getString(R.string.setup_body))
         g.item(design.listRow(Icon.Copy, getString(R.string.setup_copy), getString(R.string.setup_copy_body)) { copyCode() }.view)
-        g.item(design.listRow(Icon.Download, getString(R.string.setup_paste), getString(R.string.setup_paste_body)) { addSheet() }.view)
+        g.item(design.listRow(Icon.Download, getString(R.string.setup_paste), getString(R.string.setup_paste_body)) { codeSheet() }.view)
     }
 
     private fun copyCode() {
@@ -79,6 +79,21 @@ class AddonsActivity : MobileActivity() {
                 design.snackbar(getString(R.string.setup_copied), long = true)
             }
         }
+    }
+
+    private fun codeSheet() {
+        val s = design.sheet(getString(R.string.setup_paste), getString(R.string.setup_paste_sheet))
+        val code = design.field(s.body, getString(R.string.setup_code), "", hint = "${SetupCode.PREFIX}…")
+        s.body.addView(design.button(getString(R.string.addons_paste), ButtonKind.Text, Icon.Copy, compact = true) {
+            val clip = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+            if (!clip.isNullOrBlank()) code.edit.setText(clip.trim())
+        }, design.lp(top = Space.SM))
+        s.actions(getString(R.string.setup_apply)) {
+            val text = code.value.trim()
+            if (!SetupCode.isCode(text)) { code.error(getString(R.string.err_setup_code)); return@actions false }
+            useCode(text); true
+        }
+        s.show()
     }
 
     /** Takes over what a code from another phone holds. What is here and not in it stays. */
@@ -137,16 +152,23 @@ class AddonsActivity : MobileActivity() {
         design.snackbar(getString(R.string.repo_adding))
         background({
             val failed = addons.mapNotNull { (url, name) ->
-                runCatching { MediaHost.call(this, "POST", "discover/addons", body = JSONObject().put("url", url)) }.exceptionOrNull()?.let { "$name: ${it.message}" }
+                runCatching { MediaHost.call(this, "POST", "discover/addons", body = JSONObject().put("url", url)) }.exceptionOrNull()?.let { name to it.message.orEmpty() }
             }
             MediaHost.call(this, "GET", "discover/addons") to failed
         }) { r ->
             r.onFailure { design.snackbar(it.text(), long = true) }
             r.onSuccess { (now, failed) ->
                 draw(now)
-                design.snackbar(if (failed.isEmpty()) getString(R.string.addons_added) else failed.joinToString("\n"), long = true)
+                if (failed.isEmpty()) design.snackbar(getString(R.string.addons_added)) else notAdded(failed)
             }
         }
+    }
+
+    /** What could not be added and why, each on its line; too much for a snackbar. */
+    private fun notAdded(failed: List<Pair<String, String>>) {
+        val s = design.sheet(getString(R.string.addons_not_added), getString(R.string.addons_not_added_hint))
+        for ((name, why) in failed) s.body.addView(design.listRow(null, name, why, Trailing.None).view)
+        s.done(); s.show()
     }
 
     private fun short(text: String) = if (text.length <= 90) text else text.take(90).trimEnd() + "…"
@@ -309,7 +331,7 @@ class AddonsActivity : MobileActivity() {
                 SetupCode.isCode(text) -> useCode(text)
                 RepoCore.isList(text) -> listSheet(text)
                 else -> mediaCall("POST", "discover/addons", body = JSONObject().put("url", text)) { r ->
-                    r.onSuccess { draw(it); design.snackbar(getString(R.string.addons_added)) }.onFailure { e -> design.snackbar(e.text(), long = true) }
+                    r.onSuccess { draw(it); design.snackbar(getString(R.string.addons_added)) }.onFailure { e -> notAdded(listOf(StremioCore.host(StremioCore.normalizeUrl(text) ?: text) to e.text())) }
                 }
             }
             true

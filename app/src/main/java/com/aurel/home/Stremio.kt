@@ -80,7 +80,8 @@ class Stremio(private val paths: Paths) {
         if (e.code == 404) throw Told(R.string.err_addon_missing, StremioCore.host(url))
         throw Told(R.string.err_addon_refused, StremioCore.host(url), e.code)
     } catch (e: org.json.JSONException) { throw Told(R.string.err_not_addon) }
-    catch (e: IOException) { throw Told(R.string.err_addon_unreachable, StremioCore.host(url)) }
+    // The kind of failure, not its message: that may hold the address, and with it a key.
+    catch (e: IOException) { throw Told(R.string.err_addon_unreachable, StremioCore.host(url), e.javaClass.simpleName) }
 
     /** Fetches the manifest and adds the addon, or refreshes it if it is already there. */
     fun install(input: String): Addon {
