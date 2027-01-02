@@ -18,7 +18,7 @@ A home media server that runs on an Android phone. It finds titles, downloads th
 - **Use your Aurel Server library**: when [Aurel Server](https://github.com/MedRAM-RAM/Aurel) keeps files on the same phone, Aurelio finds its `AurelServerMedia/Movies` and `AurelServerMedia/TV` folders (internal storage, SD card or USB) and adds them to the library. Radarr and Sonarr keep owning those files: Aurelio plays them but does not rename or delete them, and does not download them again.
 - **Serve**, in two ways only:
   - **Aurel Player** (3.0.3 or newer), over Aurelio's own protocol on port 8097: one tap on the same phone; on other devices it shows the server by its name, and you allow it in Aurelio (Aurel Player 3.0.31 or newer), or use a link, or a name and password. It also asks for new titles and follows downloads.
-  - **Stremio addon** on port 7070: add its address to any app that takes Stremio addons. Switch it on under Settings › Watch on other devices. Stremio itself takes a plain home address only on the phone the server runs on; on a TV use Aurel Player, or an app such as Nuvio.
+  - **Two addons for Stremio, Nuvio and others** on port 7070, under Settings › Stremio, Nuvio and others: your library, and watching online from the sources set up in Aurelio. They work beside Cinemeta and every catalog addon, and bring synchronised subtitles. Stremio itself takes a plain home address only on the phone the server runs on; on a TV use Aurel Player, or an app such as Nuvio.
 
 Files are sent as they are. There is no transcoding: a player that cannot decode a file cannot play it. The server answers only this phone and the home network. No Jellyfin, Sonarr, Radarr or Prowlarr to install.
 

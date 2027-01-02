@@ -196,6 +196,17 @@ class Stremio(private val paths: Paths) {
         return null
     }
 
+    /** A title's details as the addon sent them, for apps that ask Aurelio for them ([LibraryAddon]); null when none has them. */
+    fun rawMeta(type: String, id: String): JSONObject? = active().filter { it.manifest.supports("meta", type, id) && pool.rested(it.url) }.firstNotNullOfOrNull { a ->
+        val url = StremioCore.resourceUrl(a.url, "meta", type, id)
+        runCatching { pool.answer("raw $url") {
+            val meta = pool.ask(a.url) { try { getJson(url, 8_000, cache = true) } catch (e: HttpError) { if (e.code == 404) JSONObject() else throw e } }.optJSONObject("meta")
+            java.util.Optional.ofNullable(meta) to if (meta == null) 60_000L else 30 * 60_000L
+        } }.getOrNull()?.orElse(null)
+    }
+
+    fun hasStreams(type: String, videoId: String) = active().any { it.manifest.supports("stream", type, videoId) }
+
     data class StreamResult(val streams: List<StremioCore.Stream>, val addons: Int, val failed: List<String>)
 
     /**
@@ -213,7 +224,8 @@ class Stremio(private val paths: Paths) {
     }
 
     /** [load] gets the file: addons give a plain address, the built-in services need more. */
-    data class Subtitle(val url: String, val lang: String, val from: String = "", val load: () -> ByteArray = { get(url, 20_000, 3 shl 20) })
+    data class Subtitle(val url: String, val lang: String, val from: String = "", val name: String = "", val hi: Boolean = false,
+                        val load: () -> ByteArray = { get(url, 20_000, 3 shl 20) })
 
     /** Subtitles from every subtitle addon. Throws when none could be reached. */
     fun subtitles(type: String, videoId: String, extra: Map<String, String>): List<Subtitle> {

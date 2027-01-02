@@ -52,6 +52,55 @@ class Config(ctx: Context) {
             ?: if (secrets.unreadable("library_addon_key")) "" else randomKey().also { secrets.put("library_addon_key", it) }
         set(v) = secrets.put("library_addon_key", v)
 
+    // What Stremio, Nuvio and others get, see [AddonHost].
+
+    /** The second addon: watching online from Aurelio's own sources. */
+    var onlineAddon: Boolean
+        get() = prefs.getBoolean("online_addon", false)
+        set(v) = prefs.edit().putBoolean("online_addon", v).apply()
+    var onlineTorrents: OnlineCore.Torrents
+        get() = OnlineCore.Torrents.entries.firstOrNull { it.name == prefs.getString("online_torrents", null) } ?: OnlineCore.Torrents.PHONE
+        set(v) = prefs.edit().putString("online_torrents", v.name).apply()
+    var onlineMost: Int
+        get() = prefs.getInt("online_most", 15).coerceIn(1, 100)
+        set(v) = prefs.edit().putInt("online_most", v).apply()
+    /** Only what the quality settings allow, when there is any. */
+    var onlineFits: Boolean
+        get() = prefs.getBoolean("online_fits", true)
+        set(v) = prefs.edit().putBoolean("online_fits", v).apply()
+    var onlineSkipOwned: Boolean
+        get() = prefs.getBoolean("online_skip_owned", false)
+        set(v) = prefs.edit().putBoolean("online_skip_owned", v).apply()
+    var onlineAheadMb: Int
+        get() = prefs.getInt("online_ahead_mb", 150).coerceIn(50, 1000)
+        set(v) = prefs.edit().putInt("online_ahead_mb", v).apply()
+    /** The library's lists on the home page of those apps. */
+    var addonShelves: Boolean
+        get() = prefs.getBoolean("addon_shelves", true)
+        set(v) = prefs.edit().putBoolean("addon_shelves", v).apply()
+    /** What is played there counts in the history, here and on Trakt. */
+    var addonWatched: Boolean
+        get() = prefs.getBoolean("addon_watched", true)
+        set(v) = prefs.edit().putBoolean("addon_watched", v).apply()
+    var addonSubs: Boolean
+        get() = prefs.getBoolean("addon_subs", true)
+        set(v) = prefs.edit().putBoolean("addon_subs", v).apply()
+
+    /** How subtitles are found for those apps. Without chosen languages: the app's own and English. */
+    fun addonSubtitles(ctx: Context): FoundSubtitles.Options = FoundSubtitles.Options(
+        subtitleLangs.split(',').filter { it.isNotEmpty() }.ifEmpty {
+            listOfNotNull(OrganizerCore.languageCode(LocaleCore.effective(language, java.util.Locale.getDefault()).take(2)), "eng").distinct()
+        },
+        most = prefs.getInt("addon_subs_most", 5).coerceIn(1, 40), check = prefs.getInt("addon_subs_check", 6).coerceIn(0, 12),
+        waitSeconds = prefs.getInt("addon_subs_wait", 12).coerceIn(3, 40), least = prefs.getInt("addon_subs_least", 0).coerceIn(0, 90),
+        sync = FoundSubtitles.Sync.entries.firstOrNull { it.name == prefs.getString("addon_subs_sync", null) } ?: FoundSubtitles.Sync.APPLY,
+        hearing = FoundSubtitles.Hearing.entries.firstOrNull { it.name == prefs.getString("addon_subs_hearing", null) } ?: FoundSubtitles.Hearing.ANY,
+        titles = prefs.getBoolean("addon_subs_titles", true), checkPaid = prefs.getBoolean("addon_subs_paid", false))
+
+    fun setAddonSubtitles(o: FoundSubtitles.Options) = prefs.edit().putInt("addon_subs_most", o.most).putInt("addon_subs_check", o.check)
+        .putInt("addon_subs_wait", o.waitSeconds).putInt("addon_subs_least", o.least).putString("addon_subs_sync", o.sync.name)
+        .putString("addon_subs_hearing", o.hearing.name).putBoolean("addon_subs_titles", o.titles).putBoolean("addon_subs_paid", o.checkPaid).apply()
+
     /** The ports in use since the last start (see [PortsCore]); 0 before the first one. */
     var linkPort: Int
         get() = prefs.getInt("link_port", 0)

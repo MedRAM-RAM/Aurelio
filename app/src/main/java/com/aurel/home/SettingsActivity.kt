@@ -44,7 +44,7 @@ class SettingsActivity : MobileActivity() {
         for ((icon, section, body) in listOf(
             Triple(Icon.Video, MediaSettingsActivity.QUALITY, R.string.set_quality_body), Triple(Icon.Folder, MediaSettingsActivity.LIBRARY, R.string.set_library_body),
             Triple(Icon.Download, MediaSettingsActivity.DOWNLOADS, R.string.set_downloads_body), Triple(Icon.Globe, MediaSettingsActivity.SUBTITLES, R.string.set_subtitles_body),
-            Triple(Icon.Play, MediaSettingsActivity.DEVICES, R.string.set_devices_body),
+            Triple(Icon.Play, MediaSettingsActivity.DEVICES, R.string.set_devices_body), Triple(Icon.Plug, MediaSettingsActivity.APPS, R.string.apps_body),
         )) {
             open(media, icon, MediaSettingsActivity.titleOf(section), body, MediaSettingsActivity.intent(this, section))
             if (section == MediaSettingsActivity.QUALITY) open(media, Icon.Sparkle, R.string.profiles_title, R.string.profiles_body, MediaSettingsActivity.intent(this, MediaSettingsActivity.PROFILES))

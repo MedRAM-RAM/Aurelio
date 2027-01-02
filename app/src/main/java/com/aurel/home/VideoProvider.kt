@@ -1,5 +1,6 @@
 package com.aurel.home
 
+import android.app.PendingIntent
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -62,7 +64,25 @@ class VideoProvider : ContentProvider() {
                 i.putExtra("subtitles_location", subs[0].toString()) // VLC
                 i.clipData = android.content.ClipData.newRawUri(null, i.data).apply { subs.forEach { addItem(android.content.ClipData.Item(it)) } }
             }
-            @Suppress("DEPRECATION") ctx.startActivityForResult(Intent.createChooser(i, title), request)
+            choose(ctx, i, title, request)
+        }
+
+        /** Opens an address of this phone ([MediaHost.online]) in a player, with the addresses of its subtitles. */
+        fun playOnline(ctx: android.app.Activity, url: String, title: String, subs: List<JSONObject>, request: Int) {
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), "video/*").putExtra("title", title).putExtra("return_result", true)
+            if (subs.isNotEmpty()) {
+                i.putExtra("subs", subs.map { Uri.parse(it.getString("url")) }.toTypedArray())
+                i.putExtra("subs.name", subs.map { it.optString("lang") + " · " + (it.text("title")?.lineSequence()?.first() ?: "") }.toTypedArray())
+                i.putExtra("subtitles_location", subs[0].getString("url"))
+            }
+            choose(ctx, i, title, request)
+        }
+
+        /** The list of players; Android tells [Players.Chosen] which one it was. */
+        private fun choose(ctx: android.app.Activity, i: Intent, title: String, request: Int) {
+            val told = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, Players.Chosen::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            @Suppress("DEPRECATION") ctx.startActivityForResult(Intent.createChooser(i, title, told.intentSender), request)
         }
 
         /** Where the player stopped and how long the video is, in milliseconds, and whether it ran to its end; null when it does not say. */

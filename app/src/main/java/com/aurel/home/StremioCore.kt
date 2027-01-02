@@ -217,6 +217,8 @@ object StremioCore {
         val seeders: Int?,
         val sizeBytes: Long?,
         val quality: MediaNameCore.Quality,
+        /** What the addon says of playing a direct link (the headers it needs), for the app that plays it. */
+        val hints: JSONObject? = null,
     ) {
         val torrent get() = infoHash != null
         /** The release name: the filename hint, else the stream title's first line. */
@@ -289,7 +291,7 @@ object StremioCore {
                 url?.takeUnless { it.startsWith("magnet:") }, filename, trackers,
                 SEEDERS.find(title)?.groupValues?.get(1)?.toIntOrNull(),
                 hints?.optLong("videoSize", 0)?.takeIf { it > 0 } ?: size(title),
-                MediaNameCore.quality(listOfNotNull(filename, text).joinToString(" ")),
+                MediaNameCore.quality(listOfNotNull(filename, text).joinToString(" ")), hints,
             )
         }
     }.orEmpty()

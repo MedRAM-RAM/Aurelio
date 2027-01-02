@@ -40,7 +40,7 @@ class SubtitleSources(private val cfg: Config) {
         val found = pool.invokeAll(jobs, 20, TimeUnit.SECONDS).map { f -> runCatching { f.get() }.getOrDefault(emptyList()) }
         // One from each service in turn, so the first few tried are not all from one.
         return (0 until (found.maxOfOrNull { it.size } ?: 0)).flatMap { i -> found.mapNotNull { it.getOrNull(i) } }
-            .map { f -> Stremio.Subtitle(f.url, f.lang, f.provider) { download(f, season, episode) } }
+            .map { f -> Stremio.Subtitle(f.url, f.lang, f.provider, f.name, f.hi) { download(f, season, episode) } }
     }
 
     private fun json(url: String, headers: Map<String, String> = emptyMap()) = JSONObject(String(Stremio.get(url, headers = headers)))

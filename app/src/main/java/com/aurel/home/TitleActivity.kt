@@ -280,11 +280,49 @@ class TitleActivity : MobileActivity() {
             val saved = Config(this).watchLater.any { it.id == id }
             act(Icon.Clock, getString(if (saved) R.string.title_later_remove else R.string.title_later_add), saved) { toggleLater() }
         }
+        if (known && !series && isOut(t)) act(Icon.Cloud, getString(R.string.title_online), false) { watchOnline() }
         act(Icon.OpenExternal, getString(R.string.title_in_stremio), false) { inStremio() }
         meta?.optString("trailer")?.takeIf { it.startsWith("https://") }?.let { url ->
             act(Icon.Play, getString(R.string.title_trailer), false) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         }
         if (row.childCount > 0) parts.addView(row, design.lp(top = Space.MD))
+    }
+
+    /** What the sources have of it, to play without a download: through [MediaHost.online], in a player of the user's choice. */
+    private fun watchOnline(season: Int? = null, episode: Int? = null) {
+        val host = MediaHost.instance ?: return design.snackbar(getString(R.string.series_server_off), long = true)
+        val cfg = Config(this)
+        if (!cfg.onlineAddon) {
+            design.confirm(getString(R.string.title_watch_online), getString(R.string.online_ask), getString(R.string.online_on)) {
+                cfg.onlineAddon = true
+                background({ host.addonSwitched() }) { watchOnline(season, episode) }
+            }
+            return
+        }
+        val video = StremioCore.videoId(id, season, episode)
+        val s = design.sheet(getString(R.string.title_watch_online))
+        s.body.addView(design.loading(getString(R.string.title_looking)))
+        s.done(); s.show()
+        background({ host.online(type, video) }) { r ->
+            s.body.removeAllViews()
+            val streams = r.getOrElse { s.body.addView(design.text(it.text(), TypeStyle.BodyMedium, p.error)); return@background }
+            if (streams.isEmpty()) { s.body.addView(design.text(getString(R.string.title_no_streams), TypeStyle.BodyMedium, p.onSurfaceVariant)); return@background }
+            val g = design.group(s.body)
+            streams.forEachIndexed { i, o ->
+                g.item(design.listRow(if (i == 0) Icon.Star else Icon.Play, o.optString("name").substringAfter('\n'), o.optString("description"), Trailing.None) {
+                    s.close(); playOnline(host, o, video, season, episode)
+                }.view)
+            }
+        }
+    }
+
+    private fun playOnline(host: MediaHost, stream: JSONObject, video: String, season: Int?, episode: Int?) {
+        design.snackbar(getString(R.string.online_subs), long = true)
+        background({ host.onlineSubtitles(type, video, stream.optJSONObject("behaviorHints")?.text("filename")) }) { r ->
+            playing = part(season, episode).put("name", name)
+            runCatching { VideoProvider.playOnline(this, stream.getString("url"), if (season == null || episode == null) name else "$name ${episodeCode(season, episode)}", r.getOrDefault(emptyList()), PLAY) }
+                .onFailure { design.snackbar(it.text(), long = true) }
+        }
     }
 
     private fun inStremio(season: Int? = null, episode: Int? = null) {
@@ -574,6 +612,7 @@ class TitleActivity : MobileActivity() {
         val options = mutableListOf<Pair<String, String?>>(); val actions = mutableListOf<() -> Unit>()
         fun add(label: Int, detail: Int? = null, action: () -> Unit) { options += getString(label) to detail?.let(::getString); actions += action }
         if (file != null) add(R.string.title_play) { play(file, "$name ${episodeCode(season, episode)}") }
+        if (known) add(R.string.title_watch_online) { watchOnline(season, episode) }
         add(R.string.title_watch_stremio) { inStremio(season, episode) }
         if (known || file != null) add(if (seen) R.string.ep_unwatch else R.string.ep_watch) { mark(season, episode, !seen) }
         if (file == null && tracked?.optJSONObject("ahead") != null && st == "wanted") add(R.string.ahead_from, R.string.ahead_from_body) { post("series/ahead", body().put("season", season).put("episode", episode)) }

@@ -29,6 +29,9 @@ object Tmdb {
         return StremioCore.MetaPreview(imdb, type, hit.title, hit.year, null, null)
     }
 
+    /** The IMDb id of a TMDB entry, as some catalogs name their titles. */
+    fun imdb(key: String, tmdbId: Int, type: String): String? = TmdbCore.imdbOf(get(TmdbCore.externalIdsUrl(key, tmdbId, type), key))
+
     /** Checks a key with a known title; throws with the reason when it doesn't work. */
     fun test(key: String): String = identify(key, "Inception", 2010, "movie")?.let { "${it.name} (${it.year})" } ?: throw IOException("TMDB answered, but found nothing")
 }

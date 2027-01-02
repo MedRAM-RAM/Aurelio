@@ -22,6 +22,6 @@ object StremioApp {
 
     /** Opens [link] in the first of the apps that takes it; false when none does. */
     fun open(activity: MobileActivity, link: String): Boolean = APPS.any { app ->
-        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(app)) }.isSuccess
+        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(app)) }.isSuccess.also { if (it) Players.openedPackage(activity, app) }
     }
 }
