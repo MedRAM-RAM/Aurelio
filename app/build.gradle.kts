@@ -38,6 +38,7 @@ val releaseKey: Map<String, String>? = run {
 
 android {
     namespace = "com.aurel.home"
+    buildFeatures { buildConfig = true }
     compileSdk = 36
 
     defaultConfig {
@@ -45,8 +46,10 @@ android {
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 151
-        versionName = "1.1.69"
+        versionCode = 152
+        versionName = "1.1.70"
+        // The app's own OpenSubtitles.com key (CI secret OSCOM_API_KEY), so that users only sign in. Empty without it.
+        buildConfigField("String", "OSCOM_API_KEY", "\"${System.getenv("OSCOM_API_KEY").orEmpty().filter(Char::isLetterOrDigit)}\"")
     }
 
     signingConfigs {

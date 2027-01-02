@@ -1,3 +1,7 @@
+# Aurelio 1.1.70 | Android 9+ · ARM64
+
+- OpenSubtitles.com: sign in with your user name and password in Addons > Aurelio Subtitles. Downloads then count on your own account.
+
 # Aurelio 1.1.69 | Android 9+ · ARM64
 
 - The Test button under an API key now shows its answer under the field; it was hidden behind the sheet.

@@ -19,6 +19,12 @@ class SubtitleSourcesCoreTest {
         assertEquals(listOf("5"), found.map { it.url })
     }
 
+    @Test fun theTokenGoesOnlyToTheServiceItself() {
+        assertEquals("vip-api.opensubtitles.com", SubtitleSourcesCore.oscomHost("vip-api.opensubtitles.com"))
+        assertEquals("api.opensubtitles.com", SubtitleSourcesCore.oscomHost("api.opensubtitles.com.evil.example"))
+        assertEquals("api.opensubtitles.com", SubtitleSourcesCore.oscomHost(""))
+    }
+
     @Test fun theEpisodeIsPickedFromAPack() {
         val bytes = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { zip -> for (n in 2..3) { zip.putNextEntry(ZipEntry("Show.S01E0$n.srt")); zip.write("e$n".toByteArray()) } }

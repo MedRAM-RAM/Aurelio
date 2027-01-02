@@ -48,6 +48,7 @@ jobs:
           AURELSERVER_KEYSTORE_PASSWORD: ${{ secrets.AURELSERVER_KEYSTORE_PASSWORD }}
           AURELSERVER_KEY_ALIAS: ${{ secrets.AURELSERVER_KEY_ALIAS }}
           AURELSERVER_KEY_PASSWORD: ${{ secrets.AURELSERVER_KEY_PASSWORD }}
+          OSCOM_API_KEY: ${{ secrets.OSCOM_API_KEY }}
         run: |
           [ -n "$KEYSTORE_B64" ] || { echo "Secret AURELSERVER_KEYSTORE_BASE64 is missing: see docs/SIGNING.md"; exit 1; }
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aurelio.jks"

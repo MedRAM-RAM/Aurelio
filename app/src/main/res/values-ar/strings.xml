@@ -1636,4 +1636,15 @@
     <string name="key_how_wyzie">افتح صفحة redeem واطلب مفتاحًا مجانيًا ثم انسخه.</string>
     <string name="key_how_oscom">أنشئ حسابًا في opensubtitles.com وافتح API consumers وأضف مستهلكًا وانسخ مفتاحه.</string>
     <string name="key_how_tmdb">أنشئ حسابًا في themoviedb.org وافتح Settings ثم API وانسخ المفتاح أو رمز القراءة.</string>
+    <string name="oscom_user">اسم المستخدم في OpenSubtitles.com</string>
+    <string name="oscom_password">كلمة مرور OpenSubtitles.com</string>
+    <string name="oscom_key">مفتاح API لـ OpenSubtitles.com</string>
+    <string name="oscom_sign_in">تسجيل الدخول</string>
+    <string name="oscom_sign_out">تسجيل الخروج</string>
+    <string name="oscom_sign_in_body">اكتب اسم المستخدم لا البريد. يُحفظ مشفّرًا على هذا الهاتف.</string>
+    <string name="oscom_signed_in">تم تسجيل الدخول</string>
+    <string name="oscom_signed_out">تم تسجيل الخروج</string>
+    <string name="oscom_need_both">اكتب اسم المستخدم وكلمة المرور</string>
+    <string name="oscom_need_key">هذه النسخة بلا مفتاح للتطبيق: أدخل مفتاح API أولًا</string>
+    <string name="oscom_refused">اسم المستخدم أو كلمة المرور أو المفتاح خطأ</string>
 </resources>

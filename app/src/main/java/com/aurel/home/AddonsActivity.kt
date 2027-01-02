@@ -68,16 +68,44 @@ class AddonsActivity : MobileActivity() {
         keyHelp(design, s.body, subsource, ApiKeys.Subsource)
         val wyzie = design.field(s.body, "Wyzie", cfg.wyzieKey, secret = true)
         keyHelp(design, s.body, wyzie, ApiKeys.Wyzie)
-        val oscom = design.field(s.body, "OpenSubtitles.com", cfg.oscomKey, secret = true)
-        keyHelp(design, s.body, oscom, ApiKeys.Oscom)
+        // OpenSubtitles.com: the account. A key is asked only when this build carries none of its own.
+        val account = OscomAccount(cfg)
+        val user = design.field(s.body, getString(R.string.oscom_user), cfg.oscomUser)
+        val password = design.field(s.body, getString(R.string.oscom_password), "", secret = true,
+            supporting = getString(if (account.signedIn) R.string.oscom_signed_in else R.string.oscom_sign_in_body))
+        val ownKey = if (BuildConfig.OSCOM_API_KEY.isNotEmpty() && cfg.oscomKey.isEmpty()) null
+            else design.field(s.body, getString(R.string.oscom_key), cfg.oscomKey, secret = true).also { keyHelp(design, s.body, it, ApiKeys.Oscom) }
+        val actions = design.row()
+        actions.addView(design.button(getString(R.string.oscom_sign_in), ButtonKind.Tonal, compact = true) {
+            ownKey?.let { cfg.oscomKey = it.value }
+            val name = user.value.trim(); val word = password.value
+            when {
+                name.isEmpty() || word.isEmpty() -> password.error(getString(R.string.oscom_need_both))
+                account.key.isEmpty() -> password.error(getString(R.string.oscom_need_key))
+                else -> {
+                    password.note(getString(R.string.key_testing))
+                    background({ account.signIn(name, word) }) { r ->
+                        r.onSuccess { cfg.subtitleSources = true; password.edit.setText(""); password.note(getString(R.string.oscom_signed_in)) }
+                        r.onFailure { e ->
+                            val refused = (e as? Stremio.HttpError)?.code in listOf(401, 403)
+                            password.error(if (refused) getString(R.string.oscom_refused) else getString(R.string.key_failed, e.message ?: e.javaClass.simpleName))
+                        }
+                    }
+                }
+            }
+        })
+        actions.addView(design.button(getString(R.string.oscom_sign_out), ButtonKind.Text, compact = true) {
+            account.signOut(); password.note(getString(R.string.oscom_signed_out))
+        })
+        s.body.addView(actions)
         fun save(on: Boolean) {
             cfg.subdlKey = subdl.edit.text.toString(); cfg.subsourceKey = subsource.edit.text.toString()
-            cfg.wyzieKey = wyzie.edit.text.toString(); cfg.oscomKey = oscom.edit.text.toString()
+            cfg.wyzieKey = wyzie.edit.text.toString(); ownKey?.let { cfg.oscomKey = it.value }
             cfg.subtitleSources = on
             s.close(); onResumeUnlocked()
         }
         s.body.addView(design.button(getString(if (cfg.subtitleSources) R.string.common_save else R.string.own_subs_install), ButtonKind.Filled, Icon.Plus, large = true) {
-            if (listOf(subdl, subsource, wyzie, oscom).all { it.edit.text.isNullOrBlank() }) design.snackbar(getString(R.string.own_subs_need_key))
+            if (listOf(subdl, subsource, wyzie).all { it.value.isBlank() } && ownKey?.value.isNullOrBlank() && !account.signedIn) password.error(getString(R.string.own_subs_need_key))
             else save(true)
         }, design.lp(top = Space.LG))
         if (cfg.subtitleSources) s.body.addView(design.button(getString(R.string.common_remove), ButtonKind.DangerText) { save(false) }, design.lp(top = Space.XS))

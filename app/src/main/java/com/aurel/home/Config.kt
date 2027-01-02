@@ -117,6 +117,23 @@ class Config(ctx: Context) {
         get() = secrets.get("subsource_key").orEmpty()
         set(v) = secrets.put("subsource_key", v.trim())
 
+    /** The OpenSubtitles.com account ([OscomAccount]); password and token are stored sealed, like the keys. */
+    var oscomUser: String
+        get() = secrets.get("oscom_user").orEmpty()
+        set(v) = secrets.put("oscom_user", v.trim())
+
+    var oscomPassword: String
+        get() = secrets.get("oscom_pass").orEmpty()
+        set(v) = secrets.put("oscom_pass", v)
+
+    var oscomToken: String
+        get() = secrets.get("oscom_token").orEmpty()
+        set(v) = secrets.put("oscom_token", v)
+
+    var oscomHost: String
+        get() = secrets.get("oscom_host").orEmpty().ifEmpty { "api.opensubtitles.com" }
+        set(v) = secrets.put("oscom_host", v)
+
     var oscomKey: String
         get() = secrets.get("oscom_key").orEmpty()
         set(v) = secrets.put("oscom_key", v.trim())
