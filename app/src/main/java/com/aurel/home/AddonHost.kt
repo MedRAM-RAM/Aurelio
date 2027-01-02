@@ -14,6 +14,10 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
     private val stremio get() = engine.stremio
     private val sources = SubtitleSources(cfg)
     private val torrents = OnlineTorrents(File(ctx.externalCacheDir ?: ctx.cacheDir, "online")) { cfg.onlineAheadMb.toLong() shl 20 }
+    private val torrServer = TorrServer(File(ctx.filesDir, "torrserver-run"), File(ctx.externalCacheDir ?: ctx.cacheDir, "torrserver"),
+        { TorrServerInstall.command(ctx) }, { cfg.onlineAheadMb.toLong() shl 20 })
+    /** The file each offered torrent's stream named. */
+    private val names = ConcurrentHashMap<String, String>()
     private val found = FoundSubtitles({ cfg.addonSubtitles(ctx) }) { known, languages, extra ->
         val own = sources.search(known.videoId, languages)
         own + runCatching { stremio.subtitles(known.type, known.videoId, extra.filterKeys { it in setOf("videoHash", "videoSize", "filename") }) }.getOrDefault(emptyList())
@@ -25,7 +29,10 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
     override val subtitles get() = cfg.addonSubs
     override val watchedPct get() = cfg.watchedPct
 
-    fun stop() = torrents.stop()
+    fun stop() { torrents.stop(); torrServer.stop() }
+
+    /** Gets TorrServer once watching online is on. */
+    fun sync() { if (cfg.onlineAddon && cfg.onlineEngine == OnlineCore.Engine.TORRSERVER && cfg.onlineTorrents != OnlineCore.Torrents.APP) TorrServerInstall.fetch(ctx) }
 
     override fun details(type: String, imdb: String): JSONObject? = stremio.rawMeta(type, imdb)
 
@@ -52,6 +59,8 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
     /** The trackers each offered torrent came with. */
     private val trackers = ConcurrentHashMap<String, List<String>>()
 
+    private val usesTorrServer get() = cfg.onlineEngine == OnlineCore.Engine.TORRSERVER && TorrServerInstall.installed(ctx)
+
     private fun room() = (ctx.externalCacheDir ?: ctx.cacheDir).usableSpace - SPARE
 
     override fun streams(type: String, id: String, base: String): JSONArray = streams(type, id, base, cfg.onlineTorrents, cfg.onlineMost)
@@ -69,17 +78,42 @@ class AddonHost(private val ctx: Context, private val engine: MediaEngine) : Add
         val ranked = StremioCore.rank(all, prefs)
         val fits = if (cfg.onlineFits) ranked.filter { prefs.refusal(it) == null } else ranked
         if (trackers.size > 2_000) trackers.clear()
-        ranked.forEach { s -> s.infoHash?.let { trackers[it] = s.trackers } }
+        if (names.size > 5_000) names.clear()
+        ranked.forEach { s -> s.infoHash?.let { hash -> trackers[hash] = s.trackers; s.filename?.let { names["$hash/${s.fileIdx ?: -1}"] = it } } }
         // Nothing as wished is no reason to show nothing.
-        return OnlineCore.streams(fits.ifEmpty { ranked }, base, known?.videoId ?: id, how, most, room(), engine.tr(R.string.app_from_phone))
+        return OnlineCore.streams(fits.ifEmpty { ranked }, base, known?.videoId ?: id, how, most,
+            // TorrServer keeps only a window of the video; the built-in engine needs room for what it fetches.
+            if (usesTorrServer) Long.MAX_VALUE else room(), engine.tr(R.string.app_from_phone))
     }
 
-    override fun torrent(hash: String, index: Int?, known: OnlineCore.Known?): OnlineTorrents.Video =
-        torrents.open(hash, trackers[hash].orEmpty(), index, pick = { names ->
-            if (known?.episode == null) null else names.indexOfFirst { n ->
-                MediaNameCore.parse(n.substringAfterLast('/')).let { it.season in listOf(known.season, null) && known.episode in it.episodes }
-            }.takeIf { it >= 0 }
-        }).also { if (it.size > room() + torrents.held()) { it.close(); throw java.io.IOException("No room for it") } }
+    private fun isEpisode(name: String, known: OnlineCore.Known) = MediaNameCore.parse(name.substringAfterLast('/'))
+        .let { it.season in listOf(known.season, null) && known.episode in it.episodes }
+
+    override fun torrent(hash: String, index: Int?, known: OnlineCore.Known?): TorrentVideo {
+        // TorrServer numbers files by name, not as the torrent does: the file is found by what it is called.
+        if (usesTorrServer) try {
+            val wanted = names["$hash/${index ?: -1}"]
+            return torrServer.open(hash, trackers[hash].orEmpty(), pick = { files ->
+                files.indexOfFirst { it.first.substringAfterLast('/') == wanted }.takeIf { it >= 0 }
+                    ?: known?.takeIf { it.episode != null }?.let { k -> files.indexOfFirst { isEpisode(it.first, k) }.takeIf { it >= 0 } }
+            }).also { Jobs.line("Online: TorrServer plays ${it.name}") }
+        } catch (e: TorrServer.NotStarted) {
+            Jobs.line("${e.message}; the built-in engine plays instead")
+        } catch (e: java.io.IOException) {
+            Jobs.line("Online: TorrServer: ${e.message}")
+            throw e
+        }
+        sync()
+        return try {
+            torrents.open(hash, trackers[hash].orEmpty(), index, pick = { files ->
+                known?.takeIf { it.episode != null }?.let { k -> files.indexOfFirst { isEpisode(it, k) }.takeIf { it >= 0 } }
+            }).also { if (it.size > room() + torrents.held()) { it.close(); throw java.io.IOException("No room for it") } }
+                .also { Jobs.line("Online: the built-in engine plays ${it.name}") }
+        } catch (e: java.io.IOException) {
+            Jobs.line("Online: built-in engine: ${e.message}")
+            throw e
+        }
+    }
 
     override fun subtitles(known: OnlineCore.Known, file: File?, extra: Map<String, String>, base: String): JSONArray {
         val own = file?.let(LibraryIndex::subtitles).orEmpty().filter { it.length() <= 3 shl 20 }

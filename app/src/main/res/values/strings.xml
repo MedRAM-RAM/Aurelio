@@ -1607,4 +1607,14 @@
         <item quantity="one">%1$d time</item>
         <item quantity="other">%1$d times</item>
     </plurals>
+    <string name="apps_engine">Torrent engine</string>
+    <string name="apps_engine_builtin">Built-in</string>
+    <string name="apps_engine_ts_body">Downloaded once when watching online is switched on.</string>
+    <string name="apps_engine_builtin_body">Aurelio\'s own engine, nothing to download.</string>
+    <string name="apps_ts_downloading">Downloading %1$s</string>
+    <string name="apps_ts_installed">Installed · %1$s</string>
+    <string name="apps_ts_failed">The download failed: %1$s. Tap to try again.</string>
+    <string name="apps_ts_get">Tap to download (%1$s). Until then the built-in engine plays.</string>
+    <string name="apps_ts_remove">Remove</string>
+    <string name="apps_ts_remove_body">It is downloaded again when it is needed.</string>
 </resources>

@@ -1731,4 +1731,14 @@
         <item quantity="many">%1$d مرة</item>
         <item quantity="other">%1$d مرة</item>
     </plurals>
+    <string name="apps_engine">محرك التورنت</string>
+    <string name="apps_engine_builtin">المدمج</string>
+    <string name="apps_engine_ts_body">يُنزَّل مرة واحدة عند تفعيل المشاهدة أونلاين.</string>
+    <string name="apps_engine_builtin_body">محرك Aurelio نفسه، دون تنزيل.</string>
+    <string name="apps_ts_downloading">جاري التنزيل %1$s</string>
+    <string name="apps_ts_installed">مثبَّت · %1$s</string>
+    <string name="apps_ts_failed">فشل التنزيل: %1$s. اضغط للمحاولة مجددًا.</string>
+    <string name="apps_ts_get">اضغط للتنزيل (%1$s). ويعمل المحرك المدمج حتى ذلك.</string>
+    <string name="apps_ts_remove">إزالة</string>
+    <string name="apps_ts_remove_body">يُنزَّل من جديد عند الحاجة.</string>
 </resources>

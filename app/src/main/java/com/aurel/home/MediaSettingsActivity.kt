@@ -477,6 +477,11 @@ class MediaSettingsActivity : MobileActivity() {
             on.pick(Icon.Layers, R.string.apps_most, R.string.apps_most_body, listOf(5, 10, 15, 20, 30, 50, 100).map { it to "$it" }, cfg.onlineMost) { cfg.onlineMost = it }
             on.switch(Icon.Tune, R.string.apps_fits, R.string.apps_fits_body, cfg.onlineFits) { cfg.onlineFits = it }
             on.switch(Icon.Check, R.string.apps_skip, R.string.apps_skip_body, cfg.onlineSkipOwned) { cfg.onlineSkipOwned = it }
+            if (cfg.onlineTorrents != OnlineCore.Torrents.APP) {
+                on.pick(Icon.Cpu, R.string.apps_engine, null, listOf(OnlineCore.Engine.TORRSERVER to "TorrServer", OnlineCore.Engine.BUILTIN to getString(R.string.apps_engine_builtin)),
+                    cfg.onlineEngine, listOf(R.string.apps_engine_ts_body, R.string.apps_engine_builtin_body)) { cfg.onlineEngine = it; switched() }
+                if (cfg.onlineEngine == OnlineCore.Engine.TORRSERVER) drawTorrServer(on)
+            }
             if (cfg.onlineTorrents != OnlineCore.Torrents.APP) on.pick(Icon.Storage, R.string.apps_ahead, R.string.apps_ahead_body, listOf(50, 100, 150, 300, 600, 1000).map { it to ltr("$it MB") }, cfg.onlineAheadMb) { cfg.onlineAheadMb = it }
         }
         if (!cfg.libraryAddon && !cfg.onlineAddon) return
@@ -515,6 +520,26 @@ class MediaSettingsActivity : MobileActivity() {
             }
         }.view)
     }
+
+    /** Whether TorrServer is here, on its way, or why not. The page draws itself again while it is on its way. */
+    private fun drawTorrServer(g: MobileUi.GroupLayout) {
+        val percent = TorrServerInstall.percent
+        val here = TorrServerInstall.installed(this)
+        val size = ltr("%.0f MB".format(Locale.ROOT, TorrServerInstall.SIZE / 1e6))
+        val state = when {
+            percent != null -> getString(R.string.apps_ts_downloading, ltr("$percent%"))
+            here -> getString(R.string.apps_ts_installed, ltr(TorrServerInstall.VERSION))
+            TorrServerInstall.problem != null -> getString(R.string.apps_ts_failed, ltr(TorrServerInstall.problem.orEmpty()))
+            else -> getString(R.string.apps_ts_get, size)
+        }
+        g.item(design.listRow(if (here) Icon.Check else Icon.Download, "TorrServer", state, Trailing.None) {
+            if (here) design.confirm("TorrServer", getString(R.string.apps_ts_remove_body), getString(R.string.apps_ts_remove)) { TorrServerInstall.remove(this); draw() }
+            else { TorrServerInstall.fetch(this); draw() }
+        }.view)
+        if (percent != null) { content.removeCallbacks(redraw); content.postDelayed(redraw, 1_000) }
+    }
+
+    private val redraw = Runnable { if (!isFinishing && !isDestroyed) draw() }
 
     private val addonPort get() = cfg.addonPort.takeIf { it > 0 } ?: LibraryAddon.PORT
 

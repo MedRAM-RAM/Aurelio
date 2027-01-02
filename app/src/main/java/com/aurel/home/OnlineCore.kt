@@ -13,6 +13,9 @@ object OnlineCore {
     /** How a torrent is played: [PHONE] sends it on as a plain video, which every app plays; [APP] leaves the torrent to the app. */
     enum class Torrents { PHONE, APP, BOTH }
 
+    /** What fetches a torrent that goes through the phone: TorrServer, or the app's own libtorrent. */
+    enum class Engine { TORRSERVER, BUILTIN }
+
     /** The ids catalogs use: IMDb (Cinemeta), Kitsu and the others of anime lists, TMDB. */
     val PREFIXES = listOf("tt", "kitsu:", "tmdb:", "mal:", "anilist:", "anidb:")
     val TYPES = listOf("movie", "series", StremioCore.ANIME)

@@ -34,6 +34,7 @@ class MediaHost(private val ctx: Context) {
         engine.start()
         serverProblem = server.start()
         if (cfg.libraryAddon || cfg.onlineAddon) startLibraryAddon()
+        apps.sync()
     }
 
     fun stop() {
@@ -57,7 +58,7 @@ class MediaHost(private val ctx: Context) {
     fun stopLibraryAddon() { libraryAddon.stop(); apps.stop() }
 
     /** One of the two addons was switched: they share a port, which is open while either is on. */
-    fun addonSwitched() { if (cfg.libraryAddon || cfg.onlineAddon) startLibraryAddon() else stopLibraryAddon() }
+    fun addonSwitched() { if (cfg.libraryAddon || cfg.onlineAddon) startLibraryAddon() else stopLibraryAddon(); apps.sync() }
 
     private val here get() = "http://127.0.0.1:${libraryAddon.port}/${cfg.libraryAddonKey}/${LibraryAddon.ONLINE}"
 

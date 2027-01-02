@@ -9,7 +9,8 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   `org.json` (and libtorrent4j's Linux build). Add nothing else.
 - Pure logic lives in `*Core.kt` files with no Android imports and JVM tests in `app/src/test`
   (`MediaNameCore`, `StremioCore`, `OrganizerCore`, `LibraryIndex`, …).
-- There are no other programs: no Alpine, PRoot or external torrent client. `Downloader` (inside the app) does all
+- The one other program is TorrServer, for watching online only (the owner asked for it; `TorrServerInstall` downloads a pinned version and checks its
+  SHA-256, never bundled; `TorrServer` runs it on 127.0.0.1 with a password). No Alpine, PRoot or external torrent client. `Downloader` (inside the app) does all
   downloading: torrents through libtorrent, plain web files through `HttpDownload`. Sonarr, Radarr and Prowlarr were
   removed on purpose: Discover, the organizer and the series tracker replace them.
 - There is no web dashboard and no control port: every screen is native (`MobileUi`, `*Activity.kt`). Screens call the media engine in-process through `MediaHost.call` (same JSON API as `MediaEngine.handle`). Two things listen: the library server (8097) and the optional addons for Stremio, Nuvio and others (`LibraryAddon`, 7070). Both move to the next free port (`PortsCore`) when another app holds theirs, and start one higher when Aurel Server is installed: read `LinkServer.port` / `LibraryAddon.port`, never the constant.
@@ -102,7 +103,9 @@ code in package `com.aurel.home`). It is a server only: never add a video player
   details) and online (`/<key>/online/…`, streams and subtitles only, for the titles of any catalog addon). `/<key>/as-<app>/` says which app an address
   was given to. Its key is a secret: never log it. What it serves comes from `AddonHost` (the `AddonDeck`); keep `LibraryAddonTest` green.
   A stream has "description" and never "title" too, or Stremio refuses it. Ids of other lists (kitsu, tmdb…) become IMDb ids in `AddonDeck.known`.
-- `OnlineTorrents` sends a torrent on as a plain video while it arrives, in a session apart from `Downloader`; what it fetched is deleted afterwards.
+- `TorrServer` (GPL-3.0, github.com/YouROK/TorrServer) sends a torrent on as a plain video while it arrives. Android 10+ runs it through
+  `/system/bin/linker64`. It numbers files by name, not as the torrent does: pick by file name or episode. Change the version, size and SHA-256 together.
+  `OnlineTorrents` does the same inside the app when TorrServer is not there, in a session apart from `Downloader`.
   `FoundSubtitles` finds, checks and shifts subtitles for those apps within a time the user sets (`SubtitleTimingCore`).
 - `Players` counts which app plays (Android's answer to the chooser, the address's tag, or the User-Agent), and `WatchCore` tells from the bytes a player
   asks for how far it is. Titles are never stored with a player, and the usage report names known players only (`AppsCore.report`).

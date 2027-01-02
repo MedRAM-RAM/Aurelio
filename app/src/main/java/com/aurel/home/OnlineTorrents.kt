@@ -25,14 +25,13 @@ import java.util.concurrent.atomic.AtomicLong
  * @param ahead how many bytes are fetched ahead of the player.
  */
 class OnlineTorrents(private val dir: File, private val keepMs: Long = 20 * 60_000L, private val ahead: () -> Long = { 150L shl 20 }) {
-    /** One video of a torrent, read as if it were whole: [read] waits for what has not arrived. */
-    inner class Video internal constructor(private val live: Live, private val index: Int, val name: String, val size: Long) {
+    inner class Video internal constructor(private val live: Live, private val index: Int, override val name: String, override val size: Long) : TorrentVideo {
         internal val reader = readers.incrementAndGet()
 
         /** Up to [max] bytes from [at] into [buf]; how many, or -1 at the end. */
-        fun read(at: Long, buf: ByteArray, max: Int): Int = live.read(reader, index, at, buf, max)
+        override fun read(at: Long, buf: ByteArray, max: Int): Int = live.read(reader, index, at, buf, max)
 
-        fun close() = live.leave(reader)
+        override fun close() = live.leave(reader)
     }
 
     internal inner class Live(val key: String, val handle: TorrentHandle) {

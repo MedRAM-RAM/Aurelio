@@ -25,7 +25,7 @@ interface AddonDeck {
     /** Subtitles found for a video, timed to each other or to [file]'s own; their files are at "[base]/found/…". */
     fun subtitles(known: OnlineCore.Known, file: File?, extra: Map<String, String>, base: String): JSONArray = JSONArray()
     fun subtitle(token: String): Pair<String, String>? = null
-    fun torrent(hash: String, index: Int?, known: OnlineCore.Known?): OnlineTorrents.Video = throw java.io.IOException("off")
+    fun torrent(hash: String, index: Int?, known: OnlineCore.Known?): TorrentVideo = throw java.io.IOException("off")
     /** Somebody plays [known] ([file] of the library, or online) in [app], maybe handed on to [player]. */
     fun watched(known: OnlineCore.Known?, id: String, file: File?, step: WatchCore.Step, app: AppsCore.App?, player: AppsCore.App?) {}
 }
