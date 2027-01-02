@@ -1,3 +1,9 @@
+# Aurelio 1.1.69 | Android 9+ · ARM64
+
+- The Test button under an API key now shows its answer under the field; it was hidden behind the sheet.
+- The SubSource "Get a key" button opens your profile page, where the key is.
+- OpenSubtitles.com: the key test asks for a real subtitle (it uses one of the day's downloads), and the app names itself as the service asks.
+
 # Aurelio 1.1.68 | Android 9+ · ARM64
 
 - Subtitles: every wanted language is now filled up to the number you chose, for new files and for the ones already in the library (Settings > Find subtitles). Those whose timing cannot be confirmed come after the confirmed ones.

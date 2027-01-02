@@ -35,7 +35,7 @@ class SubtitleSources(private val cfg: Config) {
             }
         }
         cfg.oscomKey.takeIf { it.isNotEmpty() }?.let { key ->
-            jobs += Callable { SubtitleSourcesCore.oscom(json(SubtitleSourcesCore.oscomUrl(imdb, season, episode, languages), mapOf("Api-Key" to key))) }
+            jobs += Callable { SubtitleSourcesCore.oscom(json(SubtitleSourcesCore.oscomUrl(imdb, season, episode, languages), SubtitleSourcesCore.oscomHeaders(key))) }
         }
         if (jobs.isEmpty()) return emptyList()
         val found = pool.invokeAll(jobs, 20, TimeUnit.SECONDS).map { f -> runCatching { f.get() }.getOrDefault(emptyList()) }
@@ -52,7 +52,7 @@ class SubtitleSources(private val cfg: Config) {
         var headers = emptyMap<String, String>()
         if (f.provider == SubtitleSourcesCore.OSCOM) {
             url = JSONObject(String(Stremio.get("${SubtitleSourcesCore.OSCOM_API}/download", body = JSONObject().put("file_id", f.url.toLong()).toString(),
-                headers = mapOf("Api-Key" to cfg.oscomKey)))).getString("link")
+                headers = SubtitleSourcesCore.oscomHeaders(cfg.oscomKey)))).getString("link")
         }
         if (f.provider == SubtitleSourcesCore.SUBSOURCE) headers = mapOf("X-API-Key" to cfg.subsourceKey)
         require(url.startsWith("https://"))

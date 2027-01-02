@@ -9,7 +9,7 @@ import java.io.IOException
 /** The services that need a key of the user's own: where to get one, and whether it works. */
 enum class ApiKeys(val page: String, val how: Int) {
     Subdl("https://subdl.com/panel/api", R.string.key_how_subdl),
-    Subsource("https://subsource.net/api-docs", R.string.key_how_subsource),
+    Subsource("https://subsource.net/dashboard/profile", R.string.key_how_subsource),
     Wyzie("https://sub.wyzie.io/redeem", R.string.key_how_wyzie),
     Oscom("https://www.opensubtitles.com/en/consumers", R.string.key_how_oscom),
     Tmdb("https://www.themoviedb.org/settings/api", R.string.key_how_tmdb);
@@ -21,11 +21,15 @@ enum class ApiKeys(val page: String, val how: Int) {
             Subdl -> Stremio.get(SubtitleSourcesCore.subdlUrl(key, imdb, null, null, listOf("eng")))
             Wyzie -> Stremio.get(SubtitleSourcesCore.wyzieUrl(key, imdb, null, null, listOf("eng")))
             Subsource -> Stremio.get(SubtitleSourcesCore.subsourceMovieUrl(imdb, null), headers = mapOf("X-API-Key" to key))
-            // Its search answers any key; asking for a file that does not exist tells them apart and uses up nothing.
+            // Its search answers any key: only asking for a file tells. One of the day's downloads is used.
             Oscom -> try {
-                Stremio.get("${SubtitleSourcesCore.OSCOM_API}/download", body = JSONObject().put("file_id", 0).toString(), headers = mapOf("Api-Key" to key))
+                val headers = SubtitleSourcesCore.oscomHeaders(key)
+                val found = SubtitleSourcesCore.oscom(JSONObject(String(Stremio.get(SubtitleSourcesCore.oscomUrl(imdb, null, null, listOf("eng")), headers = headers))))
+                val file = found.firstOrNull()?.url?.toLong() ?: throw IOException("Nothing to try it with")
+                Stremio.get("${SubtitleSourcesCore.OSCOM_API}/download", body = JSONObject().put("file_id", file).toString(), headers = headers)
             } catch (e: Stremio.HttpError) {
-                if (e.code == 401 || e.code == 403 || e.code >= 500) throw e
+                // 406: the day's downloads are used up, so the key itself was taken.
+                if (e.code != 406) throw e
             }
             Tmdb -> com.aurel.home.Tmdb.test(key)
         }
@@ -43,10 +47,9 @@ fun MobileActivity.keyHelp(design: MobileUi, parent: LinearLayout, field: Mobile
         val key = field.value.trim()
         if (key.isEmpty()) field.error(getString(R.string.key_empty))
         else {
-            field.error(null)
-            design.snackbar(getString(R.string.key_testing))
+            field.note(getString(R.string.key_testing))
             background({ service.test(key) }) { r ->
-                r.onSuccess { design.snackbar(getString(R.string.key_works)) }
+                r.onSuccess { field.note(getString(R.string.key_works)) }
                 r.onFailure { e ->
                     val refused = (e as? Stremio.HttpError)?.code in listOf(401, 403)
                     field.error(if (refused) getString(R.string.key_refused) else getString(R.string.key_failed, (e as? IOException)?.message ?: e.javaClass.simpleName))

@@ -24,6 +24,9 @@ object SubtitleSourcesCore {
     const val WYZIE_API = "https://sub.wyzie.io"
     const val OSCOM_API = "https://api.opensubtitles.com/api/v1"
 
+    /** OpenSubtitles.com wants the app named with its version. */
+    fun oscomHeaders(key: String) = mapOf("Api-Key" to key, "User-Agent" to "Aurelio v1.1")
+
     /** SubSource names languages in English. */
     private val NAMES = mapOf(
         "ar" to "arabic", "en" to "english", "fr" to "french", "es" to "spanish", "de" to "german", "it" to "italian", "pt" to "portuguese",

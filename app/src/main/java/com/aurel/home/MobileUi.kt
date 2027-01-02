@@ -912,6 +912,14 @@ class MobileUi(val activity: Activity) {
 
     inner class Field(val view: LinearLayout, val edit: EditText, private val label: TextView, private val support: TextView, private val help: String?) {
         val value: String get() = edit.text.toString()
+        /** News under the field that is not a fault: where a dialog hides the page's own messages. */
+        fun note(message: String) {
+            error(null)
+            support.setVisibleIfChanged(true)
+            support.text = message
+            support.setTextColor(p.primary)
+            support.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
         fun error(message: String?) {
             val on = message != null
             support.setVisibleIfChanged(on || help != null)
