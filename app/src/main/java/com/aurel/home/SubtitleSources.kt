@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit
 /** Asks the services of the built-in subtitle addon ([SubtitleSourcesCore]) that have a key. */
 class SubtitleSources(private val cfg: Config) {
     private val pool = Executors.newCachedThreadPool()
+    private val oscom = OscomAccount(cfg)
 
     /** [videoId] is "tt…" or "tt…:season:episode"; [languages] the wanted ones. One that fails gives nothing. */
     fun search(videoId: String, languages: List<String>): List<Stremio.Subtitle> {
@@ -34,9 +35,7 @@ class SubtitleSources(private val cfg: Config) {
                 }
             }
         }
-        cfg.oscomKey.takeIf { it.isNotEmpty() }?.let { key ->
-            jobs += Callable { SubtitleSourcesCore.oscom(json(SubtitleSourcesCore.oscomUrl(imdb, season, episode, languages), SubtitleSourcesCore.oscomHeaders(key))) }
-        }
+        if (oscom.usable) jobs += Callable { SubtitleSourcesCore.oscom(JSONObject(String(oscom.call(SubtitleSourcesCore.oscomUrl(imdb, season, episode, languages))))) }
         if (jobs.isEmpty()) return emptyList()
         val found = pool.invokeAll(jobs, 20, TimeUnit.SECONDS).map { f -> runCatching { f.get() }.getOrDefault(emptyList()) }
         // One from each service in turn, so the first few tried are not all from one.
@@ -51,8 +50,7 @@ class SubtitleSources(private val cfg: Config) {
         var url = f.url
         var headers = emptyMap<String, String>()
         if (f.provider == SubtitleSourcesCore.OSCOM) {
-            url = JSONObject(String(Stremio.get("${SubtitleSourcesCore.OSCOM_API}/download", body = JSONObject().put("file_id", f.url.toLong()).toString(),
-                headers = SubtitleSourcesCore.oscomHeaders(cfg.oscomKey)))).getString("link")
+            url = JSONObject(String(oscom.call("${SubtitleSourcesCore.OSCOM_API}/download", JSONObject().put("file_id", f.url.toLong()).toString()))).getString("link")
         }
         if (f.provider == SubtitleSourcesCore.SUBSOURCE) headers = mapOf("X-API-Key" to cfg.subsourceKey)
         require(url.startsWith("https://"))

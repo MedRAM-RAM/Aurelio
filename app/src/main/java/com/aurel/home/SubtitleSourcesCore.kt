@@ -27,6 +27,12 @@ object SubtitleSourcesCore {
     /** OpenSubtitles.com wants the app named with its version. */
     fun oscomHeaders(key: String) = mapOf("Api-Key" to key, "User-Agent" to "Aurelio v1.1")
 
+    /** The server a sign-in names ("vip-api.opensubtitles.com"); anything that is not theirs is not given the token. */
+    fun oscomHost(named: String): String {
+        val host = named.removePrefix("https://").substringBefore('/').lowercase()
+        return if (Regex("""([a-z0-9-]+\.)?api\.opensubtitles\.com|vip-api\.opensubtitles\.com""").matches(host)) host else "api.opensubtitles.com"
+    }
+
     /** SubSource names languages in English. */
     private val NAMES = mapOf(
         "ar" to "arabic", "en" to "english", "fr" to "french", "es" to "spanish", "de" to "german", "it" to "italian", "pt" to "portuguese",

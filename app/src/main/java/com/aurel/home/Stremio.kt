@@ -282,7 +282,8 @@ class Stremio(private val paths: Paths) {
                 // A connection whose answer was read to the end is used again for the next request: closing it would cost a new handshake.
                 var done = false
                 try {
-                    if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toByteArray()) } }
+                    // A posted body (it may hold a password) stays with the host it was meant for.
+                    if (body != null && target.host == URL(url).host) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toByteArray()) } }
                     val code = c.responseCode
                     if (code in 300..399) { target = URL(target, c.getHeaderField("Location") ?: throw IOException("Bad redirect")); return@repeat }
                     if (code != 200) throw HttpError(code, target.host)
