@@ -30,6 +30,7 @@ object BackupCore {
         "online_addon" to 'b', "online_torrents" to 's', "online_engine" to 's', "online_most" to 'i', "online_fits" to 'b', "online_skip_owned" to 'b', "online_ahead_mb" to 'i',
         "addon_shelves" to 'b', "addon_watched" to 'b', "addon_subs" to 'b', "addon_subs_most" to 'i', "addon_subs_check" to 'i', "addon_subs_wait" to 'i',
         "addon_subs_least" to 'i', "addon_subs_sync" to 's', "addon_subs_hearing" to 's', "addon_subs_titles" to 'b', "addon_subs_paid" to 'b',
+        "subtitle_sources" to 'b', "skip_segments" to 'b', "seek_pictures" to 'b', "custom_movie" to 's', "custom_series" to 's',
     )
 
     class Addon(val url: String, val enabled: Boolean)

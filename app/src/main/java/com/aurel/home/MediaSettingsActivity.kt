@@ -90,7 +90,7 @@ class MediaSettingsActivity : MobileActivity() {
             kind = kinds[it]; draw()
         }.view, design.lp(top = Space.SM))
         val sources = if (kind == "series") PickEditor.AnimeSources(cfg.choice(StremioCore.ANIME)) { cfg.setChoice(StremioCore.ANIME, it) } else null
-        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(kind) }, seen = cfg.animeGroups, animeSources = sources) { cfg.setChoice(kind, it) }
+        val e = PickEditor(design, kind == "movie", cfg.choice(kind), { cfg.rules(kind) }, seen = cfg.animeGroups, animeSources = sources, custom = cfg.customChoice(kind)) { cfg.setChoice(kind, it) }
         content.addView(e.view, design.lp())
         content.addView(design.button(getString(R.string.lib_suggest), ButtonKind.Tonal, Icon.Phone) { suggest() }, design.lp(-2, -2, top = Space.LG))
 
@@ -142,7 +142,7 @@ class MediaSettingsActivity : MobileActivity() {
         (g.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.LG)
         g.switch(Icon.Tune, R.string.pick_own, R.string.pick_own_body, own) { on -> saveTitle(if (on) choice else null, redraw = true) }
         val anime = t.optBoolean("anime")
-        if (own) content.addView(PickEditor(design, titleType == "movie", choice, { cfg.rules(titleType, anime) }, anime, cfg.animeGroups) { saveTitle(it, redraw = false) }.view, design.lp())
+        if (own) content.addView(PickEditor(design, titleType == "movie", choice, { cfg.rules(titleType, anime) }, anime, cfg.animeGroups, custom = cfg.customChoice(titleType)) { saveTitle(it, redraw = false) }.view, design.lp())
     }
 
     /** Saved one after the other: the last change is the one that stays, also when the page is left at once. */

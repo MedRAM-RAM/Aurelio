@@ -1,10 +1,14 @@
 package com.aurel.home
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.widget.LinearLayout
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Settings > Addons: Stremio addons (Nuvio uses the same ones), sorted by what they give: sources, subtitles, catalogs and metadata. */
@@ -38,7 +42,7 @@ class AddonsActivity : MobileActivity() {
         builtInSubtitles()
         playback()
         val all = o.objects("addons")
-        if (all.isEmpty()) { list.addView(design.state(Icon.Plug, getString(R.string.addons_none), getString(R.string.addons_none_body), getString(R.string.addons_add)) { addSheet() }, design.lp(top = Space.LG)); return }
+        if (all.isEmpty()) { list.addView(design.state(Icon.Plug, getString(R.string.addons_none), getString(R.string.addons_none_body), getString(R.string.addons_add)) { addSheet() }, design.lp(top = Space.LG)); transfer(); return }
         val sections = listOf("sources" to R.string.addons_sources, "subtitles" to R.string.addons_subtitles, "catalogs" to R.string.addons_catalogs)
         val bodies = mapOf("sources" to R.string.addons_sources_body, "subtitles" to R.string.addons_subtitles_body, "catalogs" to R.string.addons_catalogs_body)
         for ((kind, title) in sections) {
@@ -49,7 +53,103 @@ class AddonsActivity : MobileActivity() {
         }
         val other = all.filter { it.strings("kinds").isEmpty() }
         if (other.isNotEmpty()) { val g = design.group(list, getString(R.string.addons_other)); for (a in other) g.item(row(a, "")) }
+        transfer()
     }
+
+    /** Everything set up here as one code, for another phone. */
+    private fun transfer() {
+        val g = design.group(list, getString(R.string.setup_title), getString(R.string.setup_body))
+        g.item(design.listRow(Icon.Copy, getString(R.string.setup_copy), getString(R.string.setup_copy_body)) { copyCode() }.view)
+        g.item(design.listRow(Icon.Download, getString(R.string.setup_paste), getString(R.string.setup_paste_body)) { addSheet() }.view)
+    }
+
+    private fun copyCode() {
+        val cfg = Config(this)
+        background({
+            val addons = MediaHost.call(this, "GET", "discover/addons").objects("addons")
+                .map { BackupCore.Addon(it.optString("url"), it.optBoolean("enabled", true)) }
+            SetupCode.make(addons, cfg.backupValues(), SetupCode.SECRETS.associateWith(cfg::secret))
+        }) { r ->
+            r.onFailure { design.snackbar(it.text(), long = true) }
+            r.onSuccess { code ->
+                val clip = ClipData.newPlainText("Aurelio", code)
+                // The keys and passwords in it stay out of the clipboard's preview.
+                clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                design.snackbar(getString(R.string.setup_copied), long = true)
+            }
+        }
+    }
+
+    /** Takes over what a code from another phone holds. What is here and not in it stays. */
+    private fun useCode(code: String) {
+        design.snackbar(getString(R.string.setup_working))
+        val cfg = Config(this)
+        background({
+            val setup = SetupCode.read(code)
+            cfg.restore(setup.prefs)
+            setup.secrets.forEach { (name, value) -> cfg.putSecret(name, value) }
+            // A token belongs to the account that was here before: sign in again with the one from the code.
+            if ("oscom_user" in setup.secrets) { cfg.oscomToken = ""; cfg.oscomHost = "" }
+            val have = MediaHost.call(this, "GET", "discover/addons").objects("addons").map { it.optString("url") }.toSet()
+            var failed = 0
+            for (a in setup.addons) runCatching {
+                if (a.url !in have) MediaHost.call(this, "POST", "discover/addons", body = JSONObject().put("url", a.url))
+                MediaHost.call(this, "POST", "discover/addons/toggle", body = JSONObject().put("url", a.url).put("enabled", a.enabled))
+            }.onFailure { failed++ }
+            MediaHost.call(this, "POST", "discover/addons/order", body = JSONObject().put("urls", JSONArray(setup.addons.map { it.url }))) to failed
+        }) { r ->
+            r.onFailure { design.snackbar(it.text(), long = true) }
+            r.onSuccess { (addons, failed) ->
+                draw(addons)
+                design.snackbar(if (failed == 0) getString(R.string.setup_done) else getString(R.string.setup_done_partly, failed), long = true)
+            }
+        }
+    }
+
+    /** The addons a list names: the user picks, and they are added one after the other. */
+    private fun listSheet(link: String) {
+        design.snackbar(getString(R.string.repo_reading))
+        mediaCall("POST", "discover/repository", body = JSONObject().put("url", link)) { r ->
+            r.onFailure { design.snackbar(it.text(), long = true) }
+            r.onSuccess { repo ->
+                val entries = repo.objects("addons")
+                val s = design.sheet(repo.optString("name").ifEmpty { getString(R.string.repo_title) }, getString(R.string.repo_body))
+                val fresh = entries.filter { !it.optBoolean("installed") }
+                // A short list is taken whole unless the user leaves some out; from a long one the user picks.
+                val chosen = LinkedHashMap<String, String>()
+                if (fresh.size <= 15) fresh.forEach { chosen[it.optString("url")] = it.optString("name") }
+                for (e in entries) {
+                    val url = e.optString("url"); val name = e.optString("name"); val about = short(e.optString("description")).ifEmpty { null }
+                    if (e.optBoolean("installed")) s.body.addView(design.listRow(Icon.Check, name, getString(R.string.repo_installed), Trailing.None).view)
+                    else s.body.addView(design.switchRow(null, name, about, url in chosen) { on -> if (on) chosen[url] = name else chosen.remove(url) }.row.view)
+                }
+                if (fresh.isNotEmpty()) s.actions(getString(R.string.repo_add)) {
+                    if (chosen.isEmpty()) { design.snackbar(getString(R.string.repo_none_chosen)); return@actions false }
+                    addAll(chosen.toMap()); true
+                } else s.done()
+                s.show()
+            }
+        }
+    }
+
+    private fun addAll(addons: Map<String, String>) {
+        design.snackbar(getString(R.string.repo_adding))
+        background({
+            val failed = addons.mapNotNull { (url, name) ->
+                runCatching { MediaHost.call(this, "POST", "discover/addons", body = JSONObject().put("url", url)) }.exceptionOrNull()?.let { "$name: ${it.message}" }
+            }
+            MediaHost.call(this, "GET", "discover/addons") to failed
+        }) { r ->
+            r.onFailure { design.snackbar(it.text(), long = true) }
+            r.onSuccess { (now, failed) ->
+                draw(now)
+                design.snackbar(if (failed.isEmpty()) getString(R.string.addons_added) else failed.joinToString("\n"), long = true)
+            }
+        }
+    }
+
+    private fun short(text: String) = if (text.length <= 90) text else text.take(90).trimEnd() + "…"
 
     /** The subtitle addon inside the app: installing it is giving it a key. */
     private fun builtInSubtitles() {
@@ -123,8 +223,8 @@ class AddonsActivity : MobileActivity() {
     }
 
     private fun row(a: JSONObject, kind: String): LinearLayout {
-        val about = a.strings("catalogs").take(3).takeIf { kind == "catalogs" && it.isNotEmpty() }?.joinToString(", ") ?: a.optString("description")
-        val detail = listOfNotNull(about.ifEmpty { null }, health(a)).joinToString("\n")
+        val about = a.strings("catalogs").take(3).takeIf { kind == "catalogs" && it.isNotEmpty() }?.joinToString(", ") ?: short(a.optString("description"))
+        val detail = listOfNotNull(about.ifEmpty { null }, if (a.optBoolean("needsSetup")) getString(R.string.addons_needs_setup) else health(a)).joinToString("\n")
         val s = design.switchRow(null, a.optString("name") + "  " + a.optString("version"), detail.ifEmpty { null }, a.optBoolean("enabled")) { on ->
             mediaCall("POST", "discover/addons/toggle", body = JSONObject().put("url", a.getString("url")).put("enabled", on)) { r -> r.onFailure { e -> design.snackbar(e.text()) } }
         }
@@ -198,12 +298,19 @@ class AddonsActivity : MobileActivity() {
             val clip = getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
             if (!clip.isNullOrBlank()) url.edit.setText(clip.trim())
         }, design.lp(top = Space.SM))
+        s.body.addView(design.button(getString(R.string.repo_own), ButtonKind.Text, Icon.Plug, compact = true) {
+            s.close(); listSheet(RepoCore.OWN)
+        }, design.lp(top = Space.XS))
         s.actions(getString(R.string.discover_add)) {
             url.error(null)
-            val link = url.value.trim()
-            if (link.isEmpty()) { url.error(getString(R.string.discover_addon_link_missing)); return@actions false }
-            mediaCall("POST", "discover/addons", body = JSONObject().put("url", link)) { r ->
-                r.onSuccess { draw(it); design.snackbar(getString(R.string.addons_added)) }.onFailure { e -> design.snackbar(e.text(), long = true) }
+            val text = url.value.trim()
+            when {
+                text.isEmpty() -> { url.error(getString(R.string.discover_addon_link_missing)); return@actions false }
+                SetupCode.isCode(text) -> useCode(text)
+                RepoCore.isList(text) -> listSheet(text)
+                else -> mediaCall("POST", "discover/addons", body = JSONObject().put("url", text)) { r ->
+                    r.onSuccess { draw(it); design.snackbar(getString(R.string.addons_added)) }.onFailure { e -> design.snackbar(e.text(), long = true) }
+                }
             }
             true
         }

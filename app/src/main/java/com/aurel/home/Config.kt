@@ -372,7 +372,17 @@ class Config(ctx: Context) {
         // Anime is taken as shows are; only its teams and sites are its own.
         return choice("series").copy(groups = own?.groups ?: AnimeCore.DEFAULT_GROUPS, sites = own?.sites ?: AnimeCore.DEFAULT_SITES)
     }
-    fun setChoice(type: String, c: PickCore.Choice) = prefs.edit().putString(pickKey(type), c.json().toString()).apply()
+    fun setChoice(type: String, c: PickCore.Choice) {
+        val e = prefs.edit()
+        // What the user arranged by hand is kept as "Custom", so a ready-made choice can be tried and left again.
+        if (type != StremioCore.ANIME) listOf(c, choice(type)).firstOrNull { PickCore.presetOf(it, type == "movie") == null }
+            ?.let { e.putString("custom_$type", it.json().toString()) }
+        e.putString(pickKey(type), c.json().toString()).apply()
+    }
+
+    /** The user's own arrangement for [type] ("movie" or "series"), or null when there never was one. */
+    fun customChoice(type: String): PickCore.Choice? = choice(type).takeIf { PickCore.presetOf(it, type == "movie") == null }
+        ?: PickCore.parse(prefs.getString("custom_$type", null), type == "movie")
     private fun pickKey(type: String) = when (type) { "series" -> "pick_series"; StremioCore.ANIME -> "pick_anime"; else -> "pick_movie" }
 
     /** Release groups that showed up in searches for anime: the settings offer them beside the known ones. */
