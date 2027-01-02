@@ -1,3 +1,7 @@
+# Aurelio 1.1.71 | Android 9+ · ARM64
+
+- OpenSubtitles.com: signing in with your user name and password is enough; the app now brings its own key.
+
 # Aurelio 1.1.70 | Android 9+ · ARM64
 
 - OpenSubtitles.com: sign in with your user name and password in Addons > Aurelio Subtitles. Downloads then count on your own account.
