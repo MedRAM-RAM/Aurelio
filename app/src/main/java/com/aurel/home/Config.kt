@@ -61,6 +61,9 @@ class Config(ctx: Context) {
     var onlineTorrents: OnlineCore.Torrents
         get() = OnlineCore.Torrents.entries.firstOrNull { it.name == prefs.getString("online_torrents", null) } ?: OnlineCore.Torrents.PHONE
         set(v) = prefs.edit().putString("online_torrents", v.name).apply()
+    var onlineEngine: OnlineCore.Engine
+        get() = OnlineCore.Engine.entries.firstOrNull { it.name == prefs.getString("online_engine", null) } ?: OnlineCore.Engine.TORRSERVER
+        set(v) = prefs.edit().putString("online_engine", v.name).apply()
     var onlineMost: Int
         get() = prefs.getInt("online_most", 15).coerceIn(1, 100)
         set(v) = prefs.edit().putInt("online_most", v).apply()
