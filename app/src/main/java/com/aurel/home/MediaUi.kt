@@ -327,7 +327,7 @@ private fun MobileUi.titleLine(it: TitleItem, load: Boolean = true): View = row(
     state.addView(line(it.state, TypeStyle.BodyMedium, color), lp(0, -2, 1f))
     it.value?.let { v -> state.addView(line(v, TypeStyle.LabelMedium, p.onSurface), lp(-2, -2, start = Space.SM)) }
     words.addView(state, lp(top = Space.XS))
-    it.part?.let { f -> words.addView(FlowBar(activity, p, 4f).apply { alive = it.alive; fraction = f; if (f >= 1f) { lit = p.success; hand = p.success } }, lp(top = Space.XS)) }
+    it.part?.let { f -> words.addView(FlowBar(activity, p, 4f).apply { alive = it.alive; fraction = f; if (f >= 1f) lit = p.success }, lp(top = Space.XS)) }
     addView(words, lp(0, -2, 1f))
     background = ripple(null, shape(android.graphics.Color.WHITE, Shape.MD))
     contentDescription = listOfNotNull(it.name, it.about.ifEmpty { null }, it.state, it.value).joinToString(", ")

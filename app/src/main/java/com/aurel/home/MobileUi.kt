@@ -82,7 +82,8 @@ class MobileUi(val activity: Activity) {
     private val density = activity.resources.displayMetrics.density
 
     /** Lists and cards on the page's ground. */
-    val containerColor get() = p.surfaceContainer
+    /** Groups and cards have no plate of their own: the page is one surface. */
+    val containerColor get() = Color.TRANSPARENT
 
     fun dp(value: Int) = (value * density).toInt()
     fun dpf(value: Float) = value * density
@@ -518,7 +519,7 @@ class MobileUi(val activity: Activity) {
 
     /** Rows on one card. Those that can be pressed light up by themselves. */
     inner class GroupLayout : LinearLayout(activity) {
-        init { orientation = VERTICAL; background = shape(containerColor, Shape.LG); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        init { orientation = VERTICAL }
         override fun onMeasure(widthSpec: Int, heightSpec: Int) {
             var any = false
             for (i in 0 until childCount) {
@@ -544,7 +545,9 @@ class MobileUi(val activity: Activity) {
 
     fun card(color: Int = containerColor, padding: Int = Space.LG, radius: Int = Shape.LG): LinearLayout = column().apply {
         background = shape(color, radius)
-        setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
+        // With no plate, its words line up with the titles over the groups.
+        val side = if (color == containerColor) Space.SM else padding
+        setPadding(dp(side), dp(padding), dp(side), dp(padding))
         layoutParams = lp(bottom = Space.MD)
     }
 
@@ -575,7 +578,7 @@ class MobileUi(val activity: Activity) {
                 value: String? = null, action: (() -> Unit)? = null): ListRow {
         val v = row().apply {
             minimumHeight = dp(56)
-            setPadding(dp(Space.MD), dp(10), dp(Space.MD), dp(10))
+            setPadding(dp(Space.SM), dp(10), dp(Space.SM), dp(10))
         }
         if (icon != null) v.addView(icon(icon, p.onSurface, 22), lp(dp(22), dp(22), end = Space.LG))
         val words = column()

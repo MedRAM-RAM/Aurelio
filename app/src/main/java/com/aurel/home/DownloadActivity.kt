@@ -108,7 +108,6 @@ class DownloadActivity : MobileActivity() {
         percent.set("${i.percent} %")
         val part = DownloadsCore.sectionOf(i.state)
         ring.lit = when (part) { DownloadsCore.Section.FAILED -> p.error; DownloadsCore.Section.DONE -> p.success; DownloadsCore.Section.NOW -> p.onSurface; else -> p.alpha(p.onSurface, 0.55f) }
-        ring.hand = if (part == DownloadsCore.Section.NOW) p.tertiary else ring.lit
         ring.busy = i.state == State.METADATA
         ring.alive = i.state == State.ACTIVE && i.downSpeed > 0
         ring.set(i.fraction.toFloat())
