@@ -280,10 +280,15 @@ class TitleActivity : MobileActivity() {
             val saved = Config(this).watchLater.any { it.id == id }
             act(Icon.Clock, getString(if (saved) R.string.title_later_remove else R.string.title_later_add), saved) { toggleLater() }
         }
+        act(Icon.OpenExternal, getString(R.string.title_in_stremio), false) { inStremio() }
         meta?.optString("trailer")?.takeIf { it.startsWith("https://") }?.let { url ->
             act(Icon.Play, getString(R.string.title_trailer), false) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         }
         if (row.childCount > 0) parts.addView(row, design.lp(top = Space.MD))
+    }
+
+    private fun inStremio(season: Int? = null, episode: Int? = null) {
+        if (!StremioApp.open(this, StremioApp.titleLink(type, id, season, episode))) design.snackbar(getString(R.string.lib_stremio_none), long = true)
     }
 
     /** The shown season as watched, or, when all of it is, as not watched. */
@@ -569,6 +574,7 @@ class TitleActivity : MobileActivity() {
         val options = mutableListOf<Pair<String, String?>>(); val actions = mutableListOf<() -> Unit>()
         fun add(label: Int, detail: Int? = null, action: () -> Unit) { options += getString(label) to detail?.let(::getString); actions += action }
         if (file != null) add(R.string.title_play) { play(file, "$name ${episodeCode(season, episode)}") }
+        add(R.string.title_watch_stremio) { inStremio(season, episode) }
         if (known || file != null) add(if (seen) R.string.ep_unwatch else R.string.ep_watch) { mark(season, episode, !seen) }
         if (file == null && tracked?.optJSONObject("ahead") != null && st == "wanted") add(R.string.ahead_from, R.string.ahead_from_body) { post("series/ahead", body().put("season", season).put("episode", episode)) }
         if (known) {

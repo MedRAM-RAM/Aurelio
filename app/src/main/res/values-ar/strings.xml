@@ -1647,4 +1647,7 @@
     <string name="oscom_need_both">اكتب اسم المستخدم وكلمة المرور</string>
     <string name="oscom_need_key">هذه النسخة بلا مفتاح للتطبيق: أدخل مفتاح API أولًا</string>
     <string name="oscom_refused">اسم المستخدم أو كلمة المرور أو المفتاح خطأ</string>
+    <string name="title_in_stremio">Stremio</string>
+    <string name="title_watch_stremio">شاهد في Stremio</string>
+    <string name="addons_to_stremio">أضف إلى Stremio</string>
 </resources>

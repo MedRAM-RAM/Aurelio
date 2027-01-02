@@ -46,8 +46,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // Bump both for every build: the updater compares versionName, Android needs a higher versionCode.
-        versionCode = 153
-        versionName = "1.1.71"
+        versionCode = 154
+        versionName = "1.1.72"
         // The app's own OpenSubtitles.com key (CI secret OSCOM_API_KEY), so that users only sign in. Empty without it.
         buildConfigField("String", "OSCOM_API_KEY", "\"${System.getenv("OSCOM_API_KEY").orEmpty().filter(Char::isLetterOrDigit)}\"")
     }

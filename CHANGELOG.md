@@ -1,3 +1,8 @@
+# Aurelio 1.1.72 | Android 9+ · ARM64
+
+- Watch in Stremio: a button on every title, and in each episode's menu, opens it in Stremio or Nuvio, where it plays from the addons installed there.
+- Addons: "Add to Stremio" installs an https addon in Stremio or Nuvio.
+
 # Aurelio 1.1.71 | Android 9+ · ARM64
 
 - OpenSubtitles.com: signing in with your user name and password is enough; the app now brings its own key.
