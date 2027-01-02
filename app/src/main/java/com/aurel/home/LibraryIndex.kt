@@ -176,7 +176,7 @@ object LibraryIndex {
         fun subtitles(video: File): List<File> {
             val base = video.name.substringBeforeLast('.')
             val dir = video.parentFile ?: return emptyList()
-            return folders.getOrPut(dir) { dir.listFiles { f -> MediaNameCore.extension(f.name) in KINDS && f.isFile }?.sortedBy { it.name }.orEmpty() }
+            return folders.getOrPut(dir) { dir.listFiles { f -> MediaNameCore.extension(f.name) in KINDS && f.isFile }?.sortedWith(compareBy({ it.lastModified() }, { it.name })).orEmpty() }
                 .filter { OrganizerCore.namedAfter(it.name, base) }
         }
 

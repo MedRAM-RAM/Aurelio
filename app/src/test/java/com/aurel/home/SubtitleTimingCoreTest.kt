@@ -18,7 +18,12 @@ class SubtitleTimingCoreTest {
 
     @Test fun aLateOneIsMovedOntoTheVideosOwn() {
         val kept = SubtitleTimingCore.keep(listOf(srt(1, 4_000), srt(2)), listOf(srt(1)), 3)
-        assertEquals(listOf(SubtitleTimingCore.Keep(0, -4_000)), kept)
+        // The one of another cut follows, unmoved: the user asked for that many.
+        assertEquals(listOf(SubtitleTimingCore.Keep(0, -4_000), SubtitleTimingCore.Keep(1, 0)), kept)
+    }
+
+    @Test fun theSameFileIsKeptOnce() {
+        assertEquals(1, SubtitleTimingCore.keep(listOf(srt(1), srt(1)), emptyList(), 3).size)
     }
 
     @Test fun filesThatCannotBeTimedKeepTheAddonsOrder() {

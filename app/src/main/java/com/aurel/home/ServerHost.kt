@@ -100,6 +100,10 @@ class ServerHost(private val ctx: Context, private val engine: MediaEngine) : Se
         return runCatching { org.json.JSONArray(saved.readText()) }.getOrNull()?.takeIf { it.length() > 0 }
     }
 
+    override fun offers(file: File, type: String, videoId: String, language: String) = engine.subtitleOffers(file, type, videoId, language)
+
+    override fun addOffer(file: File, id: String) = engine.addSubtitle(file, id)
+
     override fun trickplay(file: File): JSONObject? = if (cfg.seekPictures) SeekPictures.info(ctx, file) else null
 
     override fun tile(file: File, n: Int): File? = SeekPictures.tile(ctx, file, n)
